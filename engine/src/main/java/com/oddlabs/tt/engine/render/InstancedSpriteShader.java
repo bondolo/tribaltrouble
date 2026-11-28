@@ -153,7 +153,7 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
 
                   if (u_enableNormalMap) {
                       vec4 normalMapVal = texture(u_normalMap, fs_in.texCoord0);
-                      normal = perturbNormal(normal, normalize(fs_in.viewPosition), fs_in.texCoord0, normalMapVal.rgb);
+                      normal = perturbNormal(normal, fs_in.viewPosition, fs_in.texCoord0, normalMapVal.rgb);
                       specularStrength = normalMapVal.a;
                   }
 

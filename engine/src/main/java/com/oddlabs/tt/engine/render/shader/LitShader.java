@@ -22,11 +22,11 @@ public interface LitShader extends Shader {
           return mat3(T * invmax, B * invmax, N);
       }
 
-      vec3 perturbNormal(vec3 N, vec3 V, vec2 texcoord, vec3 map) {
+      vec3 perturbNormal(vec3 N, vec3 viewPos, vec2 texcoord, vec3 map) {
           // assume N, the interpolated vertex normal and
-          // V, the view vector (vertex to eye)
+          // viewPos, the view-space fragment position (eye to vertex)
           map = map * 255./127. - 128./127.;
-          mat3 TBN = cotangent_frame(N, -V, texcoord);
+          mat3 TBN = cotangent_frame(N, viewPos, texcoord);
           return normalize(TBN * map);
       }
       """;
