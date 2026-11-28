@@ -18,7 +18,6 @@ import com.oddlabs.tt.simulation.pathfinder.RegionBuilder;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.TurnCommandBuffer;
 import com.oddlabs.util.Color;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -59,7 +58,6 @@ public final class World implements SimulationClock {
   private final LandscapeBoundsProvider landscape_resources = new LandscapeGeometry();
   private final Terrain terrain;
   private final DistributableTable distributable_table = new DistributableTable();
-  private final TurnCommandBuffer turnCommandBuffer = new TurnCommandBuffer();
   private final List<TickListener> tickListeners = new ArrayList<>();
 
   private int global_checksum;
@@ -128,13 +126,6 @@ public final class World implements SimulationClock {
 
   public void tick() {
     lastTickNanos = System.nanoTime();
-    List<TurnCommandBuffer.ScheduledCommand> scheduled = turnCommandBuffer.drainCommandsForTick(getTick());
-    for (int i = 0; i < scheduled.size(); i++) {
-      var cmd = scheduled.get(i);
-      if (cmd.playerSlot() >= 0 && cmd.playerSlot() < players.size()) {
-        players.get(cmd.playerSlot()).execute(cmd.command());
-      }
-    }
     getAnimationManagerGameTime().runAnimations(getSecondsPerTick());
     for (int i = 0; i < tickListeners.size(); i++) {
       tickListeners.get(i).onTick();
@@ -331,10 +322,6 @@ public final class World implements SimulationClock {
 
   public DistributableTable getDistributableTable() {
     return distributable_table;
-  }
-
-  public TurnCommandBuffer getTurnCommandBuffer() {
-    return turnCommandBuffer;
   }
 
   public int registerTarget(Distributable target) {

@@ -524,17 +524,4 @@ class PlayerCommandExecutorTest {
           "Invalid coordinate (" + x + ", " + y + ") must be rejected with OUT_OF_BOUNDS for setLandscapeTarget");
     }
   }
-
-  @Test
-  void testWorldTurnCommandBufferIntegration() {
-    int tick = world.getTick();
-    world.getTurnCommandBuffer().schedule(tick, 0, new PlayerCommand.DeployUnits(99999, DeployType.PEON, 1));
-    assertEquals(1, world.getTurnCommandBuffer().getScheduledTickCount());
-    assertTrue(rejections.isEmpty());
-
-    world.tick();
-
-    assertEquals(0, world.getTurnCommandBuffer().getScheduledTickCount());
-    assertTrue(rejections.contains("deployUnits:ENTITY_NOT_FOUND"));
-  }
 }
