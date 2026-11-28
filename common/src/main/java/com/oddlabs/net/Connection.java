@@ -11,7 +11,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import org.jspecify.annotations.Nullable;
 
-public final class Connection extends AbstractConnection implements Handler, ConnectionPeerInterface {
+public final class Connection extends AbstractConnection implements Handler, ConnectionPeerInterface, Connectable {
   public static final int BUFFER_SIZE = 16382;
   private static final short HEADER_SIZE = 2;
 
@@ -25,11 +25,12 @@ public final class Connection extends AbstractConnection implements Handler, Con
   private boolean writing = false;
   private boolean pinged = false;
   private @Nullable SelectionKey key;
-  private InetAddress local_address;
+  private @Nullable InetAddress local_address;
 
   public static void configureChannel(SocketChannel channel) throws IOException {
     channel.configureBlocking(false);
     channel.socket().setTcpNoDelay(true);
+    channel.socket().setKeepAlive(true);
   }
 
   private Connection(NetworkSelector network, boolean ping_reply) {
@@ -97,6 +98,7 @@ public final class Connection extends AbstractConnection implements Handler, Con
     notifyError(e);
   }
 
+  @Override
   public void connect(SocketAddress socket_address) {
     IOException exception = null;
     InetAddress local_address = null;
@@ -130,6 +132,7 @@ public final class Connection extends AbstractConnection implements Handler, Con
       connected(network.getDeterministic().log(local_address));
   }
 
+  @Override
   public void dnsError(IOException e) {
     error(e);
   }
@@ -318,7 +321,7 @@ public final class Connection extends AbstractConnection implements Handler, Con
   @Override
   protected void doClose() {
     if (isKeyValid()) {
-      network.cancelKey(key, this);
+      network.cancelKey(key);
       if (!network.getDeterministic().isPlayback()) {
         SocketChannel channel = (SocketChannel) key.channel();
         try {

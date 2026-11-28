@@ -6,7 +6,7 @@ import java.net.InetSocketAddress;
 import java.util.concurrent.Callable;
 
 /// Resolves a DNS hostname asynchronously on a virtual thread and connects the socket on completion.
-record DNSTask(String dnsName, int port, Connection connection)
+record DNSTask(String dnsName, int port, Connectable connection)
     implements Callable<InetSocketAddress>, TaskCallback<InetSocketAddress> {
 
   @Override

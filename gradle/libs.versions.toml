@@ -18,6 +18,7 @@ sqlite = "3.54.1.0"
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 sqlite = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
+jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations" }
 joml = { module = "org.joml:joml", version.ref = "joml" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -30,7 +31,9 @@ micronaut-http-server-netty = { module = "io.micronaut:micronaut-http-server-net
 micronaut-inject-java = { module = "io.micronaut:micronaut-inject-java" }
 micronaut-jdbc-hikari = { module = "io.micronaut.sql:micronaut-jdbc-hikari" }
 micronaut-platform = { module = "io.micronaut.platform:micronaut-platform", version.ref = "micronautPlatform" }
+micronaut-serde-api = { module = "io.micronaut.serde:micronaut-serde-api" }
 micronaut-serde-jackson = { module = "io.micronaut.serde:micronaut-serde-jackson" }
+micronaut-serde-jackson-cbor = { module = "io.micronaut.serde:micronaut-serde-jackson-cbor" }
 micronaut-serde-processor = { module = "io.micronaut.serde:micronaut-serde-processor" }
 micronaut-test-junit5 = { module = "io.micronaut.test:micronaut-test-junit5" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }

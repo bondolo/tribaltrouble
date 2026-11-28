@@ -20,9 +20,9 @@ public final class NetworkSelector implements AutoCloseable {
 
   private final TimeManager time_manager;
   private int current_handler_id;
-  private final Map<Object, Handler> handler_map = new HashMap<>();
+  private final Map<Integer, Handler> handler_map = new HashMap<>();
   private @Nullable TaskThread task_thread;
-  private final Selector selector;
+  private final Selector selector = Selector.open();
   private final Deque<TimedConnection> ping_connections = new ArrayDeque<>();
   private final Deque<TimedConnection> ping_timeouts = new ArrayDeque<>();
 
@@ -35,14 +35,13 @@ public final class NetworkSelector implements AutoCloseable {
   public NetworkSelector(Deterministic deterministic, TimeManager time_manager) throws IOException {
     this.deterministic = deterministic;
     this.time_manager = time_manager;
-    this.selector = Selector.open();
   }
 
   public Deterministic getDeterministic() {
     return deterministic;
   }
 
-  void asyncConnect(String dns_name, int port, Connection conn) {
+  void asyncConnect(String dns_name, int port, Connectable conn) {
     DNSTask task = new DNSTask(dns_name, port, conn);
     getTaskThread().addTask(task, task);
   }
@@ -117,7 +116,7 @@ public final class NetworkSelector implements AutoCloseable {
     if (ping_timeout == 0) next_timeout = timeout;
     else if (timeout == 0) next_timeout = ping_timeout;
     else next_timeout = Math.min(ping_timeout, timeout);
-    if (deterministic.log(selector != null && selector.select(next_timeout) > 0)) doTick();
+    if (deterministic.log(selector.select(next_timeout) > 0)) doTick();
   }
 
   public void tickBlocking() throws IOException {
@@ -128,7 +127,7 @@ public final class NetworkSelector implements AutoCloseable {
     try {
       processTasks();
       processPings(time_manager.getMillis());
-      if (deterministic.log(selector != null && selector.selectNow() > 0)) doTick();
+      if (deterministic.log(selector.selectNow() > 0)) doTick();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -138,24 +137,29 @@ public final class NetworkSelector implements AutoCloseable {
     return time_manager;
   }
 
-  void cancelKey(SelectionKey key, Handler handler) {
-    Object handler_key = null;
-    if (!deterministic.isPlayback()) {
-      handler_key = key.attachment();
+  void cancelKey(@Nullable SelectionKey key) {
+    Integer handler_key = null;
+    if (!deterministic.isPlayback() && key != null) {
+      handler_key = (Integer) key.attachment();
+      key.attach(null);
       key.cancel();
     }
     handler_key = deterministic.log(handler_key);
-    handler_map.remove(handler_key);
+    if (handler_key != null) {
+      handler_map.remove(handler_key);
+    }
   }
 
-  void attachToKey(SelectionKey key, Handler handler) {
-    Object handler_key = null;
-    if (!deterministic.isPlayback()) {
+  void attachToKey(@Nullable SelectionKey key, Handler handler) {
+    Integer handler_key = null;
+    if (!deterministic.isPlayback() && key != null) {
       handler_key = current_handler_id++;
       key.attach(handler_key);
     }
     handler_key = deterministic.log(handler_key);
-    handler_map.put(handler_key, handler);
+    if (handler_key != null) {
+      handler_map.put(handler_key, handler);
+    }
   }
 
   private void doTick() throws IOException {
@@ -168,15 +172,19 @@ public final class NetworkSelector implements AutoCloseable {
         selected_keys.remove();
       } else key = null;
       if (deterministic.log(deterministic.isPlayback() || !key.isValid())) continue;
-      Object handler_key = null;
-      if (!deterministic.isPlayback()) handler_key = key.attachment();
+      Integer handler_key = null;
+      if (!deterministic.isPlayback()) handler_key = (Integer) key.attachment();
       handler_key = deterministic.log(handler_key);
       Handler handler = handler_map.get(handler_key);
+      if (handler == null) continue;
       try {
         handler.handle();
       } catch (IOException e) {
-        handler.handleError(e);
-        cancelKey(key, handler);
+        try {
+          handler.handleError(e);
+        } finally {
+          cancelKey(key);
+        }
       }
     }
   }

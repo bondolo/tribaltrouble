@@ -1,5 +1,10 @@
 module com.oddlabs.common {
   requires transitive org.joml;
+  requires transitive com.fasterxml.jackson.annotation;
+  requires io.micronaut.micronaut_core;
+  requires io.micronaut.micronaut_json_core;
+  requires io.micronaut.serde.micronaut_serde_api;
+  requires static java.compiler;
   requires static org.jspecify;
   requires java.logging;
 

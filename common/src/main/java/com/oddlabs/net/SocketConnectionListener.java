@@ -26,10 +26,15 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
   private static SelectionKey createServerSocket(NetworkSelector network, InetSocketAddress address)
       throws IOException {
     ServerSocketChannel server_channel = ServerSocketChannel.open();
-    server_channel.configureBlocking(false);
-    server_channel.socket().setReuseAddress(true);
-    server_channel.socket().bind(address);
-    return server_channel.register(network.getSelector(), SelectionKey.OP_ACCEPT);
+    try {
+      server_channel.configureBlocking(false);
+      server_channel.socket().setReuseAddress(true);
+      server_channel.socket().bind(address);
+      return server_channel.register(network.getSelector(), SelectionKey.OP_ACCEPT);
+    } catch (IOException ioe) {
+      server_channel.close();
+      throw ioe;
+    }
   }
 
   public SocketConnectionListener(
@@ -135,6 +140,12 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
     return new Connection(network, socket_key, conn_interface);
   }
 
+  public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
+      MessageCodec<OUT> outCodec, MessageCodec<IN> inCodec, @Nullable MessageChannelHandler<OUT, IN> handler) {
+    SelectionKey socketKey = !network.getDeterministic().isPlayback() ? getNextConnectionKey() : null;
+    return new FramedConnection<>(network, socketKey, outCodec, inCodec, handler);
+  }
+
   @Override
   public void rejectConnection() {
     try {
@@ -155,7 +166,7 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
         logger.log(Level.WARNING, "Error while closing listener", e);
       }
     }
-    if (network.getDeterministic().log(key != null)) network.cancelKey(key, this);
+    if (network.getDeterministic().log(key != null)) network.cancelKey(key);
   }
 
   @Override

@@ -1,7 +1,58 @@
 import com.diffplug.gradle.spotless.SpotlessExtension
 import net.ltgt.gradle.errorprone.errorprone
+import org.gradle.api.artifacts.transform.InputArtifact
+import org.gradle.api.artifacts.transform.TransformAction
+import org.gradle.api.artifacts.transform.TransformOutputs
+import org.gradle.api.artifacts.transform.TransformParameters
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.file.FileSystemLocation
+import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+// Strips the duplicate `io.micronaut.serde.info` module-metadata package from Micronaut Serde implementation jars
+// (e.g. `micronaut-serde-support`, `micronaut-serde-jackson`, `micronaut-serde-jackson-cbor`) so they can coexist
+// on the JPMS module path alongside `micronaut-serde-api` without a split-package error.
+abstract class StripMicronautSerdeInfoTransform : TransformAction<TransformParameters.None> {
+    @get:InputArtifact
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val inputArtifact: Provider<FileSystemLocation>
+
+    override fun transform(outputs: TransformOutputs) {
+        val input = inputArtifact.get().asFile
+        val name = input.name
+        if (!name.startsWith("micronaut-serde-") || name.startsWith("micronaut-serde-api-")) {
+            outputs.file(input)
+            return
+        }
+        val output = outputs.file(name.removeSuffix(".jar") + "-jpms.jar")
+        ZipFile(input).use { zip ->
+            ZipOutputStream(output.outputStream().buffered()).use { zos ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.name.startsWith("io/micronaut/serde/info/") ||
+                        entry.name == "META-INF/services/io.micronaut.module.info.MicronautModuleInfo") {
+                        continue
+                    }
+                    zos.putNextEntry(ZipEntry(entry.name))
+                    if (!entry.isDirectory) {
+                        zip.getInputStream(entry).use { it.copyTo(zos) }
+                    }
+                    zos.closeEntry()
+                }
+            }
+        }
+    }
+}
+
+val jpmsFixedAttribute: Attribute<Boolean> = Attribute.of("com.oddlabs.jpmsFixed", Boolean::class.javaObjectType)
 
 plugins {
     java
@@ -73,6 +124,19 @@ subprojects {
     }
 
     dependencies {
+        attributesSchema {
+            attribute(jpmsFixedAttribute)
+        }
+        artifactTypes.getByName("jar") {
+            attributes.attribute(jpmsFixedAttribute, false)
+        }
+        registerTransform(StripMicronautSerdeInfoTransform::class) {
+            from.attribute(jpmsFixedAttribute, false)
+                .attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+            to.attribute(jpmsFixedAttribute, true)
+                .attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+        }
+
         implementation(rootProject.libs.jspecify)
         "errorprone"(rootProject.libs.errorprone.core)
         "errorprone"(rootProject.libs.nullaway)
@@ -81,6 +145,16 @@ subprojects {
         testImplementation(rootProject.libs.junit.jupiter)
         testImplementation(rootProject.libs.junit.jupiter.params)
         testRuntimeOnly(rootProject.libs.junit.platform.launcher)
+    }
+
+    afterEvaluate {
+        if (java.modularity.inferModulePath.getOrElse(true)) {
+            configurations.matching {
+                it.name in listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath")
+            }.configureEach {
+                attributes.attribute(jpmsFixedAttribute, true)
+            }
+        }
     }
 
     java {
