@@ -298,7 +298,7 @@ public final class SelectionDelegate extends ControllableCameraDelegate<Camera> 
   }
 
   private void changeGamespeed(int delta) {
-    getViewer().getLocalPlayer().getPlayerInterface().changePreferredGamespeed(delta);
+    getViewer().getLocalPlayer().changePreferredGamespeed(delta);
   }
 
   private void nextIdlePeon(boolean replace) {
@@ -535,13 +535,7 @@ public final class SelectionDelegate extends ControllableCameraDelegate<Camera> 
             if (!selection.isEmpty() && selection.containsAbility(TARGET)) {
               getViewer()
                   .getPicker()
-                  .pickTarget(
-                      selection,
-                      getCamera().getState(),
-                      getViewer().getLocalPlayer().getPlayerInterface(),
-                      x,
-                      y,
-                      Action.DEFAULT);
+                  .pickTarget(selection, getCamera().getState(), getViewer().getLocalPlayer(), x, y, Action.DEFAULT);
             }
           }
           default -> super.mousePressed(button, x, y);

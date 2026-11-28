@@ -116,7 +116,7 @@ final class HeadlessMultiplayerHarnessTest {
       harness.verifyChecksums();
 
       // Dispatch an action through standard game networking on Player 0's interface
-      instance0.getPlayerInterface().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
+      instance0.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
 
       // Continue lockstep ticking and verify that the command propagates deterministically
       harness.runUntilTick(80, Duration.ofSeconds(10));
@@ -187,7 +187,7 @@ final class HeadlessMultiplayerHarnessTest {
       harness.runUntilTick(40, Duration.ofSeconds(10));
       harness.verifyChecksums();
 
-      instance0.getPlayerInterface().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
+      instance0.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
 
       harness.runUntilTick(80, Duration.ofSeconds(10));
       harness.verifyChecksums();
@@ -356,7 +356,7 @@ final class HeadlessMultiplayerHarnessTest {
       harness.verifyChecksums();
 
       // Dispatch a command through the scripted human peer's interface over the network
-      humanPeer.getPlayerInterface().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
+      humanPeer.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
 
       // Continue lockstep ticking past tick 180
       harness.runUntilTick(180, Duration.ofSeconds(15));

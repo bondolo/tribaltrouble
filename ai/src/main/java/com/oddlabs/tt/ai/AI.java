@@ -19,7 +19,6 @@ import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
-import com.oddlabs.tt.simulation.player.PlayerInterface;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -92,10 +91,6 @@ public abstract class AI {
     return owner;
   }
 
-  public final PlayerInterface getPlayerInterface() {
-    return owner.getPlayerInterface();
-  }
-
   protected final void reclassify() {
     idlePeons.clear();
     idleChieftains.clear();
@@ -156,10 +151,9 @@ public abstract class AI {
     if (!armories.isEmpty()) {
       armory_under_construction = false;
       Building armoryBuilding = armories.getFirst();
-      PlayerInterface playerInterface = getPlayerInterface();
-      playerInterface.buildWeapons(armoryBuilding, WeaponTier.ROCK, BuildProductionContainer.INFINITE_LIMIT, true);
-      playerInterface.buildWeapons(armoryBuilding, WeaponTier.IRON, BuildProductionContainer.INFINITE_LIMIT, true);
-      playerInterface.buildWeapons(armoryBuilding, WeaponTier.RUBBER, BuildProductionContainer.INFINITE_LIMIT, true);
+      owner.buildWeapons(armoryBuilding, WeaponTier.ROCK, BuildProductionContainer.INFINITE_LIMIT, true);
+      owner.buildWeapons(armoryBuilding, WeaponTier.IRON, BuildProductionContainer.INFINITE_LIMIT, true);
+      owner.buildWeapons(armoryBuilding, WeaponTier.RUBBER, BuildProductionContainer.INFINITE_LIMIT, true);
     }
     if (!quarters.isEmpty()) {
       quarters_under_construction = false;
@@ -275,17 +269,16 @@ public abstract class AI {
 
     int length = Math.min(idleWarriors.size(), towers.size());
     for (int i = 0; i < length; i++) {
-      getPlayerInterface().setTarget(idleWarriors.get(i), towers.get(i), Action.DEFAULT, false);
+      owner.setTarget(idleWarriors.get(i), towers.get(i), Action.DEFAULT, false);
     }
   }
 
   public static int attackLandscape(Player owner, Target target, int num_warriors) {
     int ordered = 0;
-    PlayerInterface playerInterface = owner.getPlayerInterface();
     for (Selectable<?> s : owner.getUnits().getSet()) {
       if (s instanceof Unit unit && unit.hasAbility(THROW)) {
         if (!unit.isAggressiveWalking()) {
-          playerInterface.setLandscapeTarget(unit, target.getGridX(), target.getGridY(), Action.ATTACK, true);
+          owner.setLandscapeTarget(unit, target.getGridX(), target.getGridY(), Action.ATTACK, true);
           ordered++;
           if (ordered == num_warriors) {
             break;

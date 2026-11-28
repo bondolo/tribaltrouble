@@ -68,10 +68,7 @@ public final class PlacingDelegate extends ControllableCameraDelegate<GameCamera
                 var peons = getViewer().getSelection().getCurrentSelection().filter(Ability.BUILD);
                 if (!peons.isEmpty()) {
                   logger.info("placeObject: Placing building at " + placing_grid_x + "," + placing_grid_y);
-                  getViewer()
-                      .getLocalPlayer()
-                      .getPlayerInterface()
-                      .placeBuilding(peons, building_type, placing_grid_x, placing_grid_y);
+                  getViewer().getLocalPlayer().placeBuilding(peons, building_type, placing_grid_x, placing_grid_y);
                 } else {
                   logger.info("placeObject: No peons selected");
                 }

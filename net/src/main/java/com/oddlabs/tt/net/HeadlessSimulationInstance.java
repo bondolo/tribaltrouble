@@ -10,7 +10,6 @@ import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerControllerType;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.tt.simulation.player.PlayerInterface;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -210,10 +209,6 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
 
   public PeerHub getPeerHub() {
     return peerHub;
-  }
-
-  public PlayerInterface getPlayerInterface() {
-    return localPlayer;
   }
 
   public AnimationManager getAnimationManager() {
