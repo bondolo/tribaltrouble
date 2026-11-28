@@ -203,6 +203,10 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
       case RouterEvent.ReceivePeerPayload(int clientId, SerdePayload payload) -> receivePeerPayload(clientId, payload);
       case RouterEvent.PlayerDisconnected(int clientId, boolean checksumError) ->
           playerDisconnected(clientId, checksumError);
+      case RouterEvent.UnsupportedProtocolVersion(int expectedVersion, int actualVersion) ->
+          routerFailed(
+              new IOException(
+                  "Unsupported router protocol version: " + actualVersion + " (expected " + expectedVersion + ")"));
     }
   }
 

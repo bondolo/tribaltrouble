@@ -13,7 +13,8 @@ public sealed interface RouterEvent
         RouterEvent.Heartbeat,
         RouterEvent.ReceiveGameStatePayload,
         RouterEvent.ReceivePeerPayload,
-        RouterEvent.PlayerDisconnected {
+        RouterEvent.PlayerDisconnected,
+        RouterEvent.UnsupportedProtocolVersion {
 
   @Serdeable
   @JsonTypeName("Start")
@@ -34,4 +35,8 @@ public sealed interface RouterEvent
   @Serdeable
   @JsonTypeName("PlayerDisconnected")
   record PlayerDisconnected(int clientId, boolean checksumError) implements RouterEvent {}
+
+  @Serdeable
+  @JsonTypeName("UnsupportedProtocolVersion")
+  record UnsupportedProtocolVersion(int expectedVersion, int actualVersion) implements RouterEvent {}
 }

@@ -82,7 +82,9 @@ final class RouterCodecTest {
           new RouterEvent.ReceiveGameStatePayload(0, 1320, commandPayload),
           new RouterEvent.ReceivePeerPayload(1, beaconPayload),
           new RouterEvent.PlayerDisconnected(0, false),
-          new RouterEvent.PlayerDisconnected(1, true));
+          new RouterEvent.PlayerDisconnected(1, true),
+          new RouterEvent.UnsupportedProtocolVersion(RouterPacket.PROTOCOL_VERSION, 99),
+          new RouterEvent.UnsupportedProtocolVersion(1, 0));
     }
 
     @Override
