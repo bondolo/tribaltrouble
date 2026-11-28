@@ -65,12 +65,14 @@ public final class DeploySpinner extends IconSpinner {
   }
 
   private void order(int num) {
-    if (!current_building.isDead()) player_interface.deployUnits(current_building, deploy_type, num);
+    if (current_building != null && !current_building.isDead()) {
+      player_interface.deployUnits(current_building, deploy_type, num);
+    }
   }
 
   @Override
   protected void increase(int amount) {
-    if (!current_building.isDead()) {
+    if (current_building != null && !current_building.isDead()) {
       int num_units = current_building.getUnitContainer().map(SupplyContainer::getNumSupplies).orElse(0);
       DeployContainer deploy_container = current_building.getDeployContainer(deploy_type);
       SupplyContainer req = deploy_container.getRequiredSupply();
@@ -91,7 +93,7 @@ public final class DeploySpinner extends IconSpinner {
 
   @Override
   protected void decrease(int amount) {
-    if (!current_building.isDead() && computeCount() > 0) {
+    if (current_building != null && !current_building.isDead() && computeCount() > 0) {
       int num_units = current_building.getDeployContainer(deploy_type).getNumSupplies();
 
       if (num_units > -getOrderDiff() /* && num_supplies > -getOrderDiff()*/) {
@@ -122,7 +124,10 @@ public final class DeploySpinner extends IconSpinner {
 
   @Override
   protected float getProgress() {
-    if (!current_building.isDead()) return current_building.getDeployContainer(deploy_type).getBuildProgress();
-    else return 0;
+    if (current_building != null && !current_building.isDead()) {
+      return current_building.getDeployContainer(deploy_type).getBuildProgress();
+    } else {
+      return 0;
+    }
   }
 }
