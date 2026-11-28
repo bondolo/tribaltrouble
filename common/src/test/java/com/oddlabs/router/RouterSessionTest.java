@@ -114,10 +114,13 @@ final class RouterSessionTest {
       c5.close();
 
       // 5. Unsupported router protocol version in Login
+      List<RouterEvent> events6 = new ArrayList<>();
       AtomicReference<IOException> err6 = new AtomicReference<>();
-      MessageChannel<RouterPacket, RouterEvent> c6 = connectClient(network, router.getPort(), new ArrayList<>(), err6);
+      MessageChannel<RouterPacket, RouterEvent> c6 = connectClient(network, router.getPort(), events6, err6);
       c6.send(new RouterPacket.Login(99, new SessionID(5L), new SessionInfo(2, 60), 0));
+      c6.send(new RouterPacket.Checksum(42));
       tickUntil(network, router, () -> err6.get() != null);
+      assertEquals(List.of(new RouterEvent.UnsupportedProtocolVersion(RouterPacket.PROTOCOL_VERSION, 99)), events6);
       c6.close();
 
       // 6. Malformed JSON from raw socket disconnects offending client cleanly

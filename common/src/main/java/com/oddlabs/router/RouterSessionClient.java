@@ -16,6 +16,7 @@ final class RouterSessionClient implements MessageChannelHandler<RouterEvent, Ro
   private final Logger logger;
   private final Router router;
   private @Nullable JoinedSession joined;
+  private @Nullable IOException pendingCloseError;
 
   RouterSessionClient(
       SessionManager sessionManager, MessageChannel<RouterEvent, RouterPacket> channel, Logger logger, Router router) {
@@ -39,6 +40,12 @@ final class RouterSessionClient implements MessageChannelHandler<RouterEvent, Ro
 
   @Override
   public void writeBufferDrained(MessageChannel<RouterEvent, RouterPacket> channel) {
+    if (pendingCloseError != null) {
+      IOException error = pendingCloseError;
+      pendingCloseError = null;
+      doError(false, error);
+      return;
+    }
     if (joined != null && joined.session().isComplete()) {
       joined.session().startTimeout(this);
     }
@@ -54,12 +61,15 @@ final class RouterSessionClient implements MessageChannelHandler<RouterEvent, Ro
       throw new IOException("Client already logged in");
     }
     if (protocolVersion != RouterPacket.PROTOCOL_VERSION) {
-      throw new IOException(
-          "Unsupported router protocol version: "
-              + protocolVersion
-              + " (expected "
-              + RouterPacket.PROTOCOL_VERSION
-              + ")");
+      pendingCloseError =
+          new IOException(
+              "Unsupported router protocol version: "
+                  + protocolVersion
+                  + " (expected "
+                  + RouterPacket.PROTOCOL_VERSION
+                  + ")");
+      channel.send(new RouterEvent.UnsupportedProtocolVersion(RouterPacket.PROTOCOL_VERSION, protocolVersion));
+      return;
     }
     Session joinedSession;
     try {
@@ -98,6 +108,9 @@ final class RouterSessionClient implements MessageChannelHandler<RouterEvent, Ro
 
   @Override
   public void handle(MessageChannel<RouterEvent, RouterPacket> channel, RouterPacket packet) {
+    if (pendingCloseError != null) {
+      return;
+    }
     try {
       JoinedSession active = this.joined;
       if (active == null) {
@@ -131,6 +144,7 @@ final class RouterSessionClient implements MessageChannelHandler<RouterEvent, Ro
   }
 
   void close(boolean checksumError) {
+    pendingCloseError = null;
     channel.close();
     JoinedSession active = this.joined;
     if (active != null) {
