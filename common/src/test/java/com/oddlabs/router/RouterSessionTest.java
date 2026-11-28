@@ -21,6 +21,7 @@ import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
@@ -266,6 +267,49 @@ final class RouterSessionTest {
 
       c0.close();
       c1.close();
+    }
+  }
+
+  @Test
+  void timesOutUnauthenticatedClientButKeepsLoggedInClient() throws Exception {
+    AtomicLong now = new AtomicLong(1_000L);
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get);
+        Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
+      AtomicReference<IOException> errIdle = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> idle =
+          connectClient(network, router.getPort(), new ArrayList<>(), errIdle);
+
+      tickUntil(network, router, () -> router.getNextTimeout() > 0);
+      assertEquals(Router.HANDSHAKE_TIMEOUT_MILLIS, router.getNextTimeout());
+
+      now.addAndGet(Router.HANDSHAKE_TIMEOUT_MILLIS - 1);
+      router.process();
+      network.tick();
+      assertNull(errIdle.get());
+      assertEquals(1L, router.getNextTimeout());
+
+      now.addAndGet(1);
+      tickUntil(network, router, () -> errIdle.get() != null);
+      assertEquals(0L, router.getNextTimeout());
+
+      AtomicReference<IOException> errLoggedIn = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> loggedIn =
+          connectClient(network, router.getPort(), new ArrayList<>(), errLoggedIn);
+
+      tickUntil(network, router, () -> router.getNextTimeout() > 0);
+      loggedIn.send(new RouterPacket.Login(new SessionID(99L), new SessionInfo(2, 5000), 0));
+      tickUntil(network, router, () -> router.getNextTimeout() == 0);
+
+      now.addAndGet(Router.HANDSHAKE_TIMEOUT_MILLIS + 1_000L);
+      for (int i = 0; i < 10; i++) {
+        router.process();
+        network.tick();
+        Thread.sleep(1);
+      }
+      assertNull(errLoggedIn.get());
+
+      idle.close();
+      loggedIn.close();
     }
   }
 }

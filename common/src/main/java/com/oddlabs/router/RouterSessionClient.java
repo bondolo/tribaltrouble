@@ -79,6 +79,7 @@ final class RouterSessionClient implements MessageChannelHandler<RouterEvent, Ro
     }
     this.joined = new JoinedSession(joinedSession, clientId);
     joinedSession.addPlayer(this);
+    router.handshakeCompleted(this);
     logger.log(Level.INFO, "Player logged in: session = {0} client_id = {1}", new Object[] {joinedSession, clientId});
   }
 
