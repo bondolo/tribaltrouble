@@ -53,7 +53,12 @@ public final class ClientSessionBuilder {
       if (gui.getGUIRoot().isShowingModalForm(QuitForm.class)) {
         peer.shutdown();
       } else {
-        gui.getGUIRoot().addModalForm(new QuitForm(gui.getGUIRoot(), peer::shutdown));
+        gui.getGUIRoot()
+            .addModalForm(
+                new QuitForm(
+                    gui.getGUIRoot(),
+                    peer::shutdown,
+                    peer.getNetwork().getMatchmakingClient().isWaitingForGameWonAck()));
       }
     });
 

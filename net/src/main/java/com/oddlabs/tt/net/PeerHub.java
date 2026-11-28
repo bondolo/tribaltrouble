@@ -53,9 +53,6 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   public static final int DEFAULT_TICKS_PER_CHECKSUM = (int) (10 / AnimationManager.ANIMATION_SECONDS_PER_TICK);
   private static final int TICKS_PER_STATUS_UPDATE = (int) (20 / AnimationManager.ANIMATION_SECONDS_PER_TICK);
 
-  public static final ScopedValue<PeerHub> CURRENT = ScopedValue.newInstance();
-  private boolean waiting_for_ack;
-
   private final StateChecksum checksum = new StateChecksum();
   private final int num_participants;
   private final @Nullable Peer[] peer_index_to_peer;
@@ -81,7 +78,6 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   public PeerHub(
       AnimationManager manager,
       boolean is_multiplayer,
-      boolean is_rated,
       Player local_player,
       List<PlayerSlot> player_slots,
       NetworkSelector network,
@@ -94,7 +90,6 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     this(
         manager,
         is_multiplayer,
-        is_rated,
         local_player,
         player_slots,
         network,
@@ -112,7 +107,6 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   public PeerHub(
       AnimationManager manager,
       boolean is_multiplayer,
-      boolean is_rated,
       Player local_player,
       List<PlayerSlot> player_slots,
       NetworkSelector network,
@@ -188,7 +182,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   }
 
   private void sendPlayerCommand(PlayerCommand command) {
-    if (waiting_for_ack) {
+    if (isWaitingForAck()) {
       return;
     }
     try {
@@ -494,17 +488,12 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   }
 
   public void gameWon() {
-    if (matchmaking_client != null && matchmaking_client.isConnected()) {
-      matchmaking_client.getInterface().gameWonNotify();
-      waiting_for_ack = true;
+    if (matchmaking_client != null) {
+      matchmaking_client.notifyGameWon();
     }
   }
 
-  public void receivedAck() {
-    waiting_for_ack = false;
-  }
-
-  public static boolean isWaitingForAck() {
-    return CURRENT.isBound() && CURRENT.get().waiting_for_ack;
+  boolean isWaitingForAck() {
+    return matchmaking_client != null && matchmaking_client.isWaitingForGameWonAck();
   }
 }

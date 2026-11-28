@@ -101,13 +101,7 @@ final class HeadlessMultiplayerHarnessTest {
       assertTrue(instance0.isSynchronized(), "Instance 0 should be synchronized");
       assertTrue(instance1.isSynchronized(), "Instance 1 should be synchronized");
 
-      // Verify ScopedValue binding is properly isolated
-      assertFalse(PeerHub.CURRENT.isBound(), "PeerHub.CURRENT should not be bound outside instance execution");
-      instance0.run(() -> {
-        assertTrue(PeerHub.CURRENT.isBound());
-        assertEquals(instance0.getPeerHub(), PeerHub.CURRENT.get());
-        assertFalse(PeerHub.isWaitingForAck());
-      });
+      assertFalse(instance0.getPeerHub().isWaitingForAck());
 
       // Advance simulation in lockstep
       harness.runUntilTick(40, Duration.ofSeconds(10));
@@ -115,7 +109,7 @@ final class HeadlessMultiplayerHarnessTest {
       assertTrue(instance1.getTick() >= 40, "Instance 1 should advance past tick 40");
       harness.verifyChecksums();
 
-      // Dispatch an action through standard game networking on Player 0's interface
+      // Dispatch an action through standard game networking on Player 0's bound executor
       instance0.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
 
       // Continue lockstep ticking and verify that the command propagates deterministically
@@ -355,7 +349,7 @@ final class HeadlessMultiplayerHarnessTest {
       harness.runUntilTick(40, Duration.ofSeconds(10));
       harness.verifyChecksums();
 
-      // Dispatch a command through the scripted human peer's interface over the network
+      // Dispatch a command through the scripted human peer's bound executor over the network
       humanPeer.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
 
       // Continue lockstep ticking past tick 180

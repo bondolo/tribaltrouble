@@ -11,11 +11,9 @@ import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerControllerType;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
-import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import com.oddlabs.util.Color;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,30 +37,18 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
   private final int playerIndex;
   private final World world;
   private final Player localPlayer;
-  private final @Nullable AI ai;
-  private final Map<Player, AI> lockstepAis;
+  private final Map<Player, AI> ais;
   private final AnimationManager animationManager;
   private final PeerHub peerHub;
 
-  public HeadlessSimulationInstance(
-      int playerIndex,
-      World world,
-      @Nullable AI ai,
-      Map<Player, AI> lockstepAis,
-      AnimationManager animationManager,
-      PeerHub peerHub) {
+  private HeadlessSimulationInstance(
+      int playerIndex, World world, Map<Player, AI> ais, AnimationManager animationManager, PeerHub peerHub) {
     this.playerIndex = playerIndex;
     this.world = world;
     this.localPlayer = world.getPlayers().get(playerIndex);
-    this.ai = ai;
-    this.lockstepAis = Map.copyOf(lockstepAis);
+    this.ais = Map.copyOf(ais);
     this.animationManager = animationManager;
     this.peerHub = peerHub;
-  }
-
-  public HeadlessSimulationInstance(
-      int playerIndex, World world, @Nullable AI ai, AnimationManager animationManager, PeerHub peerHub) {
-    this(playerIndex, world, ai, Map.of(), animationManager, peerHub);
   }
 
   /// Creates and initializes a headless simulation instance for the specified player slot.
@@ -101,6 +87,14 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
       @Nullable String routerAddress,
       int routerPort,
       int ticksPerChecksum) {
+    PlayerSlot localSlot = playerSlots.get(playerIndex);
+    if (!localSlot.isNetworkPeer()) {
+      throw new IllegalArgumentException(
+          "Headless simulation instances require a network peer slot (got non-peer slot for player "
+              + playerIndex
+              + ")");
+    }
+
     List<PlayerInfo> playerInfos = playerSlots.stream().map(PlayerSlot::getInfo).toList();
 
     List<PlayerConfig> playerConfigs = new java.util.ArrayList<>(playerInfos.size());
@@ -135,7 +129,6 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
         new PeerHub(
             animManager,
             true,
-            false,
             localPlayer,
             playerSlots,
             network,
@@ -149,39 +142,8 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
             routerPort,
             ticksPerChecksum);
 
-    PlayerSlot localSlot = playerSlots.get(playerIndex);
-    if (!localSlot.isNetworkPeer()) {
-      throw new IllegalArgumentException(
-          "Headless simulation instances require a network peer slot (got non-peer slot for player "
-              + playerIndex
-              + ")");
-    }
-
-    AI ai = null;
-    if (localSlot.getType() == SlotType.AI) {
-      ai = AI.create(localPlayer, localSlot.getAIDifficulty());
-      if (ai != null) {
-        world.addTickListener(ai::tick);
-      }
-    }
-
-    Map<Player, AI> lockstepAis = new LinkedHashMap<>();
-    for (int k = 0; k < playerSlots.size(); k++) {
-      if (k == playerIndex) {
-        continue;
-      }
-      PlayerSlot slotK = playerSlots.get(k);
-      if (!slotK.isNetworkPeer() && slotK.getType() == SlotType.AI) {
-        Player otherPlayer = world.getPlayers().get(k);
-        AI lockstepAi = AI.create(otherPlayer, slotK.getAIDifficulty());
-        if (lockstepAi != null) {
-          lockstepAis.put(otherPlayer, lockstepAi);
-          world.addTickListener(lockstepAi::tick);
-        }
-      }
-    }
-
-    return new HeadlessSimulationInstance(playerIndex, world, ai, lockstepAis, animManager, peerHub);
+    Map<Player, AI> ais = AI.attachToWorld(world, playerSlots, localPlayer);
+    return new HeadlessSimulationInstance(playerIndex, world, ais, animManager, peerHub);
   }
 
   public int getPlayerIndex() {
@@ -197,14 +159,11 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
   }
 
   public @Nullable AI getAI() {
-    return ai;
+    return ais.get(localPlayer);
   }
 
   public Optional<AI> getAI(Player player) {
-    if (player.equals(localPlayer)) {
-      return Optional.ofNullable(ai);
-    }
-    return Optional.ofNullable(lockstepAis.get(player));
+    return Optional.ofNullable(ais.get(player));
   }
 
   public PeerHub getPeerHub() {
@@ -232,16 +191,7 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
   }
 
   public void animate(float dt) {
-    if (PeerHub.CURRENT.isBound() && PeerHub.CURRENT.get() == peerHub) {
-      animationManager.runAnimations(dt);
-    } else {
-      ScopedValue.where(PeerHub.CURRENT, peerHub).run(() -> animationManager.runAnimations(dt));
-    }
-  }
-
-  /// Executes an arbitrary action within the scope of this instance's active PeerHub.
-  public void run(Runnable action) {
-    ScopedValue.where(PeerHub.CURRENT, peerHub).run(action);
+    animationManager.runAnimations(dt);
   }
 
   @Override

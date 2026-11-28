@@ -3,7 +3,6 @@ package com.oddlabs.tt.client.settings;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_MID;
 import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 
-import com.oddlabs.tt.client.gui.QuitForm;
 import com.oddlabs.tt.gui.CancelButton;
 import com.oddlabs.tt.gui.Form;
 import com.oddlabs.tt.gui.GUIRoot;
@@ -21,7 +20,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /// Modal dialog for capturing and assigning key bindings to game actions.
-public class KeyBindingDialog extends Form {
+public final class KeyBindingDialog extends Form {
   private final GameAction action;
   private final Consumer<Set<InputBinding>> onBindingChosen;
   private final GUIRoot guiRoot;
@@ -82,7 +81,7 @@ public class KeyBindingDialog extends Form {
       Key key = event.getKeyCode();
 
       if (event.hasAction(GameAction.GLOBAL_QUIT)) {
-        guiRoot.addModalForm(new QuitForm(guiRoot, guiRoot.getGUI().getShutdownHandler()));
+        guiRoot.getGUI().onCloseRequested();
         event.consume();
         return;
       }

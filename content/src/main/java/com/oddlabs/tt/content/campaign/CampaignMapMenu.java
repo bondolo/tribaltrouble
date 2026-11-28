@@ -1,7 +1,6 @@
 package com.oddlabs.tt.content.campaign;
 
 import com.oddlabs.tt.client.Peer;
-import com.oddlabs.tt.client.gui.QuitForm;
 import com.oddlabs.tt.client.screen.ScreenManager;
 import com.oddlabs.tt.client.settings.OptionsMenu;
 import com.oddlabs.tt.content.menu.Menu;
@@ -19,8 +18,8 @@ import com.oddlabs.tt.input.InputPhase;
 import com.oddlabs.util.Color;
 import org.jspecify.annotations.Nullable;
 
-/// A modal menu that appears over the campaign map, providing options to resume the game, adjust settings, end the
-/// campaign, or quit the application.
+/// Modal menu over the campaign map providing options to resume the game, adjust settings, end the campaign, or quit
+/// the application.
 final class CampaignMapMenu extends Form {
   private static final Color.Linear DARK_GLASS = Color.Linear.BLACK.alpha(0.345f);
   private final Peer peer;
@@ -136,8 +135,7 @@ final class CampaignMapMenu extends Form {
   private void addExitButton() {
     MenuButton exit = new MenuButton(getGUIRoot(), Menu.i18n("quit"), Menu.COLOR_NORMAL, Menu.COLOR_ACTIVE);
     addChild(exit);
-    exit.addMouseClickListener((_, _, _, _) ->
-        getGUIRoot().addModalForm(new QuitForm(getGUIRoot(), getGUIRoot().getGUI().getShutdownHandler())));
+    exit.addMouseClickListener((_, _, _, _) -> getGUIRoot().getGUI().onCloseRequested());
   }
 
   private void layoutButtons() {

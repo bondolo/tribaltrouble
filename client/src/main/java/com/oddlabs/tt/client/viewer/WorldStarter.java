@@ -82,7 +82,7 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
     Participant[] participants = getParticipants(viewer, playerSlots);
     if (peer.getNetwork().getMatchmakingClient().isConnected()) {
       GameSession game_session = new GameSession(session_id, participants, ingame_info.isRated());
-      peer.getNetwork().getMatchmakingClient().getInterface().gameStartedNotify(game_session);
+      peer.getNetwork().getMatchmakingClient().notifyGameStarted(game_session);
     }
     return new DefaultScreen(gui_root, viewer.getRenderer());
   }
