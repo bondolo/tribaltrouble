@@ -8,6 +8,7 @@ import static com.oddlabs.tt.simulation.model.Ability.THROW;
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.SimulationConfig;
+import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.BuildProductionContainer;
 import com.oddlabs.tt.simulation.model.Building;
@@ -19,8 +20,12 @@ import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.tt.simulation.player.PlayerSlot;
+import com.oddlabs.tt.simulation.player.SlotType;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
 import org.jspecify.annotations.Nullable;
@@ -52,6 +57,24 @@ public abstract class AI {
 
   public static @Nullable AI create(Player player, int slotDifficulty) {
     return create(player, AIDifficulty.fromValue(slotDifficulty));
+  }
+
+  /// Creates and registers AI tick listeners for the local player (if AI) and all local lockstep AI slots.
+  public static Map<Player, AI> attachToWorld(World world, List<PlayerSlot> slots, Player localPlayer) {
+    List<Player> players = world.getPlayers();
+    Map<Player, AI> bots = new HashMap<>();
+    for (int i = 0; i < slots.size(); i++) {
+      PlayerSlot slot = slots.get(i);
+      Player player = players.get(i);
+      if (slot.getType() == SlotType.AI && (!slot.isNetworkPeer() || player == localPlayer)) {
+        AI ai = create(player, slot.getAIDifficulty());
+        if (ai != null) {
+          bots.put(player, ai);
+          world.addTickListener(ai::tick);
+        }
+      }
+    }
+    return Map.copyOf(bots);
   }
 
   private final Player owner;

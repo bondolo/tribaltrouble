@@ -1,6 +1,7 @@
 package com.oddlabs.tt.net;
 
 import com.oddlabs.matchmaking.ChatRoomUser;
+import com.oddlabs.matchmaking.GameSession;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.MatchmakingClientInterface;
@@ -57,7 +58,7 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
         }
       };
   private @Nullable MatchmakingUiListener ui_listener;
-  private @Nullable Runnable game_won_ack_listener;
+  private boolean waitingForGameWonAck;
   private int current_seq_id = 1;
   private @Nullable SecureConnection conn;
   private @Nullable MatchmakingServerInterface matchmaking_interface;
@@ -79,6 +80,12 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
   public MatchmakingClient(Network network) {
     this.network = network;
     network.getChatHub().addListener(chat_room_history);
+  }
+
+  MatchmakingClient(Network network, MatchmakingServerInterface connectedInterface) {
+    this(network);
+    this.matchmaking_interface = connectedInterface;
+    this.state = STATE_LOGGED_IN;
   }
 
   public SequencedCollection<String> getChatRoomHistory() {
@@ -169,15 +176,27 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
     matchmaking_interface.logPriority(nick, priority);
   }
 
-  public void setGameWonAckListener(@Nullable Runnable listener) {
-    this.game_won_ack_listener = listener;
+  public void notifyGameStarted(GameSession gameSession) {
+    waitingForGameWonAck = false;
+    if (isConnected() && matchmaking_interface != null) {
+      matchmaking_interface.gameStartedNotify(gameSession);
+    }
+  }
+
+  public void notifyGameWon() {
+    if (isConnected() && matchmaking_interface != null) {
+      matchmaking_interface.gameWonNotify();
+      waitingForGameWonAck = true;
+    }
+  }
+
+  public boolean isWaitingForGameWonAck() {
+    return waitingForGameWonAck;
   }
 
   @Override
   public void gameWonAck() {
-    if (game_won_ack_listener != null) {
-      game_won_ack_listener.run();
-    }
+    waitingForGameWonAck = false;
   }
 
   @Override
@@ -446,6 +465,7 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
       conn = null;
     }
     state = STATE_NOT_CONNECTED;
+    waitingForGameWonAck = false;
     matchmaking_interface = null;
     active_profile = null;
   }

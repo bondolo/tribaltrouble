@@ -480,27 +480,24 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
 
     @Override
     public void run() {
-      ScopedValue.where(PeerHub.CURRENT, instance.getPeerHub())
-          .run(() -> {
-            while (running) {
-              try {
-                startBarrier.await();
-                if (!running) {
-                  break;
-                }
-                try {
-                  if (shouldAnimate) {
-                    instance.animate(currentDt);
-                  }
-                } catch (Throwable t) {
-                  failure = t;
-                }
-                doneBarrier.await();
-              } catch (InterruptedException | BrokenBarrierException e) {
-                break;
-              }
+      while (running) {
+        try {
+          startBarrier.await();
+          if (!running) {
+            break;
+          }
+          try {
+            if (shouldAnimate) {
+              instance.animate(currentDt);
             }
-          });
+          } catch (Throwable t) {
+            failure = t;
+          }
+          doneBarrier.await();
+        } catch (InterruptedException | BrokenBarrierException e) {
+          break;
+        }
+      }
     }
   }
 }

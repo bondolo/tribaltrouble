@@ -51,7 +51,6 @@ import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import com.oddlabs.util.Color;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -87,7 +86,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
   private final ChatSender chat_sender;
   private final InGameChatHistory in_game_chat_history;
   private final AssetRegistry assets;
-  private final Map<Player, AI> ai_bots = new LinkedHashMap<>();
+  private final Map<Player, AI> ai_bots;
 
   public WorldViewer(
       final GUIRoot gui_root,
@@ -206,7 +205,6 @@ public final class WorldViewer implements Animated, AutoCloseable {
         new PeerHub(
             animation_manager_local,
             ingame_info.isMultiplayer(),
-            ingame_info.isRated(),
             local_player,
             player_slots,
             network,
@@ -225,7 +223,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
     this.panel = new ActionButtonPanel(this, camera);
     this.delegate = new SelectionDelegate(this, camera);
     camera.reset(getLocalPlayer().getStartX(), getLocalPlayer().getStartY());
-    setupAIBots(player_slots, world.getPlayers());
+    this.ai_bots = AI.attachToWorld(world, player_slots, local_player);
     gui_root.getAnimationManager().registerAnimation(this);
   }
 
@@ -263,7 +261,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
 
   @Override
   public void animate(float dt) {
-    ScopedValue.where(PeerHub.CURRENT, peerhub).run(() -> animation_manager_local.runAnimations(dt));
+    animation_manager_local.runAnimations(dt);
   }
 
   @Override
@@ -305,20 +303,6 @@ public final class WorldViewer implements Animated, AutoCloseable {
 
   public Optional<AI> getAI(Player player) {
     return Optional.ofNullable(ai_bots.get(player));
-  }
-
-  private void setupAIBots(List<PlayerSlot> slots, List<Player> players) {
-    for (int i = 0; i < slots.size(); i++) {
-      PlayerSlot slot = slots.get(i);
-      Player player = players.get(i);
-      if (slot.getType() == SlotType.AI && (!slot.isNetworkPeer() || player == local_player)) {
-        AI ai = AI.create(player, slot.getAIDifficulty());
-        if (ai != null) {
-          ai_bots.put(player, ai);
-          world.addTickListener(ai::tick);
-        }
-      }
-    }
   }
 
   private LandscapeRenderer getLandscapeRenderer() {

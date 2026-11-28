@@ -6,7 +6,6 @@ import com.oddlabs.tt.gui.QuestionForm;
 import com.oddlabs.tt.input.GameAction;
 import com.oddlabs.tt.input.InputEvent;
 import com.oddlabs.tt.input.InputPhase;
-import com.oddlabs.tt.net.PeerHub;
 import java.util.ResourceBundle;
 
 /// Confirmation dialog for quitting matches.
@@ -19,10 +18,10 @@ public final class QuitForm extends QuestionForm {
 
   private final Runnable shutdownAction;
 
-  public QuitForm(GUIRoot guiRoot, Runnable shutdownAction) {
+  public QuitForm(GUIRoot guiRoot, Runnable shutdownAction, boolean waitingForAck) {
     super(
         guiRoot,
-        i18n(PeerHub.isWaitingForAck() ? "confirm_quit_waiting_for_ack" : "confirm_quit"),
+        i18n(waitingForAck ? "confirm_quit_waiting_for_ack" : "confirm_quit"),
         (_, _, _, _) -> shutdownAction.run());
     this.shutdownAction = shutdownAction;
   }

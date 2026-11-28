@@ -148,7 +148,10 @@ public abstract class Menu extends CameraDelegate<Camera> {
 
   protected final void addExitButton() {
     MenuButton exit = new MenuButton(getGUIRoot(), i18n("quit"), COLOR_NORMAL, COLOR_ACTIVE);
-    exit.addMouseClickListener((_, _, _, _) -> setMenuCentered(new QuitForm(getGUIRoot(), peer::shutdown)));
+    exit.addMouseClickListener((_, _, _, _) ->
+        setMenuCentered(
+            new QuitForm(
+                getGUIRoot(), peer::shutdown, peer.getNetwork().getMatchmakingClient().isWaitingForGameWonAck())));
     addChild(exit);
   }
 
