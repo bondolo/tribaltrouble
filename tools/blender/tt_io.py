@@ -1,8 +1,9 @@
 from __future__ import annotations
+ADDON_VERSION = "1.0.27"
 bl_info = {
     "name": "Tribal Trouble I/O",
     "author": "Tribal Trouble Contributors",
-    "version": (1, 0, 26),
+    "version": (1, 0, 27),
     "blender": (4, 5, 0),
     "location": "File > Import/Export > Tribal Trouble (.xml)",
     "description": "Import and Export Tribal Trouble Assets",
@@ -36,7 +37,7 @@ def find_texture(assets_dir: str, texture_name: str) -> Optional[str]:
     cache_key = (assets_dir, texture_name)
     if cache_key in _texture_cache: return _texture_cache[cache_key]
     filename = texture_name + ".png"
-    for sub in ["textures/models", "textures/teamdecals", "textures"]:
+    for sub in ["textures/models", "textures/teamdecals", "textures", "build/tree_normals"]:
         dir_path = os.path.join(assets_dir, sub)
         if not os.path.exists(dir_path): continue
         try:
@@ -45,6 +46,18 @@ def find_texture(assets_dir: str, texture_name: str) -> Optional[str]:
                     res = os.path.join(dir_path, f); _texture_cache[cache_key] = res
                     return res
         except: continue
+    return None
+
+def find_normal_texture_name(assets_dir: str, texture_name: str, explicit_normal: Optional[str] = None) -> Optional[str]:
+    """Resolve an explicit normal texture or auto-discover <texture_name>_normal / _bump."""
+    if explicit_normal:
+        return explicit_normal
+    if not texture_name or texture_name.startswith("Generator:") or not assets_dir:
+        return None
+    for suffix in ("_normal", "_bump"):
+        candidate = f"{texture_name}{suffix}"
+        if find_texture(assets_dir, candidate):
+            return candidate
     return None
 
 def clean_blender_name(name: str) -> str:
@@ -183,7 +196,7 @@ def get_assets_dir(base_path: str) -> Optional[str]:
 
 # --- IMPORTER ---
 
-def get_or_load_img(name: str, *, assets_dir: str, ignore_flag: bool = False) -> Optional[bpy.types.Image]:
+def get_or_load_img(name: str, *, assets_dir: str, ignore_flag: bool = False, is_data: bool = False) -> Optional[bpy.types.Image]:
     if not name: return None
     names = [n.strip() for n in name.split(",")]
     for n in names:
@@ -200,16 +213,20 @@ def get_or_load_img(name: str, *, assets_dir: str, ignore_flag: bool = False) ->
                         if img.size[0] == 0: bpy.data.images.remove(img); img = None
                     except Exception as e:
                         if not ignore_flag: raise e
-        if img: return img
+        if img:
+            if is_data:
+                img.colorspace_settings.name = 'Non-Color'
+            return img
     return None
 
 def create_material(texture_name: str, team_texture_name: Optional[str], normal_texture_name: Optional[str], *, assets_dir: str, team_rgba: Tuple[float, float, float, float], model_tint: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0), ignore_flag: bool = False, has_vertex_colors: bool = True) -> bpy.types.Material:
     mat_name = texture_name + (f"_{team_texture_name}" if team_texture_name else "")
     mat = bpy.data.materials.get(mat_name) or bpy.data.materials.new(name=mat_name); mat.use_nodes = True; mat.blend_method = 'CLIP'; mat.use_backface_culling = True
+    mat["tt_texture_name"] = texture_name
     nodes, links = mat.node_tree.nodes, mat.node_tree.links; nodes.clear(); shader = nodes.new(type='ShaderNodeBsdfPrincipled')
     shader.inputs['Specular IOR Level'].default_value = 0.0; shader.inputs['Roughness'].default_value = 1.0; shader.inputs['Metallic'].default_value = 0.0
     output = nodes.new(type='ShaderNodeOutputMaterial'); output.location = (1000, 0); links.new(shader.outputs['BSDF'], output.inputs['Surface'])
-    tex_node = nodes.new(type='ShaderNodeTexImage'); tex_node.location = (-900, 0); img = get_or_load_img(texture_name, assets_dir=assets_dir, ignore_flag=ignore_flag)
+    tex_node = nodes.new(type='ShaderNodeTexImage'); tex_node.label = "Main Texture"; tex_node.location = (-900, 0); img = get_or_load_img(texture_name, assets_dir=assets_dir, ignore_flag=ignore_flag)
     tex_node.image = img; final_socket = tex_node.outputs['Color']
     if img: links.new(tex_node.outputs['Alpha'], shader.inputs['Alpha'])
     if team_texture_name:
@@ -229,10 +246,18 @@ def create_material(texture_name: str, team_texture_name: Optional[str], normal_
         mix_vcol.data_type = 'RGBA'; mix_vcol.blend_type = 'MULTIPLY'; mix_vcol.inputs['Factor'].default_value = 1.0
         links.new(final_socket, mix_vcol.inputs['A']); links.new(attr_node.outputs['Color'], mix_vcol.inputs['B']); final_socket = mix_vcol.outputs['Result']
     links.new(final_socket, shader.inputs['Base Color'])
+    resolved_normal = find_normal_texture_name(assets_dir, texture_name, normal_texture_name)
+    if resolved_normal:
+        normal_img = get_or_load_img(resolved_normal, assets_dir=assets_dir, ignore_flag=ignore_flag, is_data=True)
+        if normal_img:
+            norm_tex = nodes.new(type='ShaderNodeTexImage'); norm_tex.image = normal_img; norm_tex.label = "Normal Map"; norm_tex.location = (-900, -900)
+            norm_map = nodes.new(type='ShaderNodeNormalMap'); norm_map.space = 'TANGENT'; norm_map.location = (-600, -900)
+            links.new(norm_tex.outputs['Color'], norm_map.inputs['Color']); links.new(norm_map.outputs['Normal'], shader.inputs['Normal'])
+            print(f"[TT] Attached normal map '{resolved_normal}' to material '{mat_name}'")
     return mat
 
 def import_mesh(filepath: str, *, scale: float = 1.0, collection: Optional[bpy.types.Collection] = None, team_rgba: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0), assets_dir: Optional[str] = None, ignore_flag: bool = False) -> bpy.types.Object:
-    print(f"[TT][v1.0.26] import_mesh('{os.path.basename(filepath)}')")
+    print(f"[TT][v{ADDON_VERSION}] import_mesh('{os.path.basename(filepath)}')")
     tree = ET.parse(filepath); root = tree.getroot(); mesh_name = os.path.splitext(os.path.basename(filepath))[0]
     mesh = bpy.data.meshes.new(name=mesh_name); obj = bpy.data.objects.new(mesh.name, mesh); (collection or bpy.context.collection).objects.link(obj)
     verts, uvs, normals, colors, faces = [], [], [], [], []
@@ -259,7 +284,7 @@ def import_mesh(filepath: str, *, scale: float = 1.0, collection: Optional[bpy.t
     if tex_name:
         obj["tt_texture_attr"] = tex_name; mat = create_material(tex_name, None, None, assets_dir=assets_dir or "", team_rgba=team_rgba, ignore_flag=ignore_flag, has_vertex_colors=True)
         if mat: mesh.materials.append(mat)
-    print(f"[TT][v1.0.26] IMPORT SUCCESS: '{obj.name}'")
+    print(f"[TT][v{ADDON_VERSION}] IMPORT SUCCESS: '{obj.name}'")
     return obj
 
 class ImportTT(bpy.types.Operator, ImportHelper):
@@ -293,8 +318,132 @@ class ImportTT(bpy.types.Operator, ImportHelper):
                 m_obj["tt_rgb"] = [int(m_node.get('r', '255')), int(m_node.get('g', '255')), int(m_node.get('b', '255'))]; m_obj["tt_path"] = m_path; m_obj.location = offset
                 tex_data = [{"name": t.get('name'), "team": t.get('team'), "normal": t.get('normal')} for t in m_node.findall('texture')]
                 if tex_data:
-                    main_t = next((t["name"] for t in tex_data if not t["team"]), tex_data[0]["name"]); m_obj.data.materials.clear()
-                    m_obj.data.materials.append(create_material(main_t, next((t["team"] for t in tex_data if t["team"]), None), next((t["normal"] for t in tex_data if t["normal"]), None), assets_dir=assets_dir, team_rgba=team_rgba, model_tint=(m_obj["tt_rgb"][0]/255, m_obj["tt_rgb"][1]/255, m_obj["tt_rgb"][2]/255, 1.0), ignore_flag=ignore_flag, has_vertex_colors=len(m_obj.data.color_attributes)>0))
+                    m_obj.data.materials.clear()
+                    tint = (m_obj["tt_rgb"][0]/255, m_obj["tt_rgb"][1]/255, m_obj["tt_rgb"][2]/255, 1.0)
+                    has_vcol = len(m_obj.data.color_attributes) > 0
+                    for t in tex_data:
+                        mat = create_material(t["name"], t["team"], t["normal"], assets_dir=assets_dir, team_rgba=team_rgba, model_tint=tint, ignore_flag=ignore_flag, has_vertex_colors=has_vcol)
+                        if mat:
+                            m_obj.data.materials.append(mat)
+
+def _find_normal_map_image(mat: bpy.types.Material) -> Optional[bpy.types.Image]:
+    if not mat or not mat.use_nodes or not mat.node_tree:
+        return None
+    for node in mat.node_tree.nodes:
+        if node.type == 'TEX_IMAGE' and node.label == "Normal Map" and node.image is not None:
+            return node.image
+    for node in mat.node_tree.nodes:
+        if node.type == 'BSDF_PRINCIPLED' and node.inputs['Normal'].is_linked:
+            from_node = node.inputs['Normal'].links[0].from_node
+            if from_node.type == 'NORMAL_MAP' and from_node.inputs['Color'].is_linked:
+                tex_node = from_node.inputs['Color'].links[0].from_node
+                if tex_node.type == 'TEX_IMAGE' and tex_node.image is not None:
+                    return tex_node.image
+    return None
+
+def _resolve_diffuse_texture_name(mat: bpy.types.Material) -> Optional[str]:
+    if not mat:
+        return None
+    tt_tex = mat.get("tt_texture_name")
+    if isinstance(tt_tex, str):
+        name = tt_tex.strip()
+        if name:
+            return None if name.startswith("Generator:") else name
+    if mat.use_nodes and mat.node_tree:
+        img = None
+        for node in mat.node_tree.nodes:
+            if node.type == 'TEX_IMAGE' and node.label == "Main Texture" and node.image is not None:
+                img = node.image
+                break
+        if img is None:
+            for node in mat.node_tree.nodes:
+                if node.type == 'BSDF_PRINCIPLED' and node.inputs['Base Color'].is_linked:
+                    src = node.inputs['Base Color'].links[0].from_node
+                    if src.type == 'TEX_IMAGE' and src.image is not None:
+                        img = src.image
+                        break
+        if img is not None:
+            base = os.path.splitext(clean_blender_name(img.name))[0].strip()
+            if base and not base.startswith("Generator:"):
+                return base
+    return None
+
+def _resolve_normal_export_dir(directory: str) -> str:
+    abs_dir = os.path.abspath(directory)
+    base = os.path.basename(abs_dir).lower()
+    if base == "models":
+        return abs_dir
+    if base == "assets":
+        return os.path.join(abs_dir, "textures", "models")
+    sub_assets = os.path.join(abs_dir, "assets")
+    if os.path.isdir(sub_assets):
+        return os.path.join(sub_assets, "textures", "models")
+    return abs_dir
+
+class ExportTTNormalMaps(bpy.types.Operator):
+    bl_idname = "export_scene.tt_normal_maps"
+    bl_label = "Export TT Normal Maps"
+    bl_description = "Export Normal Map textures to assets/textures/models/<diffuse>_normal.png without modifying geometry.xml"
+    directory: bpy.props.StringProperty(subtype='DIR_PATH')
+    selected_only: bpy.props.BoolProperty(name="Selected Objects Only", default=False)
+    overwrite: bpy.props.BoolProperty(name="Overwrite Existing", default=True)
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        out_dir = _resolve_normal_export_dir(self.directory)
+        os.makedirs(out_dir, exist_ok=True)
+        objects = context.selected_objects if self.selected_only else context.scene.objects
+        seen_mats: List[bpy.types.Material] = []
+        seen_mat_ptrs: Set[int] = set()
+        for obj in objects:
+            if obj.type != 'MESH':
+                continue
+            for mat in obj.data.materials:
+                if mat and mat.as_pointer() not in seen_mat_ptrs:
+                    seen_mat_ptrs.add(mat.as_pointer())
+                    seen_mats.append(mat)
+
+        exported_paths: Set[str] = set()
+        for mat in seen_mats:
+            norm_img = _find_normal_map_image(mat)
+            if norm_img is None or norm_img.size[0] == 0 or norm_img.size[1] == 0:
+                continue
+            diffuse_name = _resolve_diffuse_texture_name(mat)
+            if not diffuse_name:
+                continue
+            base_name = diffuse_name if diffuse_name.endswith("_normal") else f"{diffuse_name}_normal"
+            target_path = os.path.join(out_dir, f"{base_name}.png")
+            if target_path in exported_paths:
+                continue
+            if not self.overwrite and os.path.exists(target_path):
+                print(f"[TT] Skipped existing normal map: '{target_path}'")
+                continue
+            prev_format = norm_img.file_format
+            try:
+                if norm_img.colorspace_settings.name == 'Non-Color':
+                    norm_img.file_format = 'PNG'
+                    norm_img.save(filepath=target_path, save_copy=True)
+                else:
+                    w, h = norm_img.size[0], norm_img.size[1]
+                    has_alpha = norm_img.channels == 4
+                    tmp_img = bpy.data.images.new("__tt_norm_export", width=w, height=h, alpha=has_alpha, float_buffer=norm_img.is_float)
+                    try:
+                        tmp_img.colorspace_settings.name = 'Non-Color'
+                        tmp_img.pixels.foreach_set(norm_img.pixels[:])
+                        tmp_img.file_format = 'PNG'
+                        tmp_img.save(filepath=target_path, save_copy=True)
+                    finally:
+                        bpy.data.images.remove(tmp_img)
+            finally:
+                norm_img.file_format = prev_format
+            exported_paths.add(target_path)
+            print(f"[TT] Exported normal map: '{target_path}'")
+
+        self.report({'INFO'}, f"Exported {len(exported_paths)} normal map(s) to {out_dir}")
+        return {'FINISHED'}
 
 class ExportTTGeometry(bpy.types.Operator):
     bl_idname = "export_scene.tt_geometry"; bl_label = "Export TT Assets"; directory: bpy.props.StringProperty(subtype='DIR_PATH')
@@ -311,14 +460,15 @@ class ExportTTGeometry(bpy.types.Operator):
 
 def menu_func_import(self, context): self.layout.operator(ImportTT.bl_idname, text="Tribal Trouble (.xml)")
 def menu_func_export(self, context): self.layout.operator(ExportTTGeometry.bl_idname, text="Tribal Trouble Assets")
+def menu_func_export_normals(self, context): self.layout.operator(ExportTTNormalMaps.bl_idname, text="Tribal Trouble Normal Maps (.png)")
 
 def register():
-    bpy.utils.register_class(ImportTT); bpy.utils.register_class(ExportTTGeometry)
-    bpy.types.TOPBAR_MT_file_import.append(menu_func_import); bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
-    print(f"[TT] Tribal Trouble I/O v1.0.26 initialized.")
+    bpy.utils.register_class(ImportTT); bpy.utils.register_class(ExportTTGeometry); bpy.utils.register_class(ExportTTNormalMaps)
+    bpy.types.TOPBAR_MT_file_import.append(menu_func_import); bpy.types.TOPBAR_MT_file_export.append(menu_func_export); bpy.types.TOPBAR_MT_file_export.append(menu_func_export_normals)
+    print(f"[TT] Tribal Trouble I/O v{ADDON_VERSION} initialized.")
 
 def unregister():
-    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export); bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
-    bpy.utils.unregister_class(ExportTTGeometry); bpy.utils.unregister_class(ImportTT)
+    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export_normals); bpy.types.TOPBAR_MT_file_export.remove(menu_func_export); bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
+    bpy.utils.unregister_class(ExportTTNormalMaps); bpy.utils.unregister_class(ExportTTGeometry); bpy.utils.unregister_class(ImportTT)
 
 if __name__ == "__main__": register()

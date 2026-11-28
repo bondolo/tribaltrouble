@@ -36,12 +36,18 @@ The Blender Add-on provides a pipeline for editing meshes, skeletons, and animat
     *   To edit an animation, select the Armature and choose the Action in the **Action Editor** (part of the Dope Sheet).
     *   The tool supports bit-perfect round-tripping of absolute bone matrices.
 *   **Materials**: 
+    *   Models with multiple `<texture>` variants in `geometry.xml` (such as warrior rock/iron/rubber variants) are imported with one material slot per variant.
     *   **Main Texture**: Assign images to nodes labeled "Main Texture".
     *   **Team Decals**: Assign decals to nodes labeled "Team Decal".
-    *   **Normal Maps**: Label your normal map image node "Normal Map".
-*   **Model Tint**: The mesh object custom property `tt_rgb` (List of 3 integers) controls the model's base color tint in the game.
+    *   **Normal Maps**: On import, `<diffuse>_normal.png` (or `_bump.png`) is automatically discovered from `assets/textures/models/` (or `assets/build/tree_normals/`), loaded as `Non-Color`, and wired through a tangent-space `Normal Map` node labeled `"Normal Map"`.
 
 ### Exporting Assets
+
+#### Normal Maps
+To export baked or authored tangent-space normal maps without modifying `geometry.xml`:
+1.  Go to **File > Export > Tribal Trouble Normal Maps (.png)**.
+2.  **Selection**: Select the `assets/` directory, `assets/textures/models/`, or a target output folder.
+3.  Each material with a `"Normal Map"` image node (or a standard `Image Texture -> Normal Map -> Principled BSDF Normal` setup) exports as raw linear `Non-Color` `<diffuse>_normal.png` in `assets/textures/models/`.
 
 #### Full Asset Synchronization (Recommended)
 This is the standard workflow. It synchronizes the entire `geometry.xml` structure and all referenced files.
