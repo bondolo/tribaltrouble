@@ -326,9 +326,9 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
 
   private void doTick() {
     stall_handler.stopStall();
-    if (getFreeQuitTicksLeft(local_player.getWorld()) == 0
-        && matchmaking_client != null
-        && matchmaking_client.isConnected()) matchmaking_client.getInterface().freeQuitStopNotify();
+    if (getFreeQuitTicksLeft(local_player.getWorld()) == 0 && matchmaking_client != null) {
+      matchmaking_client.notifyFreeQuitStop();
+    }
 
     if (getTick() % TICKS_PER_STATUS_UPDATE == 0 && matchmaking_client != null && matchmaking_client.isConnected())
       sendStatusUpdate();
@@ -370,7 +370,9 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
       Peer peer = getPeerFromClientID(i);
       if (peer != null) status[i] = peer.getPlayer().getStatus();
     }
-    if (matchmaking_client != null) matchmaking_client.getInterface().updateGameStatus(getTick(), status);
+    if (matchmaking_client != null) {
+      matchmaking_client.updateGameStatus(getTick(), status);
+    }
   }
 
   private void processStall() {
@@ -396,10 +398,9 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     removePeerFromActiveList(peer);
     String left_game_message = i18n("left_game", peer.getPlayerInfo().name(), reason);
     receiveChat(SYSTEM_NAME, left_game_message, false);
-    if (getFreeQuitTicksLeft(local_player.getWorld()) >= 0
-        && matchmaking_client != null
-        && matchmaking_client.isConnected())
-      matchmaking_client.getInterface().gameQuitNotify(peer.getPlayerInfo().name());
+    if (getFreeQuitTicksLeft(local_player.getWorld()) >= 0 && matchmaking_client != null) {
+      matchmaking_client.notifyGameQuit(peer.getPlayerInfo().name());
+    }
   }
 
   @Override
@@ -478,11 +479,11 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   }
 
   public void leaveGame() {
-    if (matchmaking_client != null && matchmaking_client.isConnected()) {
+    if (matchmaking_client != null) {
       if (getFreeQuitTicksLeft(local_player.getWorld()) >= 0) {
-        matchmaking_client.getInterface().gameQuitNotify(local_player.getPlayerInfo().name());
+        matchmaking_client.notifyGameQuit(local_player.getPlayerInfo().name());
       } else {
-        matchmaking_client.getInterface().gameLostNotify();
+        matchmaking_client.notifyGameLost();
       }
     }
   }
