@@ -190,6 +190,30 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
     }
   }
 
+  void notifyFreeQuitStop() {
+    if (isConnected() && matchmaking_interface != null) {
+      matchmaking_interface.freeQuitStopNotify();
+    }
+  }
+
+  void updateGameStatus(int tick, int[] status) {
+    if (isConnected() && matchmaking_interface != null) {
+      matchmaking_interface.updateGameStatus(tick, status);
+    }
+  }
+
+  void notifyGameQuit(String playerName) {
+    if (isConnected() && matchmaking_interface != null) {
+      matchmaking_interface.gameQuitNotify(playerName);
+    }
+  }
+
+  void notifyGameLost() {
+    if (isConnected() && matchmaking_interface != null) {
+      matchmaking_interface.gameLostNotify();
+    }
+  }
+
   public boolean isWaitingForGameWonAck() {
     return waitingForGameWonAck;
   }
