@@ -129,8 +129,7 @@ public final class AdvancedAI extends AI {
     nodeAssignIdlePeons();
     getOwner()
         .getChieftain()
-        .ifPresent(chieftain ->
-            ChieftainAI.forRace(getOwner().getPlayerInfo().race()).decide(chieftain, getPlayerInterface()));
+        .ifPresent(chieftain -> ChieftainAI.forRace(getOwner().getPlayerInfo().race()).decide(chieftain, getOwner()));
   }
 
   private void nodeDefendBase() {
@@ -164,17 +163,17 @@ public final class AdvancedAI extends AI {
       int num_rock_units =
           Math.min(num_warriors - num_rubber_units - num_iron_units, armory.getWeaponSupplyCount(WeaponTier.ROCK));
       if (num_rubber_units > 0) {
-        getPlayerInterface().deployUnits(armory, DeployType.RUBBER_WARRIOR, num_rubber_units);
+        getOwner().deployUnits(armory, DeployType.RUBBER_WARRIOR, num_rubber_units);
       }
       if (num_iron_units > 0) {
-        getPlayerInterface().deployUnits(armory, DeployType.IRON_WARRIOR, num_iron_units);
+        getOwner().deployUnits(armory, DeployType.IRON_WARRIOR, num_iron_units);
       }
       if (num_rock_units > 0) {
-        getPlayerInterface().deployUnits(armory, DeployType.ROCK_WARRIOR, num_rock_units);
+        getOwner().deployUnits(armory, DeployType.ROCK_WARRIOR, num_rock_units);
       }
       num_units = armory.getUnitContainer().orElseThrow().getNumSupplies();
       if (num_units > 0) {
-        getPlayerInterface().deployUnits(armory, DeployType.PEON, num_units);
+        getOwner().deployUnits(armory, DeployType.PEON, num_units);
       }
     }
   }
@@ -203,7 +202,7 @@ public final class AdvancedAI extends AI {
     }
 
     if (result > 0) {
-      getPlayerInterface()
+      getOwner()
           .setLandscapeTarget(unit_list, defense_target.getGridX(), defense_target.getGridY(), Action.DEFEND, true);
     }
   }
@@ -259,7 +258,7 @@ public final class AdvancedAI extends AI {
       for (int i = 0; i < getTowers().size(); i++) {
         Building tower = getTowers().get(i);
         if (!tower.getUnitContainer().orElseThrow().isSupplyFull() && getIdleWarriors().size() > i) {
-          getPlayerInterface().setTarget(getIdleWarriors().get(i), tower, Action.DEFAULT, false);
+          getOwner().setTarget(getIdleWarriors().get(i), tower, Action.DEFAULT, false);
           nodeDeployUnitsInArmory(1);
         }
       }
@@ -291,13 +290,13 @@ public final class AdvancedAI extends AI {
     if (!getIdlePeons().isEmpty()) {
       List<Selectable<?>> idle = getIdlePeons();
       if (quartersUnderConstruction() && !getConstructionSites().isEmpty()) {
-        getPlayerInterface().setTarget(idle, getConstructionSites().getFirst(), Action.DEFAULT, false);
+        getOwner().setTarget(idle, getConstructionSites().getFirst(), Action.DEFAULT, false);
       } else if (armoryUnderConstruction() && !getConstructionSites().isEmpty()) {
-        getPlayerInterface().setTarget(idle, getConstructionSites().getFirst(), Action.DEFAULT, false);
+        getOwner().setTarget(idle, getConstructionSites().getFirst(), Action.DEFAULT, false);
       } else if (towerUnderConstruction() && !getConstructionSites().isEmpty()) {
-        getPlayerInterface().setTarget(idle, getConstructionSites().getFirst(), Action.DEFAULT, false);
+        getOwner().setTarget(idle, getConstructionSites().getFirst(), Action.DEFAULT, false);
       } else if (!getQuarters().isEmpty() && !getQuarters().getFirst().isDead()) {
-        getPlayerInterface().setTarget(idle, getQuarters().getFirst(), Action.DEFAULT, false);
+        getOwner().setTarget(idle, getQuarters().getFirst(), Action.DEFAULT, false);
       }
     }
   }
@@ -315,7 +314,7 @@ public final class AdvancedAI extends AI {
 
       Target target = findTarget(warriors.getFirst().getGridX(), warriors.getFirst().getGridY());
       if (target != null) {
-        getPlayerInterface().setLandscapeTarget(warriors, target.getGridX(), target.getGridY(), Action.ATTACK, true);
+        getOwner().setLandscapeTarget(warriors, target.getGridX(), target.getGridY(), Action.ATTACK, true);
         if (numWarriors < params.numWarriorsMax()) numWarriors += params.numWarriorsIncrease();
       }
     } else {
@@ -327,7 +326,7 @@ public final class AdvancedAI extends AI {
   private void nodeTrainChieftain() {
     if (!getOwner().hasActiveChieftain() && !getOwner().isTrainingChieftain()) {
       if (!getQuarters().isEmpty()) {
-        getPlayerInterface().trainChieftain(getQuarters().getFirst(), true);
+        getOwner().trainChieftain(getQuarters().getFirst(), true);
       }
     }
   }
@@ -344,10 +343,9 @@ public final class AdvancedAI extends AI {
           int num_iron_units = Math.min(num_warriors - num_rubber_units, armory.getWeaponSupplyCount(WeaponTier.IRON));
           int num_rock_units =
               Math.min(num_warriors - num_rubber_units - num_iron_units, armory.getWeaponSupplyCount(WeaponTier.ROCK));
-          if (num_rubber_units > 0)
-            getPlayerInterface().deployUnits(armory, DeployType.RUBBER_WARRIOR, num_rubber_units);
-          if (num_iron_units > 0) getPlayerInterface().deployUnits(armory, DeployType.IRON_WARRIOR, num_iron_units);
-          if (num_rock_units > 0) getPlayerInterface().deployUnits(armory, DeployType.ROCK_WARRIOR, num_rock_units);
+          if (num_rubber_units > 0) getOwner().deployUnits(armory, DeployType.RUBBER_WARRIOR, num_rubber_units);
+          if (num_iron_units > 0) getOwner().deployUnits(armory, DeployType.IRON_WARRIOR, num_iron_units);
+          if (num_rock_units > 0) getOwner().deployUnits(armory, DeployType.ROCK_WARRIOR, num_rock_units);
         } else {
           if (num_units < num_warriors) {
             nodeTransferUnits(num_warriors - num_units, armory);
@@ -377,7 +375,7 @@ public final class AdvancedAI extends AI {
     do {
       deployed = false;
       if (num_units > 0 && tree < params.maxUnitsGatheringTree() && tree <= rock && tree <= iron && tree <= rubber) {
-        getPlayerInterface().deployUnits(armory, DeployType.PEON_HARVEST_TREE, 1);
+        getOwner().deployUnits(armory, DeployType.PEON_HARVEST_TREE, 1);
         deployed = true;
         tree++;
       } else if (num_units > 0
@@ -385,7 +383,7 @@ public final class AdvancedAI extends AI {
           && rock <= tree
           && rock <= iron
           && rock <= rubber) {
-        getPlayerInterface().deployUnits(armory, DeployType.PEON_HARVEST_ROCK, 1);
+        getOwner().deployUnits(armory, DeployType.PEON_HARVEST_ROCK, 1);
         deployed = true;
         rock++;
       } else if (num_units > 0
@@ -393,7 +391,7 @@ public final class AdvancedAI extends AI {
           && iron <= tree
           && iron <= rock
           && iron <= rubber) {
-        getPlayerInterface().deployUnits(armory, DeployType.PEON_HARVEST_IRON, 1);
+        getOwner().deployUnits(armory, DeployType.PEON_HARVEST_IRON, 1);
         deployed = true;
         iron++;
       } else if (num_units > 0
@@ -401,7 +399,7 @@ public final class AdvancedAI extends AI {
           && rubber <= tree
           && rubber <= rock
           && rubber <= iron) {
-        getPlayerInterface().deployUnits(armory, DeployType.PEON_HARVEST_RUBBER, 1);
+        getOwner().deployUnits(armory, DeployType.PEON_HARVEST_RUBBER, 1);
         deployed = true;
         rubber++;
       }
@@ -413,12 +411,12 @@ public final class AdvancedAI extends AI {
     Building quarters = !getQuarters().isEmpty() ? getQuarters().getFirst() : null;
     if (quarters != null) {
       if (!quarters.isDead()) {
-        getPlayerInterface().setRallyPoint(quarters, armory);
+        getOwner().setRallyPoint(quarters, armory);
         if (quarters.getUnitContainer().orElseThrow().getNumSupplies() > params.minUnitsReproducing()) {
           int units =
               Math.min(
                   num_units, quarters.getUnitContainer().orElseThrow().getNumSupplies() - params.minUnitsReproducing());
-          getPlayerInterface().deployUnits(quarters, DeployType.PEON, units);
+          getOwner().deployUnits(quarters, DeployType.PEON, units);
         }
       }
     } else {
@@ -435,7 +433,7 @@ public final class AdvancedAI extends AI {
       List<Selectable<?>> builders = getPeons(20);
       if (builders.size() < 20) {
         if (!quarters.isDead() && quarters.getUnitContainer().orElseThrow().getNumSupplies() >= 20)
-          getPlayerInterface().deployUnits(quarters, DeployType.PEON, 20);
+          getOwner().deployUnits(quarters, DeployType.PEON, 20);
       }
       if (builders.isEmpty()) return;
 
@@ -527,7 +525,7 @@ public final class AdvancedAI extends AI {
     return filter
         .getSingleResult()
         .map(target -> {
-          getPlayerInterface().placeBuilding(selection, building_type, target.getGridX(), target.getGridY());
+          getOwner().placeBuilding(selection, building_type, target.getGridX(), target.getGridY());
           return true;
         })
         .orElse(false);

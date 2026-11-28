@@ -53,7 +53,7 @@ public class TargetDelegate extends ControllableCameraDelegate<GameCamera> {
           .pickTarget(
               getViewer().getSelection().getCurrentSelection(),
               getCamera().getState(),
-              getViewer().getLocalPlayer().getPlayerInterface(),
+              getViewer().getLocalPlayer(),
               x,
               y,
               action);

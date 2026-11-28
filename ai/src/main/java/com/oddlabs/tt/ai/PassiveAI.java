@@ -26,15 +26,14 @@ public final class PassiveAI extends AI {
           float r = random.nextFloat();
           if (r < .2f) {
             Target walkable_target = getTarget(random);
-            getPlayerInterface()
+            getOwner()
                 .setLandscapeTarget(s, walkable_target.getGridX(), walkable_target.getGridY(), Action.ATTACK, true);
           }
         }
       }
       getOwner()
           .getChieftain()
-          .ifPresent(chieftain ->
-              ChieftainAI.forRace(getOwner().getPlayerInfo().race()).decide(chieftain, getPlayerInterface()));
+          .ifPresent(chieftain -> ChieftainAI.forRace(getOwner().getPlayerInfo().race()).decide(chieftain, getOwner()));
     }
   }
 }

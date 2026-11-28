@@ -121,11 +121,6 @@ public final class Player implements PlayerInterface {
     return commandDispatcher;
   }
 
-  /// Returns the destination interface for domain actions dispatched on this player.
-  public PlayerInterface getPlayerInterface() {
-    return this;
-  }
-
   @Override
   public void execute(PlayerCommand command) {
     (commandExecutor != null ? commandExecutor : commandDispatcher).execute(command);

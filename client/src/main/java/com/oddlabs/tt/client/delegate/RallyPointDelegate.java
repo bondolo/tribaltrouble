@@ -25,12 +25,9 @@ public final class RallyPointDelegate extends TargetDelegate {
         .pickRallyPoint(getCamera().getState(), x, y, building)
         .ifPresent(target -> {
           if (building.isValidRallyPoint(target)) {
-            getViewer().getLocalPlayer().getPlayerInterface().setRallyPoint(building, target);
+            getViewer().getLocalPlayer().setRallyPoint(building, target);
           } else {
-            getViewer()
-                .getLocalPlayer()
-                .getPlayerInterface()
-                .setRallyPoint(building, target.getGridX(), target.getGridY());
+            getViewer().getLocalPlayer().setRallyPoint(building, target.getGridX(), target.getGridY());
           }
           pop();
         });

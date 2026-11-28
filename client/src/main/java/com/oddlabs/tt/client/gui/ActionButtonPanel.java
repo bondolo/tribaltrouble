@@ -218,7 +218,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     tower_button.place(armory_button, Placement.BOTTOM_MID);
     peon_group.compileCanvas(GROUP_LEFT_OFFSET, GROUP_BOTTOM_OFFSET, GROUP_RIGHT_OFFSET, 0);
 
-    PlayerInterface player_interface = viewer.getLocalPlayer().getPlayerInterface();
+    PlayerInterface player_interface = viewer.getLocalPlayer();
     MagicType magic1Type = viewer.getLocalPlayer().getRaceInfo().getMagicType(0);
     magic1_button =
         new RechargeButton(
