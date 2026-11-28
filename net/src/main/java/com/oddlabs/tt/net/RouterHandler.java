@@ -1,7 +1,10 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.router.RouterClientInterface;
+import com.oddlabs.router.RouterEvent;
 
-public interface RouterHandler extends RouterClientInterface {
+/// Callback interface for receiving framed [RouterEvent] notifications and transport errors from [RouterClient].
+interface RouterHandler {
+  void handleRouterEvent(RouterEvent event);
+
   void routerFailed(Exception e);
 }

@@ -1,14 +1,19 @@
 package com.oddlabs.tt.simulation.player;
 
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.DeployType;
 import com.oddlabs.tt.simulation.model.MagicType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
-import java.util.Arrays;
-import org.jspecify.annotations.Nullable;
+import io.micronaut.core.bind.annotation.Bindable;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.List;
 
 /// Sealed hierarchy of stateless simulation commands submitted by human or automated player controllers.
+@Serdeable
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 public sealed interface PlayerCommand
     permits PlayerCommand.DeployUnits,
         PlayerCommand.BuildWeapons,
@@ -23,141 +28,71 @@ public sealed interface PlayerCommand
         PlayerCommand.SetPreferredGamespeed,
         PlayerCommand.ChangePreferredGamespeed {
 
+  @Serdeable
+  @JsonTypeName("DeployUnits")
   record DeployUnits(int buildingId, DeployType deployType, int numUnits) implements PlayerCommand {}
 
+  @Serdeable
+  @JsonTypeName("BuildWeapons")
   record BuildWeapons(int buildingId, WeaponTier tier, int numWeapons, boolean infinite) implements PlayerCommand {}
 
-  record DoMagic(int chieftainId, MagicType magic, boolean clearStack) implements PlayerCommand {
+  @Serdeable
+  @JsonTypeName("DoMagic")
+  record DoMagic(int chieftainId, MagicType magic, @Bindable(defaultValue = "true") boolean clearStack)
+      implements PlayerCommand {
     public DoMagic(int chieftainId, MagicType magic) {
       this(chieftainId, magic, true);
     }
   }
 
+  @Serdeable
+  @JsonTypeName("ExitTower")
   record ExitTower(int buildingId) implements PlayerCommand {}
 
+  @Serdeable
+  @JsonTypeName("TrainChieftain")
   record TrainChieftain(int buildingId, boolean start) implements PlayerCommand {}
 
-  record PlaceBuilding(int[] selectionIds, BuildingType templateType, int gridX, int gridY) implements PlayerCommand {
-
-    @Override
-    public boolean equals(@Nullable Object obj) {
-      if (this == obj) {
-        return true;
-      }
-      return obj instanceof PlaceBuilding(int[] ids, BuildingType type, int x, int y)
-          && gridX == x
-          && gridY == y
-          && templateType == type
-          && Arrays.equals(selectionIds, ids);
-    }
-
-    @Override
-    public int hashCode() {
-      int result = Arrays.hashCode(selectionIds);
-      result = 31 * result + templateType.hashCode();
-      result = 31 * result + Integer.hashCode(gridX);
-      result = 31 * result + Integer.hashCode(gridY);
-      return result;
-    }
-
-    @Override
-    public String toString() {
-      return "PlaceBuilding[selectionIds="
-          + Arrays.toString(selectionIds)
-          + ", templateType="
-          + templateType
-          + ", gridX="
-          + gridX
-          + ", gridY="
-          + gridY
-          + "]";
+  @Serdeable
+  @JsonTypeName("PlaceBuilding")
+  record PlaceBuilding(List<Integer> selectionIds, BuildingType templateType, int gridX, int gridY)
+      implements PlayerCommand {
+    public PlaceBuilding {
+      selectionIds = List.copyOf(selectionIds);
     }
   }
 
+  @Serdeable
+  @JsonTypeName("SetRallyPointTarget")
   record SetRallyPointTarget(int buildingId, int targetEntityId) implements PlayerCommand {}
 
+  @Serdeable
+  @JsonTypeName("SetRallyPointCoords")
   record SetRallyPointCoords(int buildingId, int gridX, int gridY) implements PlayerCommand {}
 
-  record SetTarget(int[] selectionIds, int targetEntityId, Action action, boolean aggressive) implements PlayerCommand {
-
-    @Override
-    public boolean equals(@Nullable Object obj) {
-      if (this == obj) {
-        return true;
-      }
-      return obj instanceof SetTarget other
-          && targetEntityId == other.targetEntityId
-          && aggressive == other.aggressive
-          && action == other.action
-          && Arrays.equals(selectionIds, other.selectionIds);
-    }
-
-    @Override
-    public int hashCode() {
-      int result = Arrays.hashCode(selectionIds);
-      result = 31 * result + Integer.hashCode(targetEntityId);
-      result = 31 * result + action.hashCode();
-      result = 31 * result + Boolean.hashCode(aggressive);
-      return result;
-    }
-
-    @Override
-    public String toString() {
-      return "SetTarget[selectionIds="
-          + Arrays.toString(selectionIds)
-          + ", targetEntityId="
-          + targetEntityId
-          + ", action="
-          + action
-          + ", aggressive="
-          + aggressive
-          + "]";
-    }
-  }
-
-  record SetLandscapeTarget(int[] selectionIds, int gridX, int gridY, Action action, boolean aggressive)
+  @Serdeable
+  @JsonTypeName("SetTarget")
+  record SetTarget(List<Integer> selectionIds, int targetEntityId, Action action, boolean aggressive)
       implements PlayerCommand {
-
-    @Override
-    public boolean equals(@Nullable Object obj) {
-      if (this == obj) {
-        return true;
-      }
-      return obj instanceof SetLandscapeTarget other
-          && gridX == other.gridX
-          && gridY == other.gridY
-          && aggressive == other.aggressive
-          && action == other.action
-          && Arrays.equals(selectionIds, other.selectionIds);
-    }
-
-    @Override
-    public int hashCode() {
-      int result = Arrays.hashCode(selectionIds);
-      result = 31 * result + Integer.hashCode(gridX);
-      result = 31 * result + Integer.hashCode(gridY);
-      result = 31 * result + action.hashCode();
-      result = 31 * result + Boolean.hashCode(aggressive);
-      return result;
-    }
-
-    @Override
-    public String toString() {
-      return "SetLandscapeTarget[selectionIds="
-          + Arrays.toString(selectionIds)
-          + ", gridX="
-          + gridX
-          + ", gridY="
-          + gridY
-          + ", action="
-          + action
-          + ", aggressive="
-          + aggressive
-          + "]";
+    public SetTarget {
+      selectionIds = List.copyOf(selectionIds);
     }
   }
 
+  @Serdeable
+  @JsonTypeName("SetLandscapeTarget")
+  record SetLandscapeTarget(List<Integer> selectionIds, int gridX, int gridY, Action action, boolean aggressive)
+      implements PlayerCommand {
+    public SetLandscapeTarget {
+      selectionIds = List.copyOf(selectionIds);
+    }
+  }
+
+  @Serdeable
+  @JsonTypeName("SetPreferredGamespeed")
   record SetPreferredGamespeed(int speed) implements PlayerCommand {}
 
+  @Serdeable
+  @JsonTypeName("ChangePreferredGamespeed")
   record ChangePreferredGamespeed(int delta) implements PlayerCommand {}
 }

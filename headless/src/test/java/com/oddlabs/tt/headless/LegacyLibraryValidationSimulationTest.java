@@ -69,12 +69,12 @@ final class LegacyLibraryValidationSimulationTest {
   @Execution(ExecutionMode.CONCURRENT)
   void validateLegacyRun(LegacyRunRecord record) {
     LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
-    runAndAssert(runner, record, false);
+    runAndAssert(runner, record);
   }
 
-  static void runAndAssert(LegacyValidationMatchRunner runner, LegacyRunRecord record, boolean reifiedDispatch) {
+  static void runAndAssert(LegacyValidationMatchRunner runner, LegacyRunRecord record) {
     HeadlessMatchConfig config = toMatchConfig(record);
-    HeadlessMatchResult result = runner.run(config, reifiedDispatch);
+    HeadlessMatchResult result = runner.run(config);
 
     assertEquals(
         record.expectedWinningTeam(), result.winningTeam(), "Run " + record.runId() + " winning team mismatch");

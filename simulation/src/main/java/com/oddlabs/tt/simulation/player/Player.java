@@ -1,19 +1,13 @@
 package com.oddlabs.tt.simulation.player;
 
-import static com.oddlabs.tt.simulation.model.Ability.BUILD;
-import static com.oddlabs.tt.simulation.model.Ability.MAGIC;
-
 import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.Army;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.DeployType;
-import com.oddlabs.tt.simulation.model.Distributable;
 import com.oddlabs.tt.simulation.model.MagicType;
 import com.oddlabs.tt.simulation.model.RaceInfo;
 import com.oddlabs.tt.simulation.model.Selectable;
@@ -22,29 +16,27 @@ import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.tt.simulation.pathfinder.BuildingSiteScanFilter;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.util.Color;
 import java.util.Collection;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.random.RandomGenerator;
 import org.jspecify.annotations.Nullable;
 
-/// Simulation player managing units, buildings, colour, metrics, and command dispatch.
-public final class Player implements PlayerInterface, PlayerCommandExecutor {
+/// Simulation player managing units, buildings, colour, metrics, and command execution.
+public final class Player implements PlayerInterface {
   public static final int INITIAL_UNIT_COUNT = 20;
   public static final int MAX_BUILDING_COUNT = 20;
   public static final int DEFAULT_MAX_UNIT_COUNT = 250;
   private static final float RADIAL_SEARCH_RADIUS = 30f;
-  private static final int MAX_SELECTION_SIZE = 1024;
 
   private final PlayerConfig config;
-  private final @Nullable PlayerInterface playerInterface;
+  private final PlayerCommandDispatcher commandDispatcher = new PlayerCommandDispatcher(this);
+  private @Nullable PlayerCommandExecutor commandExecutor;
   private final World world;
   private final PlayerInfo player_info;
   private final Army units = new Army();
@@ -97,7 +89,7 @@ public final class Player implements PlayerInterface, PlayerCommandExecutor {
     this.color = config.color();
     this.player_info = config.info();
     this.unit_count = new SupplyContainer(world.getMaxUnitCount());
-    this.playerInterface = config.playerInterface();
+    this.commandExecutor = config.commandExecutor();
     this.start_x = startLocation.x();
     this.start_y = startLocation.y();
   }
@@ -115,26 +107,43 @@ public final class Player implements PlayerInterface, PlayerCommandExecutor {
     this.command_rejected_listener = listener;
   }
 
-  /// Returns the destination interface for domain actions dispatched on this player.
-  public PlayerInterface getPlayerInterface() {
-    return playerInterface != null ? playerInterface : this;
+  /// Binds the outbound command executor used by [execute(PlayerCommand)] and [PlayerInterface] once network transport
+  /// is ready.
+  public void bindCommandExecutor(PlayerCommandExecutor executor) {
+    if (commandExecutor != null) {
+      throw new IllegalStateException("Command executor already bound for player " + player_info.name());
+    }
+    this.commandExecutor = executor;
   }
 
-  private void notifyRejected(String action, int entityId, String reason) {
+  /// Returns the inbound command dispatcher that resolves entity IDs and applies commands directly to this player.
+  public PlayerCommandExecutor getCommandDispatcher() {
+    return commandDispatcher;
+  }
+
+  /// Returns the destination interface for domain actions dispatched on this player.
+  public PlayerInterface getPlayerInterface() {
+    return this;
+  }
+
+  @Override
+  public void execute(PlayerCommand command) {
+    (commandExecutor != null ? commandExecutor : commandDispatcher).execute(command);
+  }
+
+  void notifyRejected(String action, int entityId, CommandRejectionReason reason) {
     if (command_rejected_listener != null) {
       command_rejected_listener.onCommandRejected(action, entityId, reason);
     }
   }
 
-  @Override
-  public void changePreferredGamespeed(int delta) {
+  void applyChangePreferredGamespeed(int delta) {
     int old_speed = getGamespeed();
     int new_speed = Math.clamp(old_speed + delta, Game.GAMESPEED_PAUSE, Game.GAMESPEED_LUDICROUS);
-    setPreferredGamespeed(new_speed);
+    applyPreferredGamespeed(new_speed);
   }
 
-  @Override
-  public void setPreferredGamespeed(int speed) {
+  void applyPreferredGamespeed(int speed) {
     if (!World.isValidPreferredGamespeed(speed)) return;
     if (preferred_speed != speed) {
       int old_speed = preferred_speed;
@@ -369,7 +378,7 @@ public final class Player implements PlayerInterface, PlayerCommandExecutor {
   /// Initializes this player's starting army using explicit spawn locations.
   public void initializeStartingArmy(
       List<SpawnLocation> startingLocations, UnitInfo unitInfo, int initialGamespeed, @Nullable String chieftainName) {
-    setPreferredGamespeed(initialGamespeed);
+    applyPreferredGamespeed(initialGamespeed);
     var raceInfo = getRaceInfo();
 
     if (AppConfig.LEGACY_DETERMINISTIC) {
@@ -579,264 +588,9 @@ public final class Player implements PlayerInterface, PlayerCommandExecutor {
     this.color = color instanceof Color.Linear linear ? linear : new Color.Linear(color);
   }
 
-  @Override
-  public void deployUnits(@Nullable Building building, DeployType type, int num_units) {
-    applyDeployUnits(building, type, num_units);
-  }
-
-  private void applyDeployUnits(@Nullable Building building, DeployType type, int num_units) {
-    if (building == null) {
-      notifyRejected("deployUnits", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("deployUnits", building.getId(), "NOT_OWNED");
-      return;
-    }
-    if (num_units == 0 || num_units == Integer.MIN_VALUE) {
-      notifyRejected("deployUnits", building.getId(), "INVALID_AMOUNT");
-      return;
-    }
-    if (!building.canDeployUnits(type)) {
-      notifyRejected("deployUnits", building.getId(), "UNSUPPORTED_ACTION");
-      return;
-    }
-    building.deployUnits(type, num_units);
-  }
-
-  @Override
-  public void buildWeapons(@Nullable Building building, WeaponTier tier, int num_weapons, boolean infinite) {
-    applyBuildWeapons(building, tier, num_weapons, infinite);
-  }
-
-  private void applyBuildWeapons(@Nullable Building building, WeaponTier tier, int num_weapons, boolean infinite) {
-    if (building == null) {
-      notifyRejected("buildWeapons", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("buildWeapons", building.getId(), "NOT_OWNED");
-      return;
-    }
-    if ((!infinite && num_weapons == 0) || num_weapons == Integer.MIN_VALUE) {
-      notifyRejected("buildWeapons", building.getId(), "INVALID_AMOUNT");
-      return;
-    }
-    if (!building.canBuildWeapons(tier)) {
-      notifyRejected("buildWeapons", building.getId(), "UNSUPPORTED_ACTION");
-      return;
-    }
-    building.buildWeapons(tier, num_weapons, infinite);
-  }
-
-  @Override
-  public void doMagic(@Nullable Unit chieftain, MagicType magic) {
-    applyDoMagic(chieftain, magic, true);
-  }
-
-  @Override
-  public void doMagic(@Nullable Unit chieftain, MagicType magic, boolean clearStack) {
-    applyDoMagic(chieftain, magic, clearStack);
-  }
-
-  private void applyDoMagic(@Nullable Unit chieftain, MagicType magic, boolean clearStack) {
-    if (chieftain == null) {
-      notifyRejected("doMagic", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(chieftain)) {
-      notifyRejected("doMagic", chieftain.getId(), "NOT_OWNED");
-      return;
-    }
-    if (!chieftain.hasAbility(MAGIC) || !getRaceInfo().getMagics().contains(magic)) {
-      notifyRejected("doMagic", chieftain.getId(), "UNSUPPORTED_ACTION");
-      return;
-    }
-    chieftain.doMagic(magic, clearStack);
-  }
-
-  @Override
-  public void exitTower(@Nullable Building building) {
-    applyExitTower(building);
-  }
-
-  private void applyExitTower(@Nullable Building building) {
-    if (building == null) {
-      notifyRejected("exitTower", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("exitTower", building.getId(), "NOT_OWNED");
-      return;
-    }
-    if (!building.canExitTower()) {
-      notifyRejected("exitTower", building.getId(), "UNSUPPORTED_ACTION");
-      return;
-    }
-    building.exitTower();
-  }
-
-  @Override
-  public void trainChieftain(@Nullable Building building, boolean start) {
-    applyTrainChieftain(building, start);
-  }
-
-  private void applyTrainChieftain(@Nullable Building building, boolean start) {
-    if (building == null) {
-      notifyRejected("trainChieftain", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("trainChieftain", building.getId(), "NOT_OWNED");
-      return;
-    }
-    if ((start && !building.canBuildChieftain()) || (!start && !building.canStopChieftain())) {
-      notifyRejected("trainChieftain", building.getId(), "UNSUPPORTED_ACTION");
-      return;
-    }
-    building.trainChieftain(start);
-  }
-
-  @Override
-  public void placeBuilding(
-      List<? extends Selectable<?>> selection, BuildingType template_type, int placing_grid_x, int placing_grid_y) {
-    applyPlaceBuilding(selection, template_type, placing_grid_x, placing_grid_y);
-  }
-
-  private boolean isGridInside(int gridX, int gridY) {
+  boolean isGridInside(int gridX, int gridY) {
     int gridSize = world.getHeightMap().getGridUnitsPerWorld();
     return gridX >= 0 && gridX < gridSize && gridY >= 0 && gridY < gridSize;
-  }
-
-  private void applyPlaceBuilding(
-      List<? extends Selectable<?>> selection, BuildingType template_type, int placing_grid_x, int placing_grid_y) {
-    if (!isGridInside(placing_grid_x, placing_grid_y)) {
-      notifyRejected("placeBuilding", Distributable.NO_ID, "OUT_OF_BOUNDS");
-      return;
-    }
-    boolean anyOwned = false;
-    boolean anyBuilder = false;
-    for (var s : selection) {
-      if (isValid(s)) {
-        anyOwned = true;
-        if (s.hasAbility(BUILD)) {
-          anyBuilder = true;
-          break;
-        }
-      }
-    }
-    if (!anyOwned) {
-      Selectable<?> first = !selection.isEmpty() ? selection.getFirst() : null;
-      int entityId = first != null ? first.getId() : Distributable.NO_ID;
-      String reason = (first != null && first.getOwner() != this) ? "NOT_OWNED" : "ENTITY_NOT_FOUND";
-      notifyRejected("placeBuilding", entityId, reason);
-      return;
-    }
-    if (!anyBuilder) {
-      notifyRejected("placeBuilding", Distributable.NO_ID, "UNSUPPORTED_ACTION");
-      return;
-    }
-    var template = getRaceInfo().getBuildingTemplate(template_type);
-    if (!canBuild(template_type)
-        || !Building.isPlacingLegal(world.getUnitGrid(), template, placing_grid_x, placing_grid_y)) {
-      notifyRejected("placeBuilding", Distributable.NO_ID, "ILLEGAL_PLACEMENT");
-      return;
-    }
-    Building building = new Building(this, template, placing_grid_x, placing_grid_y);
-    for (var selectable : selection) {
-      if (isValid(selectable)) {
-        selectable.initTarget(building, Action.DEFAULT, false);
-      }
-    }
-  }
-
-  @Override
-  public void setRallyPoint(@Nullable Building building, @Nullable Target target) {
-    applySetRallyPoint(building, target);
-  }
-
-  private void applySetRallyPoint(@Nullable Building building, @Nullable Target target) {
-    if (building == null) {
-      notifyRejected("setRallyPoint", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("setRallyPoint", building.getId(), "NOT_OWNED");
-      return;
-    }
-    if (!building.canSetRallyPoint()) {
-      notifyRejected("setRallyPoint", building.getId(), "UNSUPPORTED_ACTION");
-      return;
-    }
-    if (target == null || (target instanceof Selectable<?> s && s.isDead())) {
-      notifyRejected("setRallyPoint", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    building.setRallyPoint(target);
-  }
-
-  @Override
-  public void setRallyPoint(@Nullable Building building, int grid_x, int grid_y) {
-    applySetRallyPoint(building, grid_x, grid_y);
-  }
-
-  private void applySetRallyPoint(@Nullable Building building, int grid_x, int grid_y) {
-    if (!isGridInside(grid_x, grid_y)) {
-      int buildingId = building != null ? building.getId() : Distributable.NO_ID;
-      notifyRejected("setRallyPoint", buildingId, "OUT_OF_BOUNDS");
-      return;
-    }
-    applySetRallyPoint(building, new LandscapeTarget(grid_x, grid_y));
-  }
-
-  @Override
-  public void setTarget(
-      @Nullable List<? extends Selectable<?>> selection, @Nullable Target target, Action action, boolean aggressive) {
-    if (selection != null) {
-      applySetTarget(selection, target, action, aggressive);
-    }
-  }
-
-  private void applySetTarget(
-      List<? extends Selectable<?>> selection, @Nullable Target target, Action action, boolean aggressive) {
-    if (target == null || (target instanceof Selectable<?> s && s.isDead())) {
-      notifyRejected("setTarget", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    boolean anyOwned = false;
-    for (var s : selection) {
-      if (isValid(s)) {
-        anyOwned = true;
-        break;
-      }
-    }
-    if (!anyOwned && !selection.isEmpty()) {
-      Selectable<?> first = selection.getFirst();
-      int entityId = first != null ? first.getId() : Distributable.NO_ID;
-      String reason = (first != null && first.getOwner() != this) ? "NOT_OWNED" : "ENTITY_NOT_FOUND";
-      notifyRejected("setTarget", entityId, reason);
-      return;
-    }
-    for (Selectable<?> selectable : selection) {
-      if (isValid(selectable)) {
-        selectable.initTarget(target, action, aggressive);
-      }
-    }
-  }
-
-  @Override
-  public void setTarget(@Nullable Selectable<?> unit, @Nullable Target target, Action action, boolean aggressive) {
-    if (target == null || (target instanceof Selectable<?> s && s.isDead())) {
-      notifyRejected("setTarget", Distributable.NO_ID, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(unit)) {
-      int entityId = unit != null ? unit.getId() : Distributable.NO_ID;
-      String reason = (unit != null && unit.getOwner() != this) ? "NOT_OWNED" : "ENTITY_NOT_FOUND";
-      notifyRejected("setTarget", entityId, reason);
-      return;
-    }
-    unit.initTarget(target, action, aggressive);
   }
 
   public void killSelection(Collection<? extends Selectable<?>> selection) {
@@ -844,74 +598,6 @@ public final class Player implements PlayerInterface, PlayerCommandExecutor {
       if (selectable != null) {
         selectable.hit(10000, 0f, 1f, this);
       }
-    }
-  }
-
-  @Override
-  public void setLandscapeTarget(
-      @Nullable List<? extends Selectable<?>> selection, int grid_x, int grid_y, Action action, boolean aggressive) {
-    if (selection != null) {
-      applySetLandscapeTarget(selection, grid_x, grid_y, action, aggressive);
-    }
-  }
-
-  private void applySetLandscapeTarget(
-      List<? extends Selectable<?>> selection, int grid_x, int grid_y, Action action, boolean aggressive) {
-    if (!isGridInside(grid_x, grid_y)) {
-      notifyRejected("setLandscapeTarget", Distributable.NO_ID, "OUT_OF_BOUNDS");
-      return;
-    }
-    if (selection.isEmpty()) {
-      return;
-    }
-    if (selection.size() == 1) {
-      applySetLandscapeTarget(selection.getFirst(), grid_x, grid_y, action, aggressive);
-      return;
-    }
-    boolean anyOwned = false;
-    for (var s : selection) {
-      if (isValid(s)) {
-        anyOwned = true;
-        break;
-      }
-    }
-    if (!anyOwned) {
-      Selectable<?> first = selection.getFirst();
-      int entityId = first != null ? first.getId() : Distributable.NO_ID;
-      String reason = (first != null && first.getOwner() != this) ? "NOT_OWNED" : "ENTITY_NOT_FOUND";
-      notifyRejected("setLandscapeTarget", entityId, reason);
-      return;
-    }
-    var targets = world.getUnitGrid().findGridTargets(grid_x, grid_y, selection.size(), true);
-    for (int i = 0; i < selection.size(); i++) {
-      Selectable<?> selectable = selection.get(i);
-      if (isValid(selectable)) {
-        selectable.initTarget(targets[i], action, aggressive);
-      }
-    }
-  }
-
-  @Override
-  public void setLandscapeTarget(
-      @Nullable Selectable<?> unit, int grid_x, int grid_y, Action action, boolean aggressive) {
-    applySetLandscapeTarget(unit, grid_x, grid_y, action, aggressive);
-  }
-
-  private void applySetLandscapeTarget(
-      @Nullable Selectable<?> unit, int grid_x, int grid_y, Action action, boolean aggressive) {
-    if (!isGridInside(grid_x, grid_y)) {
-      notifyRejected("setLandscapeTarget", Distributable.NO_ID, "OUT_OF_BOUNDS");
-      return;
-    }
-    if (!isValid(unit)) {
-      int entityId = unit != null ? unit.getId() : Distributable.NO_ID;
-      String reason = (unit != null && unit.getOwner() != this) ? "NOT_OWNED" : "ENTITY_NOT_FOUND";
-      notifyRejected("setLandscapeTarget", entityId, reason);
-      return;
-    }
-    Target target = world.getUnitGrid().findGridTarget(grid_x, grid_y, false);
-    if (target != null) {
-      unit.initTarget(target, action, aggressive);
     }
   }
 
@@ -1036,180 +722,5 @@ public final class Player implements PlayerInterface, PlayerCommandExecutor {
 
   public int getRubberHarvested() {
     return rubber_harvested;
-  }
-
-  @Override
-  public void execute(PlayerCommand command) {
-    switch (command) {
-      case PlayerCommand.DeployUnits cmd -> deployUnits(cmd.buildingId(), cmd.deployType(), cmd.numUnits());
-      case PlayerCommand.BuildWeapons cmd ->
-          buildWeapons(cmd.buildingId(), cmd.tier(), cmd.numWeapons(), cmd.infinite());
-      case PlayerCommand.DoMagic cmd -> doMagic(cmd.chieftainId(), cmd.magic(), cmd.clearStack());
-      case PlayerCommand.ExitTower cmd -> exitTower(cmd.buildingId());
-      case PlayerCommand.TrainChieftain cmd -> trainChieftain(cmd.buildingId(), cmd.start());
-      case PlayerCommand.PlaceBuilding cmd ->
-          placeBuilding(cmd.selectionIds(), cmd.templateType(), cmd.gridX(), cmd.gridY());
-      case PlayerCommand.SetRallyPointTarget cmd -> setRallyPoint(cmd.buildingId(), cmd.targetEntityId());
-      case PlayerCommand.SetRallyPointCoords cmd -> setRallyPoint(cmd.buildingId(), cmd.gridX(), cmd.gridY());
-      case PlayerCommand.SetTarget cmd ->
-          setTarget(cmd.selectionIds(), cmd.targetEntityId(), cmd.action(), cmd.aggressive());
-      case PlayerCommand.SetLandscapeTarget cmd ->
-          setLandscapeTarget(cmd.selectionIds(), cmd.gridX(), cmd.gridY(), cmd.action(), cmd.aggressive());
-      case PlayerCommand.SetPreferredGamespeed cmd -> setPreferredGamespeed(cmd.speed());
-      case PlayerCommand.ChangePreferredGamespeed cmd -> changePreferredGamespeed(cmd.delta());
-    }
-  }
-
-  private void deployUnits(int buildingId, DeployType deployType, int numUnits) {
-    var distributable = world.getDistributableTable().getDistributable(buildingId);
-    if (!(distributable instanceof Building building) || building.isDead()) {
-      notifyRejected("deployUnits", buildingId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("deployUnits", buildingId, "NOT_OWNED");
-      return;
-    }
-    applyDeployUnits(building, deployType, numUnits);
-  }
-
-  private void buildWeapons(int buildingId, WeaponTier tier, int numWeapons, boolean infinite) {
-    var distributable = world.getDistributableTable().getDistributable(buildingId);
-    if (!(distributable instanceof Building building) || building.isDead()) {
-      notifyRejected("buildWeapons", buildingId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("buildWeapons", buildingId, "NOT_OWNED");
-      return;
-    }
-    applyBuildWeapons(building, tier, numWeapons, infinite);
-  }
-
-  private void doMagic(int chieftainId, MagicType magic, boolean clearStack) {
-    var distributable = world.getDistributableTable().getDistributable(chieftainId);
-    if (!(distributable instanceof Unit chief) || chief.isDead()) {
-      notifyRejected("doMagic", chieftainId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(chief)) {
-      notifyRejected("doMagic", chieftainId, "NOT_OWNED");
-      return;
-    }
-    applyDoMagic(chief, magic, clearStack);
-  }
-
-  private void exitTower(int buildingId) {
-    var distributable = world.getDistributableTable().getDistributable(buildingId);
-    if (!(distributable instanceof Building building) || building.isDead()) {
-      notifyRejected("exitTower", buildingId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("exitTower", buildingId, "NOT_OWNED");
-      return;
-    }
-    applyExitTower(building);
-  }
-
-  private void trainChieftain(int buildingId, boolean start) {
-    var distributable = world.getDistributableTable().getDistributable(buildingId);
-    if (!(distributable instanceof Building building) || building.isDead()) {
-      notifyRejected("trainChieftain", buildingId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("trainChieftain", buildingId, "NOT_OWNED");
-      return;
-    }
-    applyTrainChieftain(building, start);
-  }
-
-  private void placeBuilding(int[] selectionIds, BuildingType templateType, int gridX, int gridY) {
-    if (!isGridInside(gridX, gridY)) {
-      notifyRejected("placeBuilding", Distributable.NO_ID, "OUT_OF_BOUNDS");
-      return;
-    }
-    List<Selectable<?>> selectables = resolveSelectables(selectionIds);
-    if (selectables.isEmpty() && selectionIds.length > 0) {
-      notifyRejected("placeBuilding", selectionIds[0], "ENTITY_NOT_FOUND");
-      return;
-    }
-    applyPlaceBuilding(selectables, templateType, gridX, gridY);
-  }
-
-  private void setRallyPoint(int buildingId, int targetEntityId) {
-    var buildingDistributable = world.getDistributableTable().getDistributable(buildingId);
-    if (!(buildingDistributable instanceof Building building) || building.isDead()) {
-      notifyRejected("setRallyPoint", buildingId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("setRallyPoint", buildingId, "NOT_OWNED");
-      return;
-    }
-    var targetDistributable = world.getDistributableTable().getDistributable(targetEntityId);
-    if (!(targetDistributable instanceof Target target) || (target instanceof Selectable<?> s && s.isDead())) {
-      notifyRejected("setRallyPoint", targetEntityId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    applySetRallyPoint(building, target);
-  }
-
-  private void setRallyPoint(int buildingId, int gridX, int gridY) {
-    if (!isGridInside(gridX, gridY)) {
-      notifyRejected("setRallyPoint", buildingId, "OUT_OF_BOUNDS");
-      return;
-    }
-    var buildingDistributable = world.getDistributableTable().getDistributable(buildingId);
-    if (!(buildingDistributable instanceof Building building) || building.isDead()) {
-      notifyRejected("setRallyPoint", buildingId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    if (!isValid(building)) {
-      notifyRejected("setRallyPoint", buildingId, "NOT_OWNED");
-      return;
-    }
-    applySetRallyPoint(building, gridX, gridY);
-  }
-
-  private void setTarget(int[] selectionIds, int targetEntityId, Action action, boolean aggressive) {
-    var targetDistributable = world.getDistributableTable().getDistributable(targetEntityId);
-    if (!(targetDistributable instanceof Target target) || (target instanceof Selectable<?> s && s.isDead())) {
-      notifyRejected("setTarget", targetEntityId, "ENTITY_NOT_FOUND");
-      return;
-    }
-    List<Selectable<?>> selectables = resolveSelectables(selectionIds);
-    if (selectables.isEmpty() && selectionIds.length > 0) {
-      notifyRejected("setTarget", selectionIds[0], "ENTITY_NOT_FOUND");
-      return;
-    }
-    applySetTarget(selectables, target, action, aggressive);
-  }
-
-  private void setLandscapeTarget(int[] selectionIds, int gridX, int gridY, Action action, boolean aggressive) {
-    if (!isGridInside(gridX, gridY)) {
-      notifyRejected("setLandscapeTarget", Distributable.NO_ID, "OUT_OF_BOUNDS");
-      return;
-    }
-    List<Selectable<?>> selectables = resolveSelectables(selectionIds);
-    if (selectables.isEmpty() && selectionIds.length > 0) {
-      notifyRejected("setLandscapeTarget", selectionIds[0], "ENTITY_NOT_FOUND");
-      return;
-    }
-    applySetLandscapeTarget(selectables, gridX, gridY, action, aggressive);
-  }
-
-  private List<Selectable<?>> resolveSelectables(int[] entityIds) {
-    var table = world.getDistributableTable();
-    int limit = Math.min(entityIds.length, MAX_SELECTION_SIZE);
-    var unique = new LinkedHashSet<Selectable<?>>(limit);
-    for (int i = 0; i < limit; i++) {
-      var d = table.getDistributable(entityIds[i]);
-      if (d instanceof Selectable<?> s && !s.isDead()) {
-        unique.add(s);
-      }
-    }
-    return List.copyOf(unique);
   }
 }

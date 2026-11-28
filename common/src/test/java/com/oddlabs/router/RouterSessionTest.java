@@ -1,0 +1,268 @@
+package com.oddlabs.router;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.oddlabs.event.NotDeterministic;
+import com.oddlabs.net.FramedConnection;
+import com.oddlabs.net.MessageChannel;
+import com.oddlabs.net.MessageChannelHandler;
+import com.oddlabs.net.NetworkSelector;
+import com.oddlabs.net.SerdeMessageCodec;
+import com.oddlabs.net.SerdePayload;
+import com.oddlabs.net.WireFormat;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Logger;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+@Timeout(15)
+final class RouterSessionTest {
+  private static final int TRANSPORT_MAGIC = 0x54546D66; // "TTmf"
+  private static final byte FRAMING_VERSION = 1;
+  private static final int PREAMBLE_BYTES = Integer.BYTES + Byte.BYTES + Byte.BYTES + Short.BYTES;
+
+  private static final SerdeMessageCodec<RouterPacket> PACKET_CODEC = new SerdeMessageCodec<>(RouterPacket.class);
+  private static final SerdeMessageCodec<RouterEvent> EVENT_CODEC = new SerdeMessageCodec<>(RouterEvent.class);
+  private static final SerdeMessageCodec<SerdePayload> PAYLOAD_CODEC = new SerdeMessageCodec<>(SerdePayload.class);
+
+  private static SerdePayload serdePayload(String json) throws IOException {
+    return PAYLOAD_CODEC.decode(ByteBuffer.wrap(json.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  private static void tickUntil(NetworkSelector network, Router router, java.util.function.BooleanSupplier condition)
+      throws InterruptedException {
+    long deadline = System.nanoTime() + 5_000_000_000L;
+    while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+      network.tick();
+      router.process();
+      Thread.sleep(1);
+    }
+    assertTrue(condition.getAsBoolean(), "Timed out waiting for router condition");
+  }
+
+  private static MessageChannel<RouterPacket, RouterEvent> connectClient(
+      NetworkSelector network, int port, List<RouterEvent> events, AtomicReference<IOException> errorRef) {
+    return new FramedConnection<>(
+        network,
+        new InetSocketAddress(InetAddress.getLoopbackAddress(), port),
+        PACKET_CODEC,
+        EVENT_CODEC,
+        new MessageChannelHandler<>() {
+          @Override
+          public void handle(MessageChannel<RouterPacket, RouterEvent> channel, RouterEvent message) {
+            events.add(message);
+          }
+
+          @Override
+          public void error(MessageChannel<RouterPacket, RouterEvent> channel, IOException e) {
+            errorRef.set(e);
+          }
+        });
+  }
+
+  @Test
+  void rejectsInvalidHandshakeAndPreStartPacketsWithoutCrashingRouter() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
+      SerdePayload payload = serdePayload("{\"type\":\"Chat\",\"text\":\"hi\",\"team\":false}");
+
+      // 1. Gameplay packet before Login
+      AtomicReference<IOException> err1 = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> c1 = connectClient(network, router.getPort(), new ArrayList<>(), err1);
+      c1.send(new RouterPacket.Checksum(123));
+      tickUntil(network, router, () -> err1.get() != null);
+      c1.close();
+
+      // 2. Negative clientId in Login
+      AtomicReference<IOException> err2 = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> c2 = connectClient(network, router.getPort(), new ArrayList<>(), err2);
+      c2.send(new RouterPacket.Login(new SessionID(1L), new SessionInfo(2, 60), -1));
+      tickUntil(network, router, () -> err2.get() != null);
+      c2.close();
+
+      // 3. Invalid SessionInfo (non-positive heartbeat)
+      AtomicReference<IOException> err3 = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> c3 = connectClient(network, router.getPort(), new ArrayList<>(), err3);
+      c3.send(new RouterPacket.Login(new SessionID(2L), new SessionInfo(2, 0), 0));
+      tickUntil(network, router, () -> err3.get() != null);
+      c3.close();
+
+      // 4. Duplicate Login and pre-start RelayGameStatePayload
+      AtomicReference<IOException> err4 = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> c4 = connectClient(network, router.getPort(), new ArrayList<>(), err4);
+      c4.send(new RouterPacket.Login(new SessionID(3L), new SessionInfo(2, 60), 0));
+      c4.send(new RouterPacket.RelayGameStatePayload(payload));
+      tickUntil(network, router, () -> err4.get() != null);
+      c4.close();
+
+      AtomicReference<IOException> err5 = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> c5 = connectClient(network, router.getPort(), new ArrayList<>(), err5);
+      c5.send(new RouterPacket.Login(new SessionID(4L), new SessionInfo(2, 60), 0));
+      c5.send(new RouterPacket.Login(new SessionID(4L), new SessionInfo(2, 60), 0));
+      tickUntil(network, router, () -> err5.get() != null);
+      c5.close();
+
+      // 5. Unsupported router protocol version in Login
+      AtomicReference<IOException> err6 = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> c6 = connectClient(network, router.getPort(), new ArrayList<>(), err6);
+      c6.send(new RouterPacket.Login(99, new SessionID(5L), new SessionInfo(2, 60), 0));
+      tickUntil(network, router, () -> err6.get() != null);
+      c6.close();
+
+      // 6. Malformed JSON from raw socket disconnects offending client cleanly
+      try (SocketChannel raw =
+          SocketChannel.open(new InetSocketAddress(InetAddress.getLoopbackAddress(), router.getPort()))) {
+        raw.configureBlocking(false);
+        byte[] malformed = "{\"type\":\"Login\",\"sessionId\":{\"id\":1}}".getBytes(StandardCharsets.UTF_8);
+        ByteBuffer frame = ByteBuffer.allocate(PREAMBLE_BYTES + Integer.BYTES + malformed.length);
+        frame
+            .putInt(TRANSPORT_MAGIC)
+            .put(FRAMING_VERSION)
+            .put((byte) WireFormat.JSON_V1.codecId())
+            .putShort((short) WireFormat.JSON_V1.version())
+            .putInt(malformed.length)
+            .put(malformed)
+            .flip();
+        long writeDeadline = System.nanoTime() + 5_000_000_000L;
+        while (frame.hasRemaining() && System.nanoTime() < writeDeadline) {
+          network.tick();
+          router.process();
+          raw.write(frame);
+          if (frame.hasRemaining()) {
+            Thread.sleep(1);
+          }
+        }
+        assertEquals(0, frame.remaining(), "Timed out writing malformed frame");
+        ByteBuffer readBuf = ByteBuffer.allocate(32);
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        int read = 0;
+        while (read >= 0 && System.nanoTime() < deadline) {
+          network.tick();
+          router.process();
+          readBuf.clear();
+          read = raw.read(readBuf);
+          if (read == 0) {
+            Thread.sleep(1);
+          }
+        }
+        assertEquals(-1, read, "Router should close connection on malformed JSON");
+      }
+    }
+  }
+
+  @Test
+  void relaysBroadcastAndTargetedPayloadsAfterSessionStarts() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
+      List<RouterEvent> events0 = new ArrayList<>();
+      List<RouterEvent> events1 = new ArrayList<>();
+      AtomicReference<IOException> err0 = new AtomicReference<>();
+      AtomicReference<IOException> err1 = new AtomicReference<>();
+
+      MessageChannel<RouterPacket, RouterEvent> c0 = connectClient(network, router.getPort(), events0, err0);
+      MessageChannel<RouterPacket, RouterEvent> c1 = connectClient(network, router.getPort(), events1, err1);
+
+      SessionID sid = new SessionID(77L);
+      SessionInfo info = new SessionInfo(2, 5000);
+      c0.send(new RouterPacket.Login(sid, info, 0));
+      c1.send(new RouterPacket.Login(sid, info, 1));
+
+      tickUntil(
+          network,
+          router,
+          () ->
+              events0.stream().anyMatch(RouterEvent.Start.class::isInstance)
+                  && events1.stream().anyMatch(RouterEvent.Start.class::isInstance));
+
+      SerdePayload chat = serdePayload("{\"type\":\"Chat\",\"text\":\"gl hf\",\"team\":false}");
+      SerdePayload beacon = serdePayload("{\"type\":\"Beacon\",\"x\":12.0,\"y\":34.0}");
+
+      c0.send(new RouterPacket.RelayBroadcastPayload(chat));
+      c0.send(new RouterPacket.RelayTargetPayload(1, beacon));
+
+      tickUntil(
+          network,
+          router,
+          () ->
+              events0.stream().anyMatch(e -> e instanceof RouterEvent.ReceivePeerPayload r && r.payload().equals(chat))
+                  && events1.stream().filter(RouterEvent.ReceivePeerPayload.class::isInstance).count() == 2);
+
+      assertEquals(
+          1,
+          events0.stream().filter(RouterEvent.ReceivePeerPayload.class::isInstance).count(),
+          "Targeted payload for client 1 must not be echoed to client 0");
+      assertTrue(
+          events1.stream().anyMatch(e -> e instanceof RouterEvent.ReceivePeerPayload r && r.payload().equals(beacon)));
+
+      c0.close();
+      c1.close();
+    }
+  }
+
+  @Test
+  void checksumsPopAgreedRoundsAndKickLaterDesync() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
+      List<RouterEvent> events0 = new ArrayList<>();
+      List<RouterEvent> events1 = new ArrayList<>();
+      AtomicReference<IOException> err0 = new AtomicReference<>();
+      AtomicReference<IOException> err1 = new AtomicReference<>();
+
+      MessageChannel<RouterPacket, RouterEvent> c0 = connectClient(network, router.getPort(), events0, err0);
+      MessageChannel<RouterPacket, RouterEvent> c1 = connectClient(network, router.getPort(), events1, err1);
+
+      SessionID sid = new SessionID(88L);
+      SessionInfo info = new SessionInfo(2, 5000);
+      c0.send(new RouterPacket.Login(sid, info, 0));
+      c1.send(new RouterPacket.Login(sid, info, 1));
+
+      tickUntil(
+          network,
+          router,
+          () ->
+              events0.stream().anyMatch(RouterEvent.Start.class::isInstance)
+                  && events1.stream().anyMatch(RouterEvent.Start.class::isInstance));
+
+      // Round 1: both clients agree on checksum 111
+      c0.send(new RouterPacket.Checksum(111));
+      c1.send(new RouterPacket.Checksum(111));
+      for (int i = 0; i < 20; i++) {
+        network.tick();
+        router.process();
+        Thread.sleep(1);
+      }
+      assertNull(err0.get());
+      assertNull(err1.get());
+      assertFalse(events0.stream().anyMatch(RouterEvent.PlayerDisconnected.class::isInstance));
+      assertFalse(events1.stream().anyMatch(RouterEvent.PlayerDisconnected.class::isInstance));
+
+      // Round 2: mismatching checksums must detect desync and kick one client
+      c0.send(new RouterPacket.Checksum(222));
+      c1.send(new RouterPacket.Checksum(333));
+      tickUntil(
+          network,
+          router,
+          () ->
+              (err0.get() != null
+                      && events1.stream()
+                          .anyMatch(e -> e instanceof RouterEvent.PlayerDisconnected pd && pd.checksumError()))
+                  || (err1.get() != null
+                      && events0.stream()
+                          .anyMatch(e -> e instanceof RouterEvent.PlayerDisconnected pd && pd.checksumError())));
+
+      c0.close();
+      c1.close();
+    }
+  }
+}

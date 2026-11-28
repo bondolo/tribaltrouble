@@ -49,20 +49,11 @@ final class LegacyValidationSimulationTest {
   @Execution(ExecutionMode.CONCURRENT)
   void testRandomLegacyScenarioFromCorpus(LegacyLibraryValidationSimulationTest.LegacyRunRecord record) {
     LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
-    LegacyLibraryValidationSimulationTest.runAndAssert(runner, record, false);
+    LegacyLibraryValidationSimulationTest.runAndAssert(runner, record);
   }
 
   @Test
-  void testLegacySeed42DirectExecutionParity() {
-    runAndVerify(false);
-  }
-
-  @Test
-  void testLegacySeed42ReifiedExecutionParity() {
-    runAndVerify(true);
-  }
-
-  private void runAndVerify(boolean reifiedDispatch) {
+  void testLegacySeed42Parity() {
     int seed = 42;
     IslandConfig islandConfig = new IslandConfig(Terrain.NATIVE, 256, 0.5f, 0.5f, 0.5f, seed);
 
@@ -79,12 +70,10 @@ final class LegacyValidationSimulationTest {
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 50_000, 50);
 
     LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
-    HeadlessMatchResult result = runner.run(config, reifiedDispatch);
+    HeadlessMatchResult result = runner.run(config);
 
     System.out.println(
-        "Result (reified="
-            + reifiedDispatch
-            + "): victory="
+        "Result: victory="
             + result.victory()
             + ", winningTeam="
             + result.winningTeam()

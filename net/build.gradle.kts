@@ -7,8 +7,12 @@ dependencies {
     api(project(":ai"))
     implementation(project(":base"))
     implementation(project(":common"))
+    annotationProcessor(platform(libs.micronaut.platform))
+    annotationProcessor(libs.micronaut.inject.java)
+    annotationProcessor(libs.micronaut.serde.processor)
     compileOnlyApi(libs.jspecify)
 
+    testImplementation(testFixtures(project(":common")))
     testImplementation(testFixtures(project(":simulation")))
     testRuntimeOnly(project(":assets"))
 }

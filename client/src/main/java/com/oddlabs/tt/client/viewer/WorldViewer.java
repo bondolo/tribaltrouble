@@ -44,11 +44,9 @@ import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.player.DelegatingPlayerInterface;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerControllerType;
-import com.oddlabs.tt.simulation.player.PlayerInterface;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -129,15 +127,10 @@ public final class WorldViewer implements Animated, AutoCloseable {
                     player_infos.size(), world_params.initialUnitCount(), ingame_info.getRandomStartPosition()));
     WorldInfo<Texture> world_info = ProgressListener.subTask(0.15f, () -> LandscapeBaker.bakeWorld(landscape));
     camera_state.setFog(world_info.fog_info());
-    final PeerHub[] peerhubRef = new PeerHub[1];
     Color.Linear[] playerColours = AccessibilitySettings.from(peer.getSettings()).linear_player_colours;
     ResourceBundle bundle = ResourceBundle.getBundle("com.oddlabs.tt.content.Player");
     List<PlayerConfig> playerConfigs = new java.util.ArrayList<>(player_infos.size());
     for (int i = 0; i < player_infos.size(); i++) {
-      PlayerInterface iface =
-          (i == player_slot && player_slots.get(i).isNetworkPeer())
-              ? new DelegatingPlayerInterface(() -> peerhubRef[0].getPlayerInterface())
-              : null;
       PlayerSlot slot = player_slots.get(i);
       UnitInfo unitInfo = unit_infos.get(i);
       String chieftainName = null;
@@ -154,7 +147,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
           new PlayerConfig(
               player_infos.get(i),
               playerColours[i % playerColours.length],
-              iface,
+              null,
               PlayerControllerType.fromSlot(slot),
               unitInfo,
               chieftainName));
@@ -220,11 +213,9 @@ public final class WorldViewer implements Animated, AutoCloseable {
             notification_manager,
             peer.getNetwork().getMatchmakingClient(),
             peer.getNetwork().getChatHub(),
-            world.getDistributableTable(),
+            ChatCommand::isIgnoring,
             session_id,
             new ViewerStallHandler(this));
-    peerhubRef[0] = this.peerhub;
-    this.peerhub.setIgnoreFilter(ChatCommand::isIgnoring);
     this.in_game_chat_history = new InGameChatHistory();
     peer.getNetwork().getChatHub().addListener(in_game_chat_history);
     var matchmakingClient = peer.getNetwork().getMatchmakingClient();

@@ -2,6 +2,9 @@ module com.oddlabs.tt.simulation {
   requires transitive com.oddlabs.common;
   requires transitive com.oddlabs.tt.base;
   requires transitive org.joml;
+  requires io.micronaut.micronaut_core;
+  requires io.micronaut.serde.micronaut_serde_api;
+  requires static java.compiler;
   requires static org.jspecify;
 
   exports com.oddlabs.tt.simulation;

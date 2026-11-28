@@ -1,5 +1,6 @@
 plugins {
     `java-library`
+    `java-test-fixtures`
 }
 
 dependencies {
@@ -16,6 +17,11 @@ dependencies {
     runtimeOnly(libs.micronaut.serde.jackson.cbor)
     compileOnlyApi(libs.jspecify)
     api(libs.joml)
+
+    testFixturesApi(platform(libs.junit.bom))
+    testFixturesApi(libs.junit.jupiter)
+    testFixturesApi(libs.junit.jupiter.params)
+    testFixturesCompileOnly(libs.jspecify)
 }
 
 tasks.named<JavaCompile>("compileTestJava") {

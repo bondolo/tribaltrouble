@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
@@ -14,108 +15,40 @@ import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.DeployType;
 import com.oddlabs.tt.simulation.model.Difficulty;
 import com.oddlabs.tt.simulation.model.MagicType;
 import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.tt.simulation.player.PlayerCommand;
+import com.oddlabs.tt.simulation.player.PlayerCommandExecutor;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.tt.simulation.player.PlayerInterface;
 import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/// Unit tests verifying that AI controllers dispatch all commands through {@link PlayerInterface} and do not register
-/// with the world's real-time animation manager upon construction.
-class AIDecouplingTest {
+/// Unit tests verifying that AI controllers dispatch all commands through {@link PlayerCommandExecutor} and do not
+/// register with the world's real-time animation manager upon construction.
+final class AIDecouplingTest {
 
-  private static final class RecordingPlayerInterface implements PlayerInterface {
-    final List<String> calls = new ArrayList<>();
-
-    @Override
-    public void deployUnits(Building building, DeployType type, int num_units) {
-      calls.add("deployUnits:" + type + ":" + num_units);
-    }
+  private static final class RecordingCommandExecutor implements PlayerCommandExecutor {
+    final List<PlayerCommand> commands = new ArrayList<>();
 
     @Override
-    public void buildWeapons(Building building, WeaponTier tier, int num_weapons, boolean infinite) {
-      calls.add("buildWeapons:" + tier + ":" + infinite);
-    }
-
-    @Override
-    public void doMagic(Unit chieftain, MagicType magic, boolean clearStack) {
-      calls.add("doMagic:" + magic);
-    }
-
-    @Override
-    public void exitTower(Building building) {
-      calls.add("exitTower");
-    }
-
-    @Override
-    public void trainChieftain(Building building, boolean start) {
-      calls.add("trainChieftain:" + start);
-    }
-
-    @Override
-    public void placeBuilding(
-        List<? extends Selectable<?>> selection, BuildingType template_type, int placing_grid_x, int placing_grid_y) {
-      calls.add("placeBuilding:" + template_type);
-    }
-
-    @Override
-    public void setRallyPoint(Building building, Target target) {
-      calls.add("setRallyPointTarget");
-    }
-
-    @Override
-    public void setTarget(List<? extends Selectable<?>> selection, Target target, Action action, boolean aggressive) {
-      calls.add("setTarget:" + action);
-    }
-
-    @Override
-    public void setTarget(Selectable<?> unit, Target target, Action action, boolean aggressive) {
-      calls.add("setTarget:" + action);
-    }
-
-    @Override
-    public void setRallyPoint(Building building, int grid_x, int grid_y) {
-      calls.add("setRallyPointCoords");
-    }
-
-    @Override
-    public void setLandscapeTarget(
-        List<? extends Selectable<?>> selection, int grid_x, int grid_y, Action action, boolean aggressive) {
-      calls.add("setLandscapeTarget:" + action);
-    }
-
-    @Override
-    public void setLandscapeTarget(Selectable<?> unit, int grid_x, int grid_y, Action action, boolean aggressive) {
-      calls.add("setLandscapeTarget:" + action);
-    }
-
-    @Override
-    public void setPreferredGamespeed(int speed) {
-      calls.add("setPreferredGamespeed:" + speed);
-    }
-
-    @Override
-    public void changePreferredGamespeed(int delta) {
-      calls.add("changePreferredGamespeed:" + delta);
+    public void execute(PlayerCommand command) {
+      commands.add(command);
     }
   }
 
   private World world;
   private Player player;
-  private RecordingPlayerInterface recordingInterface;
+  private RecordingCommandExecutor recordingExecutor;
 
   @BeforeEach
   void setUp() {
@@ -129,10 +62,10 @@ class AIDecouplingTest {
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
 
-    recordingInterface = new RecordingPlayerInterface();
+    recordingExecutor = new RecordingCommandExecutor();
     List<PlayerConfig> playerConfigs =
         List.of(
-            new PlayerConfig(playerInfos.get(0), playerColors[0], recordingInterface),
+            new PlayerConfig(playerInfos.get(0), playerColors[0], recordingExecutor),
             new PlayerConfig(playerInfos.get(1), playerColors[1]));
     world = new World(worldParams, landscape, playerConfigs);
 
@@ -144,8 +77,7 @@ class AIDecouplingTest {
     int initialUnitCount = player.getUnits().size();
     int initialBuildingCount = player.getBuildingCountContainer().getNumSupplies();
 
-    AdvancedAI ai = new AdvancedAI(player, Difficulty.NORMAL);
-    assertSame(recordingInterface, player.getPlayerInterface());
+    new AdvancedAI(player, Difficulty.NORMAL);
 
     assertEquals(
         initialUnitCount, player.getUnits().size(), "Instantiating AI controller must not alter player unit count");
@@ -157,19 +89,18 @@ class AIDecouplingTest {
 
   @Test
   void testAiCreationDoesNotRegisterWithRealTimeAnimationManager() {
-    AdvancedAI ai = new AdvancedAI(player, Difficulty.NORMAL);
-    assertSame(recordingInterface, player.getPlayerInterface());
+    new AdvancedAI(player, Difficulty.NORMAL);
 
     // Advance the world's real-time animation manager by 20 seconds.
     // Because the AI was NOT automatically registered, no decision cycle runs and no commands are dispatched.
     world.getAnimationManagerRealTime().runAnimations(20.0f);
     assertTrue(
-        recordingInterface.calls.isEmpty(),
+        recordingExecutor.commands.isEmpty(),
         "AI should not be triggered by real-time animation manager when not registered");
   }
 
   @Test
-  void testManTowersDispatchesThroughPlayerInterface() {
+  void testManTowersDispatchesThroughCommandExecutor() {
     AdvancedAI ai = new AdvancedAI(player, Difficulty.NORMAL);
 
     // Spawn a tower and an idle warrior for the AI player
@@ -182,24 +113,26 @@ class AIDecouplingTest {
     ai.manTowers(1);
 
     assertTrue(
-        recordingInterface.calls.contains("setTarget:DEFAULT"),
-        "manTowers should dispatch order through playerInterface.setTarget");
+        recordingExecutor.commands.stream()
+            .anyMatch(c -> c instanceof PlayerCommand.SetTarget st && st.action() == Action.DEFAULT),
+        "manTowers should dispatch order through SetTarget");
   }
 
   @Test
-  void testAttackLandscapeDispatchesThroughPlayerInterface() {
+  void testAttackLandscapeDispatchesThroughCommandExecutor() {
     Unit warrior = new Unit(player, 15, 15, null, player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     Target target = java.util.Objects.requireNonNull(world.getUnitGrid().findGridTarget(15, 15, false));
 
     int ordered = AI.attackLandscape(player, target, 1);
     assertEquals(1, ordered);
     assertTrue(
-        recordingInterface.calls.contains("setLandscapeTarget:ATTACK"),
-        "attackLandscape should dispatch through playerInterface.setLandscapeTarget");
+        recordingExecutor.commands.stream()
+            .anyMatch(c -> c instanceof PlayerCommand.SetLandscapeTarget lt && lt.action() == Action.ATTACK),
+        "attackLandscape should dispatch through SetLandscapeTarget");
   }
 
   @Test
-  void testVikingChieftainMagicDispatchesThroughPlayerInterface() {
+  void testVikingChieftainMagicDispatchesThroughCommandExecutor() {
     Unit chieftain = new Unit(player, 12, 12, null, player.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     chieftain.maxMagicEnergy(MagicType.STUN);
 
@@ -210,15 +143,16 @@ class AIDecouplingTest {
     }
 
     ChieftainAI chieftainAI = new VikingChieftainAI();
-    chieftainAI.decide(chieftain, recordingInterface);
+    chieftainAI.decide(chieftain, recordingExecutor::execute);
 
     assertTrue(
-        recordingInterface.calls.contains("doMagic:STUN"),
-        "Chieftain magic should dispatch through playerInterface.doMagic");
+        recordingExecutor.commands.stream()
+            .anyMatch(c -> c instanceof PlayerCommand.DoMagic dm && dm.magic() == MagicType.STUN),
+        "Chieftain magic should dispatch through DoMagic");
   }
 
   @Test
-  void testNativeChieftainMagicDispatchesThroughPlayerInterface() {
+  void testNativeChieftainMagicDispatchesThroughCommandExecutor() {
     Player nativePlayer = world.getPlayers().get(1);
     Unit chieftain =
         new Unit(nativePlayer, 20, 20, null, nativePlayer.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
@@ -230,11 +164,12 @@ class AIDecouplingTest {
     }
 
     ChieftainAI chieftainAI = new NativeChieftainAI();
-    chieftainAI.decide(chieftain, recordingInterface);
+    chieftainAI.decide(chieftain, recordingExecutor::execute);
 
     assertTrue(
-        recordingInterface.calls.contains("doMagic:LIGHTNING_CLOUD"),
-        "Native chieftain magic should dispatch through playerInterface.doMagic");
+        recordingExecutor.commands.stream()
+            .anyMatch(c -> c instanceof PlayerCommand.DoMagic dm && dm.magic() == MagicType.LIGHTNING_CLOUD),
+        "Native chieftain magic should dispatch through DoMagic");
   }
 
   @Test
@@ -246,56 +181,65 @@ class AIDecouplingTest {
   }
 
   @Test
-  void testPassiveAiWanderDispatchesThroughPlayerInterfaceSetLandscapeTarget() {
+  void testPassiveAiWanderDispatchesThroughSetLandscapeTarget() {
     PassiveAI ai = new PassiveAI(player, true);
     new Unit(player, 10, 10, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
 
     // Advance ticks until random decision triggers wandering (decision cycle is every ~2-4s with 20% probability)
-    for (int i = 0; i < 2000 && recordingInterface.calls.isEmpty(); i++) {
+    for (int i = 0; i < 2000 && recordingExecutor.commands.isEmpty(); i++) {
       ai.tick();
     }
 
     assertTrue(
-        recordingInterface.calls.stream().anyMatch(c -> c.startsWith("setLandscapeTarget:")),
-        "PassiveAI with walk_around=true should dispatch roaming target through setLandscapeTarget");
+        recordingExecutor.commands.stream().anyMatch(c -> c instanceof PlayerCommand.SetLandscapeTarget),
+        "PassiveAI with walk_around=true should dispatch roaming target through SetLandscapeTarget");
     assertFalse(
-        recordingInterface.calls.stream().anyMatch(c -> c.startsWith("setTarget:")),
-        "PassiveAI roaming must not dispatch unregistered coordinates through setTarget");
+        recordingExecutor.commands.stream().anyMatch(c -> c instanceof PlayerCommand.SetTarget),
+        "PassiveAI roaming must not dispatch unregistered coordinates through SetTarget");
   }
 
   @Test
-  void testPlayerEncapsulatesImmutablePlayerInterface() {
+  void testPlayerCommandExecutorBindingIsSingleShot() {
     Player defaultPlayer = world.getPlayers().get(1);
-    assertNotNull(defaultPlayer.getPlayerInterface());
+    assertNotNull(defaultPlayer.getCommandDispatcher());
 
-    RecordingPlayerInterface custom = new RecordingPlayerInterface();
+    RecordingCommandExecutor bound = new RecordingCommandExecutor();
+    defaultPlayer.bindCommandExecutor(bound);
+    defaultPlayer.setPreferredGamespeed(2);
+    assertTrue(bound.commands.contains(new PlayerCommand.SetPreferredGamespeed(2)));
+    assertThrows(IllegalStateException.class, () -> defaultPlayer.bindCommandExecutor(new RecordingCommandExecutor()));
+
+    RecordingCommandExecutor custom = new RecordingCommandExecutor();
     Player customPlayer =
         new Player(world, new PlayerConfig(defaultPlayer.getPlayerInfo(), defaultPlayer.getColor(), custom));
-    assertSame(custom, customPlayer.getPlayerInterface());
-
-    customPlayer.getPlayerInterface().deployUnits(null, DeployType.PEON, 1);
-    assertTrue(custom.calls.contains("deployUnits:PEON:1"));
+    customPlayer.setPreferredGamespeed(3);
+    assertTrue(custom.commands.contains(new PlayerCommand.SetPreferredGamespeed(3)));
+    assertThrows(IllegalStateException.class, () -> customPlayer.bindCommandExecutor(new RecordingCommandExecutor()));
   }
 
   @Test
-  void testReclassifyWithArmoryDispatchesWeaponsThroughPlayerInterface() {
+  void testReclassifyWithArmoryDispatchesWeaponsThroughCommandExecutor() {
     AdvancedAI ai = new AdvancedAI(player, Difficulty.NORMAL);
 
     Building armory = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.ARMORY), 10, 10);
     armory.place();
     armory.repair(1000);
 
-    recordingInterface.calls.clear();
+    recordingExecutor.commands.clear();
     ai.manTowers(0);
 
     assertTrue(
-        recordingInterface.calls.contains("buildWeapons:ROCK:true"),
-        "reclassify should dispatch rock weapon orders through playerInterface");
+        recordingExecutor.commands.stream()
+            .anyMatch(c -> c instanceof PlayerCommand.BuildWeapons bw && bw.tier() == WeaponTier.ROCK && bw.infinite()),
+        "reclassify should dispatch rock weapon orders through BuildWeapons");
     assertTrue(
-        recordingInterface.calls.contains("buildWeapons:IRON:true"),
-        "reclassify should dispatch iron weapon orders through playerInterface");
+        recordingExecutor.commands.stream()
+            .anyMatch(c -> c instanceof PlayerCommand.BuildWeapons bw && bw.tier() == WeaponTier.IRON && bw.infinite()),
+        "reclassify should dispatch iron weapon orders through BuildWeapons");
     assertTrue(
-        recordingInterface.calls.contains("buildWeapons:RUBBER:true"),
-        "reclassify should dispatch rubber weapon orders through playerInterface");
+        recordingExecutor.commands.stream()
+            .anyMatch(
+                c -> c instanceof PlayerCommand.BuildWeapons bw && bw.tier() == WeaponTier.RUBBER && bw.infinite()),
+        "reclassify should dispatch rubber weapon orders through BuildWeapons");
   }
 }

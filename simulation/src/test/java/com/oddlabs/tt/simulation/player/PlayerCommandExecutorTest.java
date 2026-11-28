@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.player;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
@@ -26,12 +27,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests for {@link PlayerCommandExecutor} verifying command validation, entity resolution, and execution.
-class PlayerCommandExecutorTest {
+final class PlayerCommandExecutorTest {
 
   private World world;
   private DistributableTable table;
   private Player player0;
   private Player player1;
+  private PlayerCommandExecutor dispatcher0;
   private List<String> rejections;
 
   @BeforeEach
@@ -51,6 +53,7 @@ class PlayerCommandExecutorTest {
     table = world.getDistributableTable();
     player0 = world.getPlayers().get(0);
     player1 = world.getPlayers().get(1);
+    dispatcher0 = player0.getCommandDispatcher();
 
     UnitInfo unitInfo = new UnitInfo(true, true, 1, true, 3, 2, 1, 0);
     player0.initializeStartingBase(unitInfo);
@@ -62,11 +65,11 @@ class PlayerCommandExecutorTest {
 
   @Test
   void testSetPreferredGamespeedCommands() {
-    PlayerCommandExecutor executor = player0;
+    PlayerCommandExecutor executor = dispatcher0;
     executor.execute(new PlayerCommand.SetPreferredGamespeed(2));
     assertEquals(2, player0.getPreferredGamespeed());
 
-    player0.execute(new PlayerCommand.ChangePreferredGamespeed(1));
+    dispatcher0.execute(new PlayerCommand.ChangePreferredGamespeed(1));
     assertEquals(3, player0.getPreferredGamespeed());
   }
 
@@ -81,11 +84,11 @@ class PlayerCommandExecutorTest {
     int quartersId = table.findName(quarters).orElseThrow();
 
     // Valid deploy command
-    player0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, 2));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, 2));
     assertTrue(rejections.isEmpty());
 
     // Non-existent building ID
-    player0.execute(new PlayerCommand.DeployUnits(99999, DeployType.PEON, 1));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(99999, DeployType.PEON, 1));
     assertEquals(List.of("deployUnits:ENTITY_NOT_FOUND"), rejections);
     rejections.clear();
 
@@ -97,12 +100,12 @@ class PlayerCommandExecutorTest {
             .findFirst()
             .orElseThrow();
     int enemyQuartersId = table.findName(enemyQuarters).orElseThrow();
-    player0.execute(new PlayerCommand.DeployUnits(enemyQuartersId, DeployType.PEON, 1));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(enemyQuartersId, DeployType.PEON, 1));
     assertEquals(List.of("deployUnits:NOT_OWNED"), rejections);
     rejections.clear();
 
     // Unsupported deploy type for quarters (warriors require armory)
-    player0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.ROCK_WARRIOR, 1));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.ROCK_WARRIOR, 1));
     assertEquals(List.of("deployUnits:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
@@ -114,21 +117,21 @@ class PlayerCommandExecutorTest {
             .findFirst()
             .orElseThrow();
     int towerId = table.findName(tower).orElseThrow();
-    player0.execute(new PlayerCommand.DeployUnits(towerId, DeployType.PEON, 1));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(towerId, DeployType.PEON, 1));
     assertEquals(List.of("deployUnits:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
     // Zero and Integer.MIN_VALUE amounts must be rejected
-    player0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, 0));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, 0));
     assertEquals(List.of("deployUnits:INVALID_AMOUNT"), rejections);
     rejections.clear();
 
-    player0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, Integer.MIN_VALUE));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, Integer.MIN_VALUE));
     assertEquals(List.of("deployUnits:INVALID_AMOUNT"), rejections);
     rejections.clear();
 
     // Large positive amount must clamp cleanly without overflow
-    player0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, Integer.MAX_VALUE));
+    dispatcher0.execute(new PlayerCommand.DeployUnits(quartersId, DeployType.PEON, Integer.MAX_VALUE));
     assertTrue(rejections.isEmpty());
   }
 
@@ -143,10 +146,10 @@ class PlayerCommandExecutorTest {
     int peonId = table.findName(peon).orElseThrow();
 
     // Invalid grid coordinate rejection notifies OUT_OF_BOUNDS
-    player0.execute(new PlayerCommand.PlaceBuilding(new int[] {peonId}, BuildingType.TOWER, -1, 10));
+    dispatcher0.execute(new PlayerCommand.PlaceBuilding(List.of(peonId), BuildingType.TOWER, -1, 10));
     assertTrue(rejections.contains("placeBuilding:OUT_OF_BOUNDS"));
     rejections.clear();
-    player0.execute(new PlayerCommand.PlaceBuilding(new int[] {peonId}, BuildingType.TOWER, 10, 1000));
+    dispatcher0.execute(new PlayerCommand.PlaceBuilding(List.of(peonId), BuildingType.TOWER, 10, 1000));
     assertTrue(rejections.contains("placeBuilding:OUT_OF_BOUNDS"));
     rejections.clear();
 
@@ -157,18 +160,17 @@ class PlayerCommandExecutorTest {
             .map(s -> (Building) s)
             .findFirst()
             .orElseThrow();
-    player0.execute(
-        new PlayerCommand.PlaceBuilding(
-            new int[] {peonId}, BuildingType.TOWER, quarters.getGridX(), quarters.getGridY()));
+    dispatcher0.execute(
+        new PlayerCommand.PlaceBuilding(List.of(peonId), BuildingType.TOWER, quarters.getGridX(), quarters.getGridY()));
     assertEquals(List.of("placeBuilding:ILLEGAL_PLACEMENT"), rejections);
     rejections.clear();
 
     // Non-builder unit (chieftain) cannot place buildings
     Unit chieftain = player0.getChieftain().orElseThrow();
     int chieftainId = table.findName(chieftain).orElseThrow();
-    player0.execute(
+    dispatcher0.execute(
         new PlayerCommand.PlaceBuilding(
-            new int[] {chieftainId}, BuildingType.TOWER, quarters.getGridX(), quarters.getGridY()));
+            List.of(chieftainId), BuildingType.TOWER, quarters.getGridX(), quarters.getGridY()));
     assertEquals(List.of("placeBuilding:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
@@ -187,7 +189,7 @@ class PlayerCommandExecutorTest {
       }
     }
     assertNotEquals(-1, validX, "Expected a legal building placement near quarters");
-    player0.execute(new PlayerCommand.PlaceBuilding(new int[] {peonId}, BuildingType.TOWER, validX, validY));
+    dispatcher0.execute(new PlayerCommand.PlaceBuilding(List.of(peonId), BuildingType.TOWER, validX, validY));
     assertTrue(
         peon.getActivity() == EntityActivity.PLACING_BUILDING
             && peon.getPlacingBuilding() != null
@@ -206,18 +208,18 @@ class PlayerCommandExecutorTest {
     int peonId = table.findName(peon).orElseThrow();
 
     // Landscape move command
-    player0.execute(new PlayerCommand.SetLandscapeTarget(new int[] {peonId}, 12, 12, Action.MOVE, false));
+    dispatcher0.execute(new PlayerCommand.SetLandscapeTarget(List.of(peonId), 12, 12, Action.MOVE, false));
     assertTrue(rejections.isEmpty());
 
     // Entity target command against enemy chieftain
     Unit enemyChieftain = player1.getChieftain().orElseThrow();
     int enemyChiefId = table.findName(enemyChieftain).orElseThrow();
 
-    player0.execute(new PlayerCommand.SetTarget(new int[] {peonId}, enemyChiefId, Action.ATTACK, true));
+    dispatcher0.execute(new PlayerCommand.SetTarget(List.of(peonId), enemyChiefId, Action.ATTACK, true));
     assertTrue(rejections.isEmpty());
 
     // Target non-existent entity
-    player0.execute(new PlayerCommand.SetTarget(new int[] {peonId}, 88888, Action.ATTACK, true));
+    dispatcher0.execute(new PlayerCommand.SetTarget(List.of(peonId), 88888, Action.ATTACK, true));
     assertEquals(List.of("setTarget:ENTITY_NOT_FOUND"), rejections);
   }
 
@@ -226,29 +228,29 @@ class PlayerCommandExecutorTest {
     Unit chieftain = player0.getChieftain().orElseThrow();
     int chiefId = table.findName(chieftain).orElseThrow();
 
-    player0.execute(new PlayerCommand.DoMagic(chiefId, MagicType.STUN));
+    dispatcher0.execute(new PlayerCommand.DoMagic(chiefId, MagicType.STUN));
     assertTrue(rejections.isEmpty());
 
     // Reject magic not belonging to player's race
-    player0.execute(new PlayerCommand.DoMagic(chiefId, MagicType.LIGHTNING_CLOUD));
+    dispatcher0.execute(new PlayerCommand.DoMagic(chiefId, MagicType.LIGHTNING_CLOUD));
     assertEquals(List.of("doMagic:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
     // Reject non-existent chieftain
-    player0.execute(new PlayerCommand.DoMagic(77777, MagicType.LIGHTNING_CLOUD));
+    dispatcher0.execute(new PlayerCommand.DoMagic(77777, MagicType.LIGHTNING_CLOUD));
     assertEquals(List.of("doMagic:ENTITY_NOT_FOUND"), rejections);
     rejections.clear();
 
     // Reject enemy chieftain
     Unit enemyChieftain = player1.getChieftain().orElseThrow();
     int enemyChiefId = table.findName(enemyChieftain).orElseThrow();
-    player0.execute(new PlayerCommand.DoMagic(enemyChiefId, MagicType.LIGHTNING_CLOUD));
+    dispatcher0.execute(new PlayerCommand.DoMagic(enemyChiefId, MagicType.LIGHTNING_CLOUD));
     assertEquals(List.of("doMagic:NOT_OWNED"), rejections);
   }
 
   @Test
   void testPlayerCommandExecutorDirectDispatch() {
-    PlayerCommandExecutor executor = player0;
+    PlayerCommandExecutor executor = dispatcher0;
 
     Building quarters =
         player0.getUnits().getSet().stream()
@@ -280,7 +282,7 @@ class PlayerCommandExecutorTest {
             .findFirst()
             .orElseThrow();
     int peonId = table.findName(peon).orElseThrow();
-    executor.execute(new PlayerCommand.SetLandscapeTarget(new int[] {peonId}, 14, 14, Action.MOVE, false));
+    executor.execute(new PlayerCommand.SetLandscapeTarget(List.of(peonId), 14, 14, Action.MOVE, false));
     assertTrue(rejections.isEmpty());
   }
 
@@ -293,12 +295,12 @@ class PlayerCommandExecutorTest {
             .findFirst()
             .orElseThrow();
 
-    // Calling PlayerInterface domain methods directly on player0 routes through the command pipeline
+    // Calling domain methods on player0 (directly and through PlayerInterface) both dispatch via command pipeline
     player0.deployUnits(quarters, DeployType.PEON, 1);
     assertTrue(rejections.isEmpty());
 
-    PlayerInterface pi = player0;
-    pi.deployUnits(quarters, DeployType.PEON, 1);
+    PlayerInterface playerInterface = player0;
+    playerInterface.deployUnits(quarters, DeployType.PEON, 1);
     assertTrue(rejections.isEmpty());
   }
 
@@ -339,29 +341,29 @@ class PlayerCommandExecutorTest {
             .findFirst()
             .orElseThrow();
     int quartersId = table.findName(quarters).orElseThrow();
-    player0.execute(new PlayerCommand.BuildWeapons(quartersId, WeaponTier.ROCK, 0, false));
+    dispatcher0.execute(new PlayerCommand.BuildWeapons(quartersId, WeaponTier.ROCK, 0, false));
     assertEquals(List.of("buildWeapons:INVALID_AMOUNT"), rejections);
     rejections.clear();
 
-    player0.execute(new PlayerCommand.BuildWeapons(quartersId, WeaponTier.ROCK, Integer.MIN_VALUE, false));
+    dispatcher0.execute(new PlayerCommand.BuildWeapons(quartersId, WeaponTier.ROCK, Integer.MIN_VALUE, false));
     assertEquals(List.of("buildWeapons:INVALID_AMOUNT"), rejections);
     rejections.clear();
 
-    player0.execute(new PlayerCommand.BuildWeapons(quartersId, WeaponTier.ROCK, 1, false));
+    dispatcher0.execute(new PlayerCommand.BuildWeapons(quartersId, WeaponTier.ROCK, 1, false));
     assertEquals(List.of("buildWeapons:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
     // Unsupported magic, chieftain training, and tower exit rejections
     int peonId = table.findName(peon).orElseThrow();
-    player0.execute(new PlayerCommand.DoMagic(peonId, MagicType.STUN));
+    dispatcher0.execute(new PlayerCommand.DoMagic(peonId, MagicType.STUN));
     assertEquals(List.of("doMagic:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
-    player0.execute(new PlayerCommand.ExitTower(quartersId));
+    dispatcher0.execute(new PlayerCommand.ExitTower(quartersId));
     assertEquals(List.of("exitTower:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
-    player0.execute(new PlayerCommand.TrainChieftain(quartersId, false));
+    dispatcher0.execute(new PlayerCommand.TrainChieftain(quartersId, false));
     assertEquals(List.of("trainChieftain:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
@@ -373,14 +375,14 @@ class PlayerCommandExecutorTest {
             .findFirst()
             .orElseThrow();
     int towerId = table.findName(tower).orElseThrow();
-    player0.execute(new PlayerCommand.SetRallyPointCoords(towerId, quarters.getGridX(), quarters.getGridY()));
+    dispatcher0.execute(new PlayerCommand.SetRallyPointCoords(towerId, quarters.getGridX(), quarters.getGridY()));
     assertEquals(List.of("setRallyPoint:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
 
     // Duplicate selection IDs are deduplicated cleanly
-    player0.execute(
+    dispatcher0.execute(
         new PlayerCommand.SetLandscapeTarget(
-            new int[] {peonId, peonId, peonId}, quarters.getGridX(), quarters.getGridY(), Action.MOVE, false));
+            List.of(peonId, peonId, peonId), quarters.getGridX(), quarters.getGridY(), Action.MOVE, false));
     assertTrue(rejections.isEmpty());
 
     // Out of bounds placement rejection
@@ -412,53 +414,52 @@ class PlayerCommandExecutorTest {
     int enemyChiefId = table.findName(player1.getChieftain().orElseThrow()).orElseThrow();
 
     // Execution via PlayerCommand on unowned unit must report NOT_OWNED
-    player0.execute(new PlayerCommand.PlaceBuilding(new int[] {enemyPeonId}, BuildingType.TOWER, 15, 15));
+    dispatcher0.execute(new PlayerCommand.PlaceBuilding(List.of(enemyPeonId), BuildingType.TOWER, 15, 15));
     assertEquals(List.of("placeBuilding:NOT_OWNED"), rejections);
     rejections.clear();
 
-    player0.execute(new PlayerCommand.SetTarget(new int[] {enemyPeonId}, enemyChiefId, Action.ATTACK, true));
+    dispatcher0.execute(new PlayerCommand.SetTarget(List.of(enemyPeonId), enemyChiefId, Action.ATTACK, true));
     assertEquals(List.of("setTarget:NOT_OWNED"), rejections);
     rejections.clear();
 
-    player0.execute(new PlayerCommand.SetLandscapeTarget(new int[] {enemyPeonId}, 10, 10, Action.MOVE, false));
+    dispatcher0.execute(new PlayerCommand.SetLandscapeTarget(List.of(enemyPeonId), 10, 10, Action.MOVE, false));
     assertEquals(List.of("setLandscapeTarget:NOT_OWNED"), rejections);
     rejections.clear();
   }
 
   @Test
-  void testArrayBasedRecordEqualityAndHashCode() {
-    PlayerCommand.PlaceBuilding pb1 =
-        new PlayerCommand.PlaceBuilding(new int[] {1, 2, 3}, BuildingType.QUARTERS, 10, 20);
-    PlayerCommand.PlaceBuilding pb2 =
-        new PlayerCommand.PlaceBuilding(new int[] {1, 2, 3}, BuildingType.QUARTERS, 10, 20);
-    PlayerCommand.PlaceBuilding pb3 =
-        new PlayerCommand.PlaceBuilding(new int[] {1, 2, 4}, BuildingType.QUARTERS, 10, 20);
+  void testListBasedRecordImmutabilityAndEquality() {
+    List<Integer> mutable = new ArrayList<>(List.of(1, 2, 3));
+    PlayerCommand.PlaceBuilding pb1 = new PlayerCommand.PlaceBuilding(mutable, BuildingType.QUARTERS, 10, 20);
+    mutable.add(99);
+    PlayerCommand.PlaceBuilding pb2 = new PlayerCommand.PlaceBuilding(List.of(1, 2, 3), BuildingType.QUARTERS, 10, 20);
+    PlayerCommand.PlaceBuilding pb3 = new PlayerCommand.PlaceBuilding(List.of(1, 2, 4), BuildingType.QUARTERS, 10, 20);
 
     assertEquals(pb1, pb2);
     assertEquals(pb1.hashCode(), pb2.hashCode());
     assertNotEquals(pb1, pb3);
-    assertTrue(pb1.toString().contains("[1, 2, 3]"));
+    assertThrows(UnsupportedOperationException.class, () -> pb1.selectionIds().add(4));
 
-    PlayerCommand.SetTarget st1 = new PlayerCommand.SetTarget(new int[] {5, 6}, 100, Action.ATTACK, true);
-    PlayerCommand.SetTarget st2 = new PlayerCommand.SetTarget(new int[] {5, 6}, 100, Action.ATTACK, true);
-    PlayerCommand.SetTarget st3 = new PlayerCommand.SetTarget(new int[] {5, 7}, 100, Action.ATTACK, true);
+    PlayerCommand.SetTarget st1 = new PlayerCommand.SetTarget(List.of(5, 6), 100, Action.ATTACK, true);
+    PlayerCommand.SetTarget st2 = new PlayerCommand.SetTarget(List.of(5, 6), 100, Action.ATTACK, true);
+    PlayerCommand.SetTarget st3 = new PlayerCommand.SetTarget(List.of(5, 7), 100, Action.ATTACK, true);
 
     assertEquals(st1, st2);
     assertEquals(st1.hashCode(), st2.hashCode());
     assertNotEquals(st1, st3);
-    assertTrue(st1.toString().contains("[5, 6]"));
+    assertThrows(UnsupportedOperationException.class, () -> st1.selectionIds().add(7));
 
     PlayerCommand.SetLandscapeTarget slt1 =
-        new PlayerCommand.SetLandscapeTarget(new int[] {8, 9}, 15, 25, Action.MOVE, false);
+        new PlayerCommand.SetLandscapeTarget(List.of(8, 9), 15, 25, Action.MOVE, false);
     PlayerCommand.SetLandscapeTarget slt2 =
-        new PlayerCommand.SetLandscapeTarget(new int[] {8, 9}, 15, 25, Action.MOVE, false);
+        new PlayerCommand.SetLandscapeTarget(List.of(8, 9), 15, 25, Action.MOVE, false);
     PlayerCommand.SetLandscapeTarget slt3 =
-        new PlayerCommand.SetLandscapeTarget(new int[] {8, 10}, 15, 25, Action.MOVE, false);
+        new PlayerCommand.SetLandscapeTarget(List.of(8, 10), 15, 25, Action.MOVE, false);
 
     assertEquals(slt1, slt2);
     assertEquals(slt1.hashCode(), slt2.hashCode());
     assertNotEquals(slt1, slt3);
-    assertTrue(slt1.toString().contains("[8, 9]"));
+    assertThrows(UnsupportedOperationException.class, () -> slt1.selectionIds().add(10));
   }
 
   @Test
@@ -481,19 +482,19 @@ class PlayerCommandExecutorTest {
       int y = corner[1];
 
       rejections.clear();
-      player0.execute(new PlayerCommand.SetRallyPointCoords(quartersId, x, y));
+      dispatcher0.execute(new PlayerCommand.SetRallyPointCoords(quartersId, x, y));
       assertTrue(
           rejections.stream().noneMatch(r -> r.contains("OUT_OF_BOUNDS")),
           "Valid corner (" + x + ", " + y + ") must not be rejected with OUT_OF_BOUNDS for setRallyPoint");
 
       rejections.clear();
-      player0.execute(new PlayerCommand.PlaceBuilding(new int[0], BuildingType.QUARTERS, x, y));
+      dispatcher0.execute(new PlayerCommand.PlaceBuilding(List.of(), BuildingType.QUARTERS, x, y));
       assertTrue(
           rejections.stream().noneMatch(r -> r.contains("OUT_OF_BOUNDS")),
           "Valid corner (" + x + ", " + y + ") must not be rejected with OUT_OF_BOUNDS for placeBuilding");
 
       rejections.clear();
-      player0.execute(new PlayerCommand.SetLandscapeTarget(new int[0], x, y, Action.MOVE, false));
+      dispatcher0.execute(new PlayerCommand.SetLandscapeTarget(List.of(), x, y, Action.MOVE, false));
       assertTrue(
           rejections.stream().noneMatch(r -> r.contains("OUT_OF_BOUNDS")),
           "Valid corner (" + x + ", " + y + ") must not be rejected with OUT_OF_BOUNDS for setLandscapeTarget");
@@ -506,19 +507,19 @@ class PlayerCommandExecutorTest {
       int y = invalid[1];
 
       rejections.clear();
-      player0.execute(new PlayerCommand.PlaceBuilding(new int[0], BuildingType.QUARTERS, x, y));
+      dispatcher0.execute(new PlayerCommand.PlaceBuilding(List.of(), BuildingType.QUARTERS, x, y));
       assertTrue(
           rejections.contains("placeBuilding:OUT_OF_BOUNDS"),
           "Invalid coordinate (" + x + ", " + y + ") must be rejected with OUT_OF_BOUNDS for placeBuilding");
 
       rejections.clear();
-      player0.execute(new PlayerCommand.SetRallyPointCoords(quartersId, x, y));
+      dispatcher0.execute(new PlayerCommand.SetRallyPointCoords(quartersId, x, y));
       assertTrue(
           rejections.contains("setRallyPoint:OUT_OF_BOUNDS"),
           "Invalid coordinate (" + x + ", " + y + ") must be rejected with OUT_OF_BOUNDS for setRallyPoint");
 
       rejections.clear();
-      player0.execute(new PlayerCommand.SetLandscapeTarget(new int[0], x, y, Action.MOVE, false));
+      dispatcher0.execute(new PlayerCommand.SetLandscapeTarget(List.of(), x, y, Action.MOVE, false));
       assertTrue(
           rejections.contains("setLandscapeTarget:OUT_OF_BOUNDS"),
           "Invalid coordinate (" + x + ", " + y + ") must be rejected with OUT_OF_BOUNDS for setLandscapeTarget");

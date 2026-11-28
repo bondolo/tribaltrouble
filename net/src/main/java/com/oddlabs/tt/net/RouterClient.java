@@ -1,76 +1,62 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.net.ARMIEvent;
-import com.oddlabs.net.ARMIInterfaceMethods;
-import com.oddlabs.net.AbstractConnection;
-import com.oddlabs.net.Connection;
-import com.oddlabs.net.ConnectionInterface;
-import com.oddlabs.net.IllegalARMIEventException;
+import com.oddlabs.net.FramedConnection;
+import com.oddlabs.net.MessageChannel;
+import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.NetworkSelector;
-import com.oddlabs.router.GameInterface;
-import com.oddlabs.router.RouterClientInterface;
-import com.oddlabs.router.RouterInterface;
+import com.oddlabs.net.SerdeMessageCodec;
+import com.oddlabs.router.Router;
+import com.oddlabs.router.RouterEvent;
+import com.oddlabs.router.RouterPacket;
 import com.oddlabs.router.SessionID;
 import com.oddlabs.router.SessionInfo;
 import com.oddlabs.util.Utils;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 
-public final class RouterClient implements ConnectionInterface {
-  private final ARMIInterfaceMethods interface_methods = new ARMIInterfaceMethods(RouterClientInterface.class);
-  private final AbstractConnection connection;
-  private final GameInterface game_interface;
-  private final RouterHandler router_handler;
+/// Client-side endpoint connecting a [PeerHub] to a lockstep [Router] over framed UTF-8 JSON.
+final class RouterClient implements MessageChannelHandler<RouterPacket, RouterEvent> {
+  private static final SerdeMessageCodec<RouterPacket> PACKET_CODEC = new SerdeMessageCodec<>(RouterPacket.class);
+  private static final SerdeMessageCodec<RouterEvent> EVENT_CODEC = new SerdeMessageCodec<>(RouterEvent.class);
 
-  public RouterClient(NetworkSelector network, RouterHandler router_handler, int port) {
-    this.router_handler = router_handler;
-    this.connection = new Connection(network, new InetSocketAddress(Utils.getLoopbackAddress(), port), this);
-    this.game_interface = (GameInterface) ARMIEvent.createProxy(connection, GameInterface.class);
+  private final MessageChannel<RouterPacket, RouterEvent> connection;
+  private final RouterHandler routerHandler;
+
+  RouterClient(NetworkSelector network, RouterHandler routerHandler, int port) {
+    this.routerHandler = routerHandler;
+    this.connection =
+        new FramedConnection<>(
+            network, new InetSocketAddress(Utils.getLoopbackAddress(), port), PACKET_CODEC, EVENT_CODEC, this);
   }
 
-  public RouterClient(NetworkSelector network, String address, RouterHandler router_handler) {
-    this.router_handler = router_handler;
-    this.connection = new Connection(network, address, RouterInterface.PORT, this);
-    this.game_interface = (GameInterface) ARMIEvent.createProxy(connection, GameInterface.class);
+  RouterClient(NetworkSelector network, String address, RouterHandler routerHandler) {
+    this(network, address, Router.DEFAULT_PORT, routerHandler);
   }
 
-  public RouterClient(NetworkSelector network, String address, int port, RouterHandler router_handler) {
-    this.router_handler = router_handler;
-    this.connection = new Connection(network, address, port, this);
-    this.game_interface = (GameInterface) ARMIEvent.createProxy(connection, GameInterface.class);
+  RouterClient(NetworkSelector network, String address, int port, RouterHandler routerHandler) {
+    this.routerHandler = routerHandler;
+    this.connection = new FramedConnection<>(network, address, port, PACKET_CODEC, EVENT_CODEC, this);
   }
 
-  public void connect(SessionID session_id, SessionInfo session_info, int client_id) {
-    RouterInterface router_interface = (RouterInterface) ARMIEvent.createProxy(connection, RouterInterface.class);
-    router_interface.login(session_id, session_info, client_id);
+  void connect(SessionID sessionId, SessionInfo sessionInfo, int clientId) {
+    send(new RouterPacket.Login(sessionId, sessionInfo, clientId));
   }
 
-  public GameInterface getInterface() {
-    return game_interface;
-  }
-
-  @Override
-  public void handle(Object sender, ARMIEvent armi_event) {
-    try {
-      armi_event.execute(interface_methods, router_handler);
-    } catch (IllegalARMIEventException e) {
-      close();
-      router_handler.routerFailed(e);
-    }
+  void send(RouterPacket packet) {
+    connection.send(packet);
   }
 
   @Override
-  public void writeBufferDrained(AbstractConnection conn) {}
-
-  @Override
-  public void connected(AbstractConnection conn) {}
-
-  @Override
-  public void error(AbstractConnection conn, IOException e) {
-    router_handler.routerFailed(e);
+  public void handle(MessageChannel<RouterPacket, RouterEvent> channel, RouterEvent event) {
+    routerHandler.handleRouterEvent(event);
   }
 
-  public void close() {
+  @Override
+  public void error(MessageChannel<RouterPacket, RouterEvent> channel, IOException e) {
+    routerHandler.routerFailed(e);
+  }
+
+  void close() {
     connection.close();
   }
 }

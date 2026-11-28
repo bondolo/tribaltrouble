@@ -1,31 +1,7 @@
 package com.oddlabs.router;
 
-import java.io.Serial;
-import java.io.Serializable;
+import io.micronaut.serde.annotation.Serdeable;
 
-public class SessionInfo implements Serializable {
-  @Serial private static final long serialVersionUID = 1;
-
-  public final int milliseconds_per_heartbeat;
-  public final int num_participants;
-
-  public SessionInfo(int num_participants, int milliseconds_per_heartbeat) {
-    this.num_participants = num_participants;
-    this.milliseconds_per_heartbeat = milliseconds_per_heartbeat;
-  }
-
-  @Override
-  public final boolean equals(Object other) {
-    return other instanceof SessionInfo si && si.num_participants == num_participants;
-  }
-
-  @Override
-  public final int hashCode() {
-    return num_participants;
-  }
-
-  @Override
-  public final String toString() {
-    return "(SessionInfo: num_participants = " + num_participants + ")";
-  }
-}
+/// Session metadata specifying participant count and heartbeat interval for a lockstep router session.
+@Serdeable
+public record SessionInfo(int numParticipants, int millisecondsPerHeartbeat) {}

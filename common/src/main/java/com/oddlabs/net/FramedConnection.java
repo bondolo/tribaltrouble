@@ -10,6 +10,7 @@ import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// Non-blocking TCP [MessageChannel] framing typed messages as `[uint32_be length][payload]` after an 8-byte transport
@@ -42,13 +43,13 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       NetworkSelector network,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
-      @Nullable MessageChannelHandler<OUT, IN> handler) {
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
     this.network = network;
     this.outCodec = outCodec;
     this.inCodec = inCodec;
-    this.handler = handler;
     writePreamble(writeBuffer, outCodec.format());
     this.writing = true;
+    this.handler = handlerFactory.apply(this);
   }
 
   public FramedConnection(
@@ -58,7 +59,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
       @Nullable MessageChannelHandler<OUT, IN> handler) {
-    this(network, outCodec, inCodec, handler);
+    this(network, outCodec, inCodec, _ -> handler);
     network.asyncConnect(dnsName, port, this);
   }
 
@@ -68,7 +69,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
       @Nullable MessageChannelHandler<OUT, IN> handler) {
-    this(network, outCodec, inCodec, handler);
+    this(network, outCodec, inCodec, _ -> handler);
     connect(address);
   }
 
@@ -77,10 +78,19 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       @Nullable SelectionKey key,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
-      @Nullable MessageChannelHandler<OUT, IN> handler) {
-    this(network, outCodec, inCodec, handler);
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
+    this(network, outCodec, inCodec, handlerFactory);
     setKey(key);
     notifyConnected();
+  }
+
+  FramedConnection(
+      NetworkSelector network,
+      @Nullable SelectionKey key,
+      MessageCodec<OUT> outCodec,
+      MessageCodec<IN> inCodec,
+      @Nullable MessageChannelHandler<OUT, IN> handler) {
+    this(network, key, outCodec, inCodec, _ -> handler);
   }
 
   static void writePreamble(ByteBuffer out, WireFormat format) {

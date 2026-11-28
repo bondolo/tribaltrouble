@@ -150,7 +150,14 @@ subprojects {
     afterEvaluate {
         if (java.modularity.inferModulePath.getOrElse(true)) {
             configurations.matching {
-                it.name in listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath")
+                it.name in listOf(
+                    "compileClasspath",
+                    "runtimeClasspath",
+                    "testCompileClasspath",
+                    "testRuntimeClasspath",
+                    "testFixturesCompileClasspath",
+                    "testFixturesRuntimeClasspath"
+                )
             }.configureEach {
                 attributes.attribute(jpmsFixedAttribute, true)
             }

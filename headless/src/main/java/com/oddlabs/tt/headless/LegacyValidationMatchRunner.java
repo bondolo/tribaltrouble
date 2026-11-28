@@ -7,12 +7,9 @@ import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.WorldMerkleTree;
-import com.oddlabs.tt.simulation.player.CommandAdapterPlayerInterface;
-import com.oddlabs.tt.simulation.player.DelegatingPlayerInterface;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.tt.simulation.player.PlayerInterface;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -26,15 +23,10 @@ public final class LegacyValidationMatchRunner {
   private static final Logger logger = Logger.getLogger(LegacyValidationMatchRunner.class.getSimpleName());
 
   public HeadlessMatchResult run(HeadlessMatchConfig config) {
-    return run(config, false);
-  }
-
-  public HeadlessMatchResult run(HeadlessMatchConfig config, boolean reifiedDispatch) {
     IslandGenerator generator = new IslandGenerator(config.islandConfig());
     Landscape landscape = generator.generate(config.players().size(), config.worldParameters().initialUnitCount(), 0f);
 
     int numMatchPlayers = config.players().size();
-    final Player[] playerRefs = new Player[numMatchPlayers];
     List<PlayerConfig> playerConfigs = new ArrayList<>(numMatchPlayers);
     for (int i = 0; i < numMatchPlayers; i++) {
       var p = config.players().get(i);
@@ -42,18 +34,10 @@ public final class LegacyValidationMatchRunner {
       var color =
           HeadlessSimulationInstance.DEFAULT_PLAYER_COLORS[
               p.team() % HeadlessSimulationInstance.DEFAULT_PLAYER_COLORS.length];
-      int playerIndex = i;
-      PlayerInterface iface =
-          reifiedDispatch
-              ? new DelegatingPlayerInterface(() -> new CommandAdapterPlayerInterface(playerRefs[playerIndex]::execute))
-              : null;
-      playerConfigs.add(new PlayerConfig(info, color, iface));
+      playerConfigs.add(new PlayerConfig(info, color));
     }
 
     World world = new World(config.worldParameters(), landscape, playerConfigs);
-    for (int i = 0; i < world.getPlayers().size(); i++) {
-      playerRefs[i] = world.getPlayers().get(i);
-    }
 
     for (int i = 0; i < numMatchPlayers; i++) {
       var pConfig = config.players().get(i);

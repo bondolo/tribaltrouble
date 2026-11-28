@@ -7,6 +7,8 @@ public interface CommandRejectedListener {
 
   /// Called when a player command is rejected and dropped.
   ///
+  /// @param action action identifier that was rejected
   /// @param entityId primary entity ID involved, or -1 if none
-  void onCommandRejected(String action, int entityId, String reason);
+  /// @param reason structured rejection cause
+  void onCommandRejected(String action, int entityId, CommandRejectionReason reason);
 }

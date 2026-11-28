@@ -1,21 +1,27 @@
 package com.oddlabs.router;
 
+import com.oddlabs.net.EncodedMessage;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
+/// Tracks participants, heartbeat timing, and checksum verification for a single router game session.
 final class Session {
-  public final SessionInfo info;
-  public final SessionID session_id;
+  private final SessionInfo info;
+  private final SessionID session_id;
   private final Logger logger;
-  private final Set<RouterClient> players = new HashSet<>();
+  private final Set<RouterSessionClient> players = new HashSet<>();
+  private final Map<RouterSessionClient, Deque<Integer>> checksums = new HashMap<>();
   private final SessionManager manager;
   private long initial_time;
 
@@ -28,85 +34,118 @@ final class Session {
     this.info = info;
   }
 
-  boolean hasClient(final int client_id) {
-    final boolean[] result = new boolean[1];
-    visit((RouterClient client) -> {
-      if (client.getClientID() == client_id) result[0] = true;
-    });
-    return result[0];
+  SessionInfo getInfo() {
+    return info;
   }
 
-  void removePlayer(RouterClient client) {
+  SessionID getSessionId() {
+    return session_id;
+  }
+
+  boolean hasClient(int clientId) {
+    for (RouterSessionClient client : players) {
+      if (client.hasClientId(clientId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void addChecksum(RouterSessionClient client, int checksum) {
+    checksums.computeIfAbsent(client, _ -> new ArrayDeque<>()).add(checksum);
+    checksum();
+  }
+
+  void removePlayer(RouterSessionClient client) {
     players.remove(client);
-    if (getNumPlayers() == 0) manager.remove(this);
+    checksums.remove(client);
+    manager.unregisterClient(client);
+    if (getNumPlayers() == 0) {
+      manager.remove(this);
+    }
     checksum();
   }
 
   void checksum() {
-    final Map<Integer, Integer> checksum_to_count = new HashMap<>();
-    final int[] best_checksum = new int[1];
-    final boolean[] missing_checksum = new boolean[1];
-    visit(
-        new SessionVisitor() {
-          private int best_checksum_count = 0;
-
-          @Override
-          public void visit(RouterClient client) {
-            if (client.getChecksums().isEmpty()) {
-              missing_checksum[0] = true;
-              return;
-            }
-            Integer client_checksum = client.getChecksums().getFirst();
-            Integer count = checksum_to_count.get(client_checksum);
-            if (count == null) {
-              count = 1;
-            } else {
-              count = count + 1;
-            }
-            checksum_to_count.put(client_checksum, count);
-            if (best_checksum_count < count) {
-              best_checksum[0] = client_checksum;
-              best_checksum_count = count;
+    while (!players.isEmpty()) {
+      Map<Integer, Integer> checksumToCount = new HashMap<>();
+      int bestChecksum = 0;
+      int bestChecksumCount = 0;
+      boolean missingChecksum = false;
+      for (RouterSessionClient client : players) {
+        Deque<Integer> clientChecksums = checksums.get(client);
+        if (clientChecksums == null || clientChecksums.isEmpty()) {
+          missingChecksum = true;
+          continue;
+        }
+        int clientChecksum = clientChecksums.getFirst();
+        int count = checksumToCount.merge(clientChecksum, 1, Integer::sum);
+        if (bestChecksumCount < count) {
+          bestChecksum = clientChecksum;
+          bestChecksumCount = count;
+        }
+      }
+      if (checksumToCount.size() <= 1) {
+        if (!missingChecksum && !checksumToCount.isEmpty()) {
+          for (RouterSessionClient client : players) {
+            Deque<Integer> clientChecksums = checksums.get(client);
+            if (clientChecksums != null) {
+              clientChecksums.removeFirst();
             }
           }
-        });
-    if (checksum_to_count.size() == 1) return;
-    final List<RouterClient> clients_to_be_kicked = new ArrayList<>();
-    visit((RouterClient client) -> {
-      Integer client_checksum;
-      if (missing_checksum[0]) {
-        if (client.getChecksums().isEmpty()) return;
-        client_checksum = client.getChecksums().getFirst();
-      } else client_checksum = client.getChecksums().removeFirst();
-      if (client_checksum != best_checksum[0]) {
-        logger.log(
-            Level.WARNING,
-            "Kicking client because of checksum error: {0} != {1}",
-            new Object[] {client_checksum, best_checksum[0]});
-        clients_to_be_kicked.add(client);
+          continue;
+        }
+        return;
       }
-    });
-    for (RouterClient client : clients_to_be_kicked) {
-      client.doError(true, new IOException("Checksum mismatch"));
+      List<RouterSessionClient> clientsToBeKicked = new ArrayList<>();
+      for (RouterSessionClient client : players) {
+        Deque<Integer> clientChecksums = checksums.get(client);
+        if (clientChecksums == null || clientChecksums.isEmpty()) {
+          continue;
+        }
+        int clientChecksum = missingChecksum ? clientChecksums.getFirst() : clientChecksums.removeFirst();
+        if (clientChecksum != bestChecksum) {
+          logger.log(
+              Level.WARNING,
+              "Kicking client because of checksum error: {0} != {1}",
+              new Object[] {clientChecksum, bestChecksum});
+          clientsToBeKicked.add(client);
+        }
+      }
+      for (RouterSessionClient client : clientsToBeKicked) {
+        client.doError(true, new IOException("Checksum mismatch"));
+      }
+      if (missingChecksum || clientsToBeKicked.isEmpty()) {
+        return;
+      }
     }
   }
 
-  void addPlayer(RouterClient client) {
+  void addPlayer(RouterSessionClient client) {
     players.add(client);
-    if (info.num_participants == players.size()) start();
+    if (info.numParticipants() == players.size()) {
+      start();
+    }
   }
 
-  int getNextTick() {
-    return manager.getNextTick(this);
+  int getNextMillis() {
+    return manager.getNextMillis(this);
   }
 
-  void startTimeout(RouterClient client) {
+  void startTimeout(RouterSessionClient client) {
     manager.startTimeout(client);
+  }
+
+  void broadcast(RouterEvent event) {
+    EncodedMessage<RouterEvent> encoded = Router.encodeEvent(event);
+    for (RouterSessionClient client : players) {
+      client.sendEncodedEvent(encoded);
+    }
   }
 
   private void start() {
     this.started = true;
-    visit((RouterClient client) -> client.getInterface().start());
+    broadcast(new RouterEvent.Start());
     this.initial_time = manager.start(this);
   }
 
@@ -118,9 +157,9 @@ final class Session {
     return started;
   }
 
-  void visit(SessionVisitor visitor) {
-    for (RouterClient client : players) {
-      visitor.visit(client);
+  void forEachPlayer(Consumer<RouterSessionClient> action) {
+    for (RouterSessionClient client : players) {
+      action.accept(client);
     }
   }
 
@@ -131,7 +170,7 @@ final class Session {
   @Override
   public String toString() {
     String result = "(Session: info = " + info + " players : (";
-    result += players.stream().map(RouterClient::toString).collect(Collectors.joining(" "));
+    result += players.stream().map(RouterSessionClient::toString).collect(Collectors.joining(" "));
     return result + "))";
   }
 }
