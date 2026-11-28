@@ -1,5 +1,6 @@
 import xml.etree.ElementTree as ET
 import math
+import sys
 
 class Vector:
     def __init__(self, x, y, z):
@@ -80,6 +81,7 @@ def test_warrior():
         print("\nSUCCESS: Head is at the highest Z coordinate. Model is upright.")
     else:
         print("\nFAILURE: Model is still lying down.")
+        sys.exit(1)
 
 if __name__ == "__main__":
     test_warrior()

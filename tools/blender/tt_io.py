@@ -1,9 +1,9 @@
 from __future__ import annotations
-ADDON_VERSION = "1.0.27"
+ADDON_VERSION = "1.0.28"
 bl_info = {
     "name": "Tribal Trouble I/O",
     "author": "Tribal Trouble Contributors",
-    "version": (1, 0, 27),
+    "version": (1, 0, 28),
     "blender": (4, 5, 0),
     "location": "File > Import/Export > Tribal Trouble (.xml)",
     "description": "Import and Export Tribal Trouble Assets",
@@ -13,23 +13,15 @@ bl_info = {
 import bpy
 import xml.etree.ElementTree as ET
 import os
-import json
-import traceback
 import re
 import math
-from typing import Optional, Dict, List, Tuple, Any, Set
-from mathutils import Matrix, Vector
-from bpy_extras.io_utils import ImportHelper, ExportHelper
+from typing import Optional, Dict, List, Tuple, Set
+from mathutils import Vector
+from bpy_extras.io_utils import ImportHelper
 
 # --- HELPER FUNCTIONS ---
 
 _texture_cache: Dict[Tuple[str, str], str] = {}
-
-def format_float(v: float) -> str:
-    """Enforces 9 significant digits and scrubs numerical noise < 1e-7."""
-    if abs(v) < 1e-7: return '0'
-    s = "{:.9g}".format(v)
-    return s
 
 def find_texture(assets_dir: str, texture_name: str) -> Optional[str]:
     """Search for a texture by name in common asset directories."""
@@ -63,123 +55,6 @@ def find_normal_texture_name(assets_dir: str, texture_name: str, explicit_normal
 def clean_blender_name(name: str) -> str:
     """Removes Blender's .001 suffixes while preserving Java class paths."""
     return re.sub(r"\.\d{3}$", "", name)
-
-def parse_matrix(node: ET.Element, scale: float = 1.0) -> Matrix:
-    """Parses Column-Major attributes (mCR) into a 4x4 matrix."""
-    m = Matrix.Identity(4)
-    try:
-        for r in range(4): # Column
-            for c in range(4): # Row
-                val = float(node.get(f'm{r}{c}', 0 if r != c else 1))
-                if r != 3 or c != 3: val *= scale
-                m[c][r] = val
-    except (ValueError, TypeError):
-        raise AssertionError(f"Invalid matrix in <{node.tag}>")
-    return m
-
-# --- DTD AWARE SERIALIZER ---
-
-DTD_ATTR_ORDER: Dict[str, List[str]] = {
-    'sprite': ['name', 'scale'], 'group': ['name'], 'model': ['r', 'g', 'b'],
-    'texture': ['name', 'team', 'normal'], 'mesh': ['texture'],
-    'vertex': ['x', 'y', 'z', 'r', 'g', 'b', 'a', 'nx', 'ny', 'nz', 'u', 'v', 'u2', 'v2'],
-    'skin': ['bone', 'weight'],
-    'transform': ['name', 'm00', 'm01', 'm02', 'm03', 'm10', 'm11', 'm12', 'm13', 'm20', 'm21', 'm22', 'm23', 'm30', 'm31', 'm32', 'm33'],
-    'bone': ['name', 'parent'], 'frame': ['index'], 'animation': ['wpc', 'type']
-}
-DTD_EMPTY_TAGS: Set[str] = {'texture', 'skin', 'bone', 'transform'}
-
-def tt_serialize_xml(elem: ET.Element, level: int = 0) -> str:
-    indent = "\t" * level; tag = elem.tag; attrs = []
-    order = DTD_ATTR_ORDER.get(tag, [])
-    sorted_keys = [k for k in order if k in elem.attrib] + [k for k in elem.attrib if k not in order]
-    for k in sorted_keys: attrs.append(f'{k}="{elem.attrib[k]}"')
-    attr_str = " " + " ".join(attrs) if attrs else ""
-    if not len(elem) and not elem.text: return f'{indent}<{tag}{attr_str}/>' if tag in DTD_EMPTY_TAGS else f'{indent}<{tag}{attr_str}></{tag}>'
-    res = [f'{indent}<{tag}{attr_str}>']
-    if elem.text and elem.text.strip(): res[-1] += elem.text.strip()
-    for child in elem: res.append(tt_serialize_xml(child, level + 1))
-    if len(elem): res.append(f'{indent}</{tag}>')
-    else: res[-1] += f'</{tag}>'
-    return "\n".join(res) if len(elem) else res[0]
-
-def write_xml(root: ET.Element, filepath: str) -> None:
-    os.makedirs(os.path.dirname(filepath), exist_ok=True)
-    with open(filepath, 'w', encoding='utf-8') as f:
-        f.write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n\n')
-        f.write(get_dtd(root.tag) + '\n\n')
-        f.write(tt_serialize_xml(root))
-
-def get_dtd(tag: str) -> str:
-    if tag == 'geometry': return """<!DOCTYPE geometry [
-	<!ELEMENT geometry  (group+)>
-	<!ELEMENT group	 (sprite*)*>
-	<!ELEMENT sprite	(skeleton?, model+, animation*)>
-	<!ELEMENT animation (#PCDATA)>
-	<!ELEMENT model	 (#PCDATA | texture)*>
-	<!ELEMENT skeleton  (#PCDATA)>
-	<!ELEMENT texture  EMPTY>
-	<!ATTLIST sprite name CDATA #REQUIRED>
-	<!ATTLIST sprite scale CDATA #REQUIRED>
-	<!ATTLIST group name CDATA #REQUIRED>
-	<!ATTLIST model r CDATA #REQUIRED>
-	<!ATTLIST model g CDATA #REQUIRED>
-	<!ATTLIST model b CDATA #REQUIRED>
-	<!ATTLIST animation wpc CDATA #REQUIRED>
-	<!ATTLIST animation type CDATA #REQUIRED>
-	<!ATTLIST texture name CDATA #REQUIRED>
-	<!ATTLIST texture team CDATA #IMPLIED>
-	<!ATTLIST texture normal CDATA #IMPLIED>
-]>"""
-    elif tag == 'mesh': return """<!DOCTYPE mesh [
-	<!ELEMENT mesh       (polygons, skeleton?)>
-	<!ELEMENT polygons   (polygon+)>
-	<!ELEMENT polygon    (vertex, vertex, vertex)>
-	<!ELEMENT vertex     (skin+)>
-	<!ELEMENT skin        EMPTY>
-	<!ELEMENT skeleton   (bones, init_pose)>
-	<!ELEMENT bones      (bone+)>
-	<!ELEMENT init_pose  (transform+)>
-	<!ELEMENT bone        EMPTY>
-	<!ELEMENT transform   EMPTY>
-	<!ATTLIST mesh texture CDATA #IMPLIED>
-	<!ATTLIST vertex x CDATA #REQUIRED>
-	<!ATTLIST vertex y CDATA #REQUIRED>
-	<!ATTLIST vertex z CDATA #REQUIRED>
-	<!ATTLIST vertex r CDATA #REQUIRED>
-	<!ATTLIST vertex g CDATA #REQUIRED>
-	<!ATTLIST vertex b CDATA #REQUIRED>
-	<!ATTLIST vertex a CDATA #REQUIRED>
-	<!ATTLIST vertex nx CDATA #REQUIRED>
-	<!ATTLIST vertex ny CDATA #REQUIRED>
-	<!ATTLIST vertex nz CDATA #REQUIRED>
-	<!ATTLIST vertex u CDATA #REQUIRED>
-	<!ATTLIST vertex v CDATA #REQUIRED>
-	<!ATTLIST vertex u2 CDATA #IMPLIED>
-	<!ATTLIST vertex v2 CDATA #IMPLIED>
-	<!ATTLIST skin bone CDATA #REQUIRED>
-	<!ATTLIST skin weight CDATA #REQUIRED>
-	<!ATTLIST transform name CDATA #REQUIRED>
-	<!ATTLIST transform m00 CDATA #REQUIRED>
-	<!ATTLIST transform m01 CDATA #REQUIRED>
-	<!ATTLIST transform m02 CDATA #REQUIRED>
-	<!ATTLIST transform m03 CDATA #REQUIRED>
-	<!ATTLIST transform m10 CDATA #REQUIRED>
-	<!ATTLIST transform m11 CDATA #REQUIRED>
-	<!ATTLIST transform m12 CDATA #REQUIRED>
-	<!ATTLIST transform m13 CDATA #REQUIRED>
-	<!ATTLIST transform m20 CDATA #REQUIRED>
-	<!ATTLIST transform m21 CDATA #REQUIRED>
-	<!ATTLIST transform m22 CDATA #REQUIRED>
-	<!ATTLIST transform m23 CDATA #REQUIRED>
-	<!ATTLIST transform m30 CDATA #REQUIRED>
-	<!ATTLIST transform m31 CDATA #REQUIRED>
-	<!ATTLIST transform m32 CDATA #REQUIRED>
-	<!ATTLIST transform m33 CDATA #REQUIRED>
-	<!ATTLIST bone name CDATA #REQUIRED>
-	<!ATTLIST bone parent CDATA #REQUIRED>
-]>"""
-    return ""
 
 def get_assets_dir(base_path: str) -> Optional[str]:
     if not base_path: return None
@@ -445,30 +320,16 @@ class ExportTTNormalMaps(bpy.types.Operator):
         self.report({'INFO'}, f"Exported {len(exported_paths)} normal map(s) to {out_dir}")
         return {'FINISHED'}
 
-class ExportTTGeometry(bpy.types.Operator):
-    bl_idname = "export_scene.tt_geometry"; bl_label = "Export TT Assets"; directory: bpy.props.StringProperty(subtype='DIR_PATH')
-    def invoke(self, context, event): context.window_manager.fileselect_add(self); return {'RUNNING_MODAL'}
-    def execute(self, context):
-        assets_dir = get_assets_dir(self.directory); root = ET.Element('geometry')
-        for g_coll in [c for c in bpy.context.scene.collection.children if "tt_group_name" in c]:
-            g_elem = ET.SubElement(root, 'group', name=g_coll["tt_group_name"])
-            for s_coll in [c for c in g_coll.children if "tt_sprite_name" in c]:
-                s_elem = ET.SubElement(g_elem, 'sprite', name=s_coll["tt_sprite_name"]); s_elem.set('scale', format_float(s_coll["tt_scale"]))
-                for obj in [o for o in s_coll.objects if o.type == 'MESH']:
-                    m_elem = ET.SubElement(s_elem, 'model', r=str(obj["tt_rgb"][0]), g=str(obj["tt_rgb"][1]), b=str(obj["tt_rgb"][2])); m_elem.text = obj["tt_path"]
-        write_xml(root, os.path.join(assets_dir, "geometry", "geometry.xml")); return {'FINISHED'}
-
 def menu_func_import(self, context): self.layout.operator(ImportTT.bl_idname, text="Tribal Trouble (.xml)")
-def menu_func_export(self, context): self.layout.operator(ExportTTGeometry.bl_idname, text="Tribal Trouble Assets")
 def menu_func_export_normals(self, context): self.layout.operator(ExportTTNormalMaps.bl_idname, text="Tribal Trouble Normal Maps (.png)")
 
 def register():
-    bpy.utils.register_class(ImportTT); bpy.utils.register_class(ExportTTGeometry); bpy.utils.register_class(ExportTTNormalMaps)
-    bpy.types.TOPBAR_MT_file_import.append(menu_func_import); bpy.types.TOPBAR_MT_file_export.append(menu_func_export); bpy.types.TOPBAR_MT_file_export.append(menu_func_export_normals)
+    bpy.utils.register_class(ImportTT); bpy.utils.register_class(ExportTTNormalMaps)
+    bpy.types.TOPBAR_MT_file_import.append(menu_func_import); bpy.types.TOPBAR_MT_file_export.append(menu_func_export_normals)
     print(f"[TT] Tribal Trouble I/O v{ADDON_VERSION} initialized.")
 
 def unregister():
-    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export_normals); bpy.types.TOPBAR_MT_file_export.remove(menu_func_export); bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
-    bpy.utils.unregister_class(ExportTTNormalMaps); bpy.utils.unregister_class(ExportTTGeometry); bpy.utils.unregister_class(ImportTT)
+    bpy.types.TOPBAR_MT_file_export.remove(menu_func_export_normals); bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
+    bpy.utils.unregister_class(ExportTTNormalMaps); bpy.utils.unregister_class(ImportTT)
 
 if __name__ == "__main__": register()

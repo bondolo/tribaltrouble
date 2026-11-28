@@ -48,21 +48,3 @@ To export baked or authored tangent-space normal maps without modifying `geometr
 1.  Go to **File > Export > Tribal Trouble Normal Maps (.png)**.
 2.  **Selection**: Select the `assets/` directory, `assets/textures/models/`, or a target output folder.
 3.  Each material with a `"Normal Map"` image node (or a standard `Image Texture -> Normal Map -> Principled BSDF Normal` setup) exports as raw linear `Non-Color` `<diffuse>_normal.png` in `assets/textures/models/`.
-
-#### Full Asset Synchronization (Recommended)
-This is the standard workflow. It synchronizes the entire `geometry.xml` structure and all referenced files.
-
-1.  Go to **File > Export > Tribal Trouble Assets**.
-2.  **Selection**: Select the root `assets/` directory.
-3.  The tool will automatically:
-    *   **Update Manifest**: Write `assets/geometry/geometry.xml` with the current scene structure, sorted alphabetically.
-    *   **Export Geometry**: Write all Mesh and Skeleton XMLs. 
-        *   Some meshes may contain embedded skeletons (e.g., weapons), which are supported automatically.
-    *   **Export Animations**: All Actions linked to Armatures via the `tt_animations` manifest metadata are sampled frame-by-frame and exported.
-    *   **Synchronize Textures**: Any textures marked as "dirty" or "packed" in Blender, or those missing from the `assets/textures/models/` destination, are automatically saved during export.
-    *   **Verify Invariants**: Assert bone counts and matrix precision before writing any data.
-
-#### Individual Export
-To export a standalone component without updating the manifest:
-1.  Select the Mesh or Armature object.
-2.  Use the standard Blender export flow, selecting only the target file path.
