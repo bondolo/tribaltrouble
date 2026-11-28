@@ -1,11 +1,11 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.net.ARMIEvent;
-import com.oddlabs.net.ARMIEventWriter;
-import com.oddlabs.net.ARMIInterfaceMethods;
-import com.oddlabs.net.IllegalARMIEventException;
 import com.oddlabs.net.NetworkSelector;
+import com.oddlabs.net.SerdeMessageCodec;
+import com.oddlabs.net.SerdePayload;
 import com.oddlabs.router.Router;
+import com.oddlabs.router.RouterEvent;
+import com.oddlabs.router.RouterPacket;
 import com.oddlabs.router.SessionID;
 import com.oddlabs.router.SessionInfo;
 import com.oddlabs.tt.base.animation.Animated;
@@ -13,27 +13,31 @@ import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.animation.SimulationClock;
 import com.oddlabs.tt.base.event.StateChecksum;
 import com.oddlabs.tt.base.util.Utils;
-import com.oddlabs.tt.simulation.model.DistributableTable;
 import com.oddlabs.tt.simulation.player.Player;
-import com.oddlabs.tt.simulation.player.PlayerInterface;
+import com.oddlabs.tt.simulation.player.PlayerCommand;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
 /// Manages networking connections, peers, message routing, and synchronization between players in a multiplayer
 /// session.
 public final class PeerHub implements Animated, RouterHandler, ChatSender {
+  private static final Logger logger = Logger.getLogger(PeerHub.class.getName());
   private static final String ROUTER_ADDRESS = "127.0.0.1";
+  private static final SerdeMessageCodec<PlayerCommand> COMMAND_CODEC = new SerdeMessageCodec<>(PlayerCommand.class);
+  private static final SerdeMessageCodec<PeerHubMessage> PEER_MESSAGE_CODEC =
+      new SerdeMessageCodec<>(PeerHubMessage.class);
   public static final ResourceBundle bundle = ResourceBundle.getBundle(PeerHub.class.getName());
 
   private static String i18n(String key, Object... args) {
@@ -52,15 +56,11 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   public static final ScopedValue<PeerHub> CURRENT = ScopedValue.newInstance();
   private boolean waiting_for_ack;
 
-  private final ARMIInterfaceMethods interface_methods = new ARMIInterfaceMethods(PeerHubInterface.class);
   private final StateChecksum checksum = new StateChecksum();
-  private final PeerHubInterface peerhubs_interface;
-  private final PlayerInterface player_interface;
   private final int num_participants;
-  private final Peer[] peer_index_to_peer;
+  private final @Nullable Peer[] peer_index_to_peer;
   private final Map<Player, Peer> player_to_peer = new LinkedHashMap<>();
-  private final Map<Peer, Player> peer_to_player = new LinkedHashMap<>();
-  private final Set<Player> nonhuman_players = new HashSet<>();
+  private final Set<Player> nonhuman_players;
   private final RouterClient router_client;
   private final @Nullable Router router;
   private final @Nullable BeaconListener beacon_listener;
@@ -69,10 +69,9 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   private final Player local_player;
   private final AnimationManager manager;
   private final boolean is_multiplayer;
-  private final boolean is_rated;
   private final StallHandler stall_handler;
   private final int ticks_per_checksum;
-  private @Nullable Predicate<String> ignore_filter;
+  private final @Nullable Predicate<String> ignore_filter;
 
   private int pause_ticks;
   private int server_millis;
@@ -89,7 +88,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
       @Nullable BeaconListener beacon_listener,
       @Nullable MatchmakingClient matchmaking_client,
       @Nullable ChatHub chat_hub,
-      DistributableTable distributable_table,
+      @Nullable Predicate<String> ignore_filter,
       SessionID session_id,
       StallHandler stall_handler) {
     this(
@@ -102,7 +101,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
         beacon_listener,
         matchmaking_client,
         chat_hub,
-        distributable_table,
+        ignore_filter,
         session_id,
         stall_handler,
         null,
@@ -120,40 +119,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
       @Nullable BeaconListener beacon_listener,
       @Nullable MatchmakingClient matchmaking_client,
       @Nullable ChatHub chat_hub,
-      DistributableTable distributable_table,
-      SessionID session_id,
-      StallHandler stall_handler,
-      @Nullable String router_address,
-      int router_port) {
-    this(
-        manager,
-        is_multiplayer,
-        is_rated,
-        local_player,
-        player_slots,
-        network,
-        beacon_listener,
-        matchmaking_client,
-        chat_hub,
-        distributable_table,
-        session_id,
-        stall_handler,
-        router_address,
-        router_port,
-        DEFAULT_TICKS_PER_CHECKSUM);
-  }
-
-  public PeerHub(
-      AnimationManager manager,
-      boolean is_multiplayer,
-      boolean is_rated,
-      Player local_player,
-      List<PlayerSlot> player_slots,
-      NetworkSelector network,
-      @Nullable BeaconListener beacon_listener,
-      @Nullable MatchmakingClient matchmaking_client,
-      @Nullable ChatHub chat_hub,
-      DistributableTable distributable_table,
+      @Nullable Predicate<String> ignore_filter,
       SessionID session_id,
       StallHandler stall_handler,
       @Nullable String router_address,
@@ -164,19 +130,16 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     }
     this.ticks_per_checksum = ticks_per_checksum;
     this.stall_handler = stall_handler;
-    this.is_rated = is_rated;
     this.local_player = local_player;
-    if (matchmaking_client != null) {
-      matchmaking_client.setGameWonAckListener(this::receivedAck);
-    }
     this.beacon_listener = beacon_listener;
     this.matchmaking_client = matchmaking_client;
     this.chat_hub = chat_hub;
+    this.ignore_filter = ignore_filter;
     this.is_multiplayer = is_multiplayer;
     this.manager = manager;
 
-    GameArgumentReader argument_reader = new GameArgumentReader(distributable_table);
     List<Peer> peer_index_to_peer_list = new ArrayList<>();
+    Set<Player> nonhumanPlayers = new HashSet<>();
     List<Player> players = local_player.getWorld().getPlayers();
     int local_peer_index = -1;
     if (router_port > 0) {
@@ -202,45 +165,61 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
       Player player = players.get(i);
       boolean is_peer = player_slots.get(i).isNetworkPeer();
       if (!is_peer) {
-        nonhuman_players.add(player);
+        nonhumanPlayers.add(player);
         continue;
       }
-      System.out.println("index " + i + " contains player " + player);
+      logger.log(Level.INFO, "index {0} contains player {1}", new Object[] {i, player});
       final int peer_index = peer_index_to_peer_list.size();
-      ARMIEventWriter router_handler =
-          (ARMIEvent event) -> router_client.getInterface().relayEventTo(peer_index, event);
-      PeerHubInterface peer_interface =
-          (PeerHubInterface) ARMIEvent.createProxy(router_handler, PeerHubInterface.class);
-      Peer peer = new Peer(this, peer_index, player, argument_reader, peer_interface);
+      Peer peer = new Peer(this, peer_index, player);
       if (player == local_player) {
         local_peer_index = peer_index;
       }
       peer_index_to_peer_list.add(peer);
-      peer_to_player.put(peer, player);
       player_to_peer.put(player, peer);
     }
+    this.nonhuman_players = Set.copyOf(nonhumanPlayers);
     this.peer_index_to_peer = peer_index_to_peer_list.toArray(Peer[]::new);
     this.num_participants = peer_index_to_peer.length;
-    ARMIEventWriter game_router_handler = router_client.getInterface()::relayGameStateEvent;
-    this.player_interface =
-        (PlayerInterface)
-            ARMIEvent.createProxy(
-                game_router_handler, new GameArgumentWriter(distributable_table), PlayerInterface.class);
-    ARMIEventWriter hub_router_handler = router_client.getInterface()::relayEvent;
-    this.peerhubs_interface = (PeerHubInterface) ARMIEvent.createProxy(hub_router_handler, PeerHubInterface.class);
+    if (local_peer_index >= 0) {
+      local_player.bindCommandExecutor(this::sendPlayerCommand);
+    }
     manager.registerAnimation(this);
     router_client.connect(session_id, new SessionInfo(num_participants, MILLISECONDS_PER_HEARTBEAT), local_peer_index);
   }
 
+  private void sendPlayerCommand(PlayerCommand command) {
+    if (waiting_for_ack) {
+      return;
+    }
+    try {
+      SerdePayload payload = COMMAND_CODEC.encodePayload(command);
+      router_client.send(new RouterPacket.RelayGameStatePayload(payload));
+    } catch (IOException e) {
+      throw new UncheckedIOException("Failed to encode PlayerCommand", e);
+    }
+  }
+
+  @Override
+  public void handleRouterEvent(RouterEvent event) {
+    switch (event) {
+      case RouterEvent.Start() -> start();
+      case RouterEvent.Heartbeat(int millis) -> heartbeat(millis);
+      case RouterEvent.ReceiveGameStatePayload(int clientId, int millis, SerdePayload payload) ->
+          receiveGameStatePayload(clientId, millis, payload);
+      case RouterEvent.ReceivePeerPayload(int clientId, SerdePayload payload) -> receivePeerPayload(clientId, payload);
+      case RouterEvent.PlayerDisconnected(int clientId, boolean checksumError) ->
+          playerDisconnected(clientId, checksumError);
+    }
+  }
+
   @Override
   public void routerFailed(Exception e) {
-    System.out.println("Router failed with exception: " + e);
+    logger.log(Level.WARNING, "Router failed with exception", e);
     closeNetwork();
     stall_handler.peerhubFailed();
   }
 
-  @Override
-  public void heartbeat(int millis) {
+  private void heartbeat(int millis) {
     if (millis < server_millis) {
       routerFailed(new IOException("Invalid time received: " + millis + " (tick currently at " + getTick() + ")"));
       return;
@@ -248,59 +227,59 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     server_millis = millis;
   }
 
-  @Override
-  public void receiveEvent(int client_id, ARMIEvent event) {
-    Peer peer = getPeerFromClientID(client_id);
+  private void receivePeerPayload(int clientId, SerdePayload payload) {
+    Peer peer = getPeerFromClientID(clientId);
     if (peer == null) {
-      routerFailed(new IOException("Invalid client_id received: " + client_id));
+      routerFailed(new IOException("Invalid client_id received: " + clientId));
       return;
     }
     try {
-      event.execute(interface_methods, peer);
-    } catch (IllegalARMIEventException e) {
-      peerDisconnected(peer, e.getMessage());
+      PeerHubMessage message = PEER_MESSAGE_CODEC.decodePayload(payload);
+      peer.handlePeerMessage(message);
+    } catch (IOException e) {
+      peerDisconnected(peer, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
     }
   }
 
-  @Override
-  public void receiveGameStateEvent(int client_id, int millis, ARMIEvent event) {
+  private void receiveGameStatePayload(int clientId, int millis, SerdePayload payload) {
     if (millis < server_millis) {
       routerFailed(
           new IOException("Invalid time received for event: " + millis + " (tick currently at " + getTick() + ")"));
       return;
     }
-    Peer peer = getPeerFromClientID(client_id);
+    Peer peer = getPeerFromClientID(clientId);
     if (peer == null) {
-      routerFailed(new IOException("Invalid client_id received: " + client_id));
+      routerFailed(new IOException("Invalid client_id received: " + clientId));
       return;
     }
     server_millis = millis;
-    peer.addEvent(millisToTickCeil(millis), event);
+    try {
+      PlayerCommand command = COMMAND_CODEC.decodePayload(payload);
+      peer.addCommand(millisToTickCeil(millis), command);
+    } catch (IOException e) {
+      peerDisconnected(peer, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+    }
   }
 
-  @Override
-  public void playerDisconnected(int client_id, boolean checksum_error) {
+  private void playerDisconnected(int client_id, boolean checksum_error) {
     Peer peer = getPeerFromClientID(client_id);
+    if (peer == null) {
+      return;
+    }
     if (checksum_error) peerChecksumError(peer);
     else peerDisconnected(peer, "Peer disconnected");
   }
 
   private void peerChecksumError(Peer peer) {
-    System.out.println("Disconnecting peer because of checksum mismatch: " + peer.getPlayerInfo().name());
+    logger.log(Level.WARNING, "Disconnecting peer because of checksum mismatch: {0}", peer.getPlayerInfo().name());
     peerDisconnected(peer, "Checksum error");
   }
 
   private @Nullable Peer getPeerFromClientID(int client_id) {
-    if (client_id >= 0 && client_id < peer_index_to_peer.length) return unsafeGetPeerFromClientID(client_id);
-    else return null;
+    return (client_id >= 0 && client_id < peer_index_to_peer.length) ? peer_index_to_peer[client_id] : null;
   }
 
-  private Peer unsafeGetPeerFromClientID(int client_id) {
-    return peer_index_to_peer[client_id];
-  }
-
-  @Override
-  public void start() {
+  private void start() {
     is_synchronized = true;
   }
 
@@ -308,24 +287,12 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     return is_synchronized;
   }
 
-  private Peer locatePeerFromPlayer(Player player) {
+  private @Nullable Peer locatePeerFromPlayer(Player player) {
     return player_to_peer.get(player);
-  }
-
-  private boolean isDisconnected(Peer peer) {
-    return getPlayerFromPeer(peer) == null;
-  }
-
-  private Player getPlayerFromPeer(Peer peer) {
-    return peer_to_player.get(peer);
   }
 
   public boolean isAlive(Player player) {
     return (nonhuman_players.contains(player) || locatePeerFromPlayer(player) != null) && player.isAlive();
-  }
-
-  public PlayerInterface getPlayerInterface() {
-    return player_interface;
   }
 
   private int millisToTickCeil(int millis) {
@@ -338,7 +305,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
 
   @Override
   public void animate(float dt) {
-    ScopedValue.where(CURRENT, this).run(() -> doAnimate(dt));
+    doAnimate(dt);
   }
 
   private void doAnimate(float dt) {
@@ -374,11 +341,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
 
     for (Peer peer : peer_index_to_peer) {
       if (peer != null) {
-        try {
-          peer.executeEvents(getTick());
-        } catch (IllegalARMIEventException e) {
-          peerDisconnected(peer, e.getMessage());
-        }
+        peer.executeEvents(getTick());
       }
     }
     local_player.getWorld().tick();
@@ -386,7 +349,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   }
 
   /// {@return the number of simulation ticks between router checksum submissions}
-  public int getTicksPerChecksum() {
+  int getTicksPerChecksum() {
     return ticks_per_checksum;
   }
 
@@ -395,7 +358,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     checksum.update(local_player.getWorld().getChecksum());
     local_player.getWorld().getAnimationManagerGameTime().updateChecksum(checksum);
     local_player.getWorld().getAnimationManagerRealTime().updateChecksum(checksum);
-    router_client.getInterface().checksum(checksum.getValue());
+    router_client.send(new RouterPacket.Checksum(checksum.getValue()));
   }
 
   public void setPaused(boolean p) {
@@ -416,22 +379,16 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     if (matchmaking_client != null) matchmaking_client.getInterface().updateGameStatus(getTick(), status);
   }
 
-  private Iterator<Peer> getPeerIterator() {
-    return peer_to_player.keySet().iterator();
-  }
-
-  public PeerHubInterface getInterface() {
-    return peerhubs_interface;
-  }
-
   private void processStall() {
     stall_handler.processStall(getTick());
   }
 
   private void removePeerFromActiveList(Peer peer) {
-    System.out.println("Removing from active list:" + peer);
+    logger.log(Level.INFO, "Removing from active list: {0}", peer);
     peer_index_to_peer[peer.getPeerIndex()] = null;
-    peer.getPlayer().setPreferredGamespeed(SimulationClock.GAMESPEED_DONTCARE);
+    peer.getPlayer()
+        .getCommandDispatcher()
+        .execute(new PlayerCommand.SetPreferredGamespeed(SimulationClock.GAMESPEED_DONTCARE));
   }
 
   @Override
@@ -440,12 +397,8 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     sum.update(checksum.getValue());
   }
 
-  public void peerDisconnected(Peer peer, String reason) {
-    Player player = getPlayerFromPeer(peer);
-    if (player == null) return;
-    peer_to_player.remove(peer);
-    player_to_peer.remove(player);
-    int peer_index = peer.getPeerIndex();
+  private void peerDisconnected(Peer peer, String reason) {
+    if (player_to_peer.remove(peer.getPlayer()) == null) return;
     removePeerFromActiveList(peer);
     String left_game_message = i18n("left_game", peer.getPlayerInfo().name(), reason);
     receiveChat(SYSTEM_NAME, left_game_message, false);
@@ -460,23 +413,35 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     sendChat(text, type == ChatMessage.Type.TEAM);
   }
 
-  public void sendChat(String text, boolean team_only) {
-    Iterator<Peer> it = getPeerIterator();
+  private void sendChat(String text, boolean team_only) {
+    SerdePayload payload = encodePeerMessage(new PeerHubMessage.Chat(text, team_only));
+    if (!team_only) {
+      router_client.send(new RouterPacket.RelayBroadcastPayload(payload));
+      return;
+    }
     int local_team = local_player.getPlayerInfo().team();
-    while (it.hasNext()) {
-      Peer peer = it.next();
-      int peer_team = peer.getPlayerInfo().team();
-      if (!team_only || local_team == peer_team) peer.getPeerHubInterface().chat(text, team_only);
+    for (Peer peer : player_to_peer.values()) {
+      if (local_team == peer.getPlayerInfo().team()) {
+        router_client.send(new RouterPacket.RelayTargetPayload(peer.getPeerIndex(), payload));
+      }
     }
   }
 
   public void sendBeacon(float x, float y) {
-    Iterator<Peer> it = getPeerIterator();
+    SerdePayload payload = encodePeerMessage(new PeerHubMessage.Beacon(x, y));
     int local_team = local_player.getPlayerInfo().team();
-    while (it.hasNext()) {
-      Peer peer = it.next();
-      int peer_team = peer.getPlayerInfo().team();
-      if (local_team == peer_team) peer.getPeerHubInterface().beacon(x, y);
+    for (Peer peer : player_to_peer.values()) {
+      if (local_team == peer.getPlayerInfo().team()) {
+        router_client.send(new RouterPacket.RelayTargetPayload(peer.getPeerIndex(), payload));
+      }
+    }
+  }
+
+  private static SerdePayload encodePeerMessage(PeerHubMessage message) {
+    try {
+      return PEER_MESSAGE_CODEC.encodePayload(message);
+    } catch (IOException e) {
+      throw new UncheckedIOException("Failed to encode PeerHubMessage", e);
     }
   }
 
@@ -486,11 +451,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     }
   }
 
-  public void setIgnoreFilter(@Nullable Predicate<String> ignore_filter) {
-    this.ignore_filter = ignore_filter;
-  }
-
-  public void receiveBeacon(float x, float y, String owner) {
+  void receiveBeacon(float x, float y, String owner) {
     if ((ignore_filter == null || !ignore_filter.test(owner)) && beacon_listener != null)
       beacon_listener.newBeacon(manager, local_player, x, y);
   }
@@ -498,9 +459,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   private void closeNetwork() {
     router_client.close();
     if (router != null) router.close();
-    Object[] peers = peer_to_player.keySet().toArray();
-    for (Object peer1 : peers) {
-      Peer peer = (Peer) peer1;
+    for (Peer peer : List.copyOf(player_to_peer.values())) {
       if (peer.getPlayer() != local_player) {
         peerDisconnected(peer, "Synchronization failed");
       }
@@ -512,7 +471,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   public void close() {
     closeNetwork();
     manager.removeAnimation(this);
-    System.out.println("PeerHub closed");
+    logger.info("PeerHub closed");
   }
 
   private static int getFreeQuitTicksLeft(SimulationClock clock) {

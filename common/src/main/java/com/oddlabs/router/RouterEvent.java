@@ -1,0 +1,37 @@
+package com.oddlabs.router;
+
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.oddlabs.net.SerdePayload;
+import io.micronaut.serde.annotation.Serdeable;
+
+/// Sealed hierarchy of frames sent from the lockstep [Router] to connected clients.
+@Serdeable
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+public sealed interface RouterEvent
+    permits RouterEvent.Start,
+        RouterEvent.Heartbeat,
+        RouterEvent.ReceiveGameStatePayload,
+        RouterEvent.ReceivePeerPayload,
+        RouterEvent.PlayerDisconnected {
+
+  @Serdeable
+  @JsonTypeName("Start")
+  record Start() implements RouterEvent {}
+
+  @Serdeable
+  @JsonTypeName("Heartbeat")
+  record Heartbeat(int millis) implements RouterEvent {}
+
+  @Serdeable
+  @JsonTypeName("ReceiveGameStatePayload")
+  record ReceiveGameStatePayload(int clientId, int millis, SerdePayload payload) implements RouterEvent {}
+
+  @Serdeable
+  @JsonTypeName("ReceivePeerPayload")
+  record ReceivePeerPayload(int clientId, SerdePayload payload) implements RouterEvent {}
+
+  @Serdeable
+  @JsonTypeName("PlayerDisconnected")
+  record PlayerDisconnected(int clientId, boolean checksumError) implements RouterEvent {}
+}

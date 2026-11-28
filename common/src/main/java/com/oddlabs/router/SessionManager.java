@@ -8,9 +8,11 @@ import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/// Manages active lockstep [Session] lifecycles and schedules heartbeat timeouts.
 final class SessionManager {
   private final Map<SessionID, Session> id_to_session = new HashMap<>();
-  private final SortedMap<Timeout, RouterClient> timeouts = new TreeMap<>();
+  private final SortedMap<Timeout, RouterSessionClient> timeouts = new TreeMap<>();
+  private final Map<RouterSessionClient, Timeout> client_to_timeout = new HashMap<>();
   private final TimeManager time_manager;
   private final Logger logger;
 
@@ -22,25 +24,33 @@ final class SessionManager {
   }
 
   Session get(SessionID session_id, SessionInfo session_info, int client_id) {
+    if (session_info.numParticipants() <= 0 || session_info.millisecondsPerHeartbeat() <= 0) {
+      throw new IllegalArgumentException("Invalid SessionInfo: " + session_info);
+    }
+    if (client_id < 0 || client_id >= session_info.numParticipants()) {
+      throw new IllegalArgumentException(
+          "client_id out of range: " + client_id + " for " + session_info.numParticipants() + " participants");
+    }
     Session session = id_to_session.get(session_id);
     if (session == null) {
       session = new Session(logger, session_id, session_info, this);
       id_to_session.put(session_id, session);
       logger.log(Level.INFO, "Creating session: {0}", session);
     } else {
-      if (!session.info.equals(session_info)
-          || session.hasClient(client_id)
-          || client_id >= session_info.num_participants)
-        throw new RuntimeException(
-            "SessionInfo mismatch " + session.info + " != " + session_info + " client_id = " + client_id);
+      if (!session.getInfo().equals(session_info) || session.hasClient(client_id)) {
+        throw new IllegalArgumentException(
+            "SessionInfo mismatch " + session.getInfo() + " != " + session_info + " client_id = " + client_id);
+      }
     }
     return session;
   }
 
   long getNextTimeout() {
-    if (timeouts.isEmpty()) return 0;
+    if (timeouts.isEmpty()) {
+      return 0;
+    }
     Timeout timeout = timeouts.firstKey();
-    long timeout_value = timeout.next_timeout - time_manager.getMillis();
+    long timeout_value = timeout.nextTimeout() - time_manager.getMillis();
     return Math.max(1, timeout_value);
   }
 
@@ -48,101 +58,78 @@ final class SessionManager {
     long millis = time_manager.getMillis();
     while (!timeouts.isEmpty()) {
       Timeout timeout = timeouts.firstKey();
-      RouterClient client = timeouts.get(timeout);
-      if (client.getSession().getNumPlayers() > 0) {
-        if (!heartbeat(timeout.next_timeout, client, millis)) return;
+      RouterSessionClient client = timeouts.get(timeout);
+      Session session = client.getSession();
+      if (session != null && session.getNumPlayers() > 0) {
+        if (!heartbeat(timeout.nextTimeout(), session, client, millis)) {
+          return;
+        }
       }
-      boolean removed = unregister(timeout);
+      boolean removed = timeouts.remove(timeout) != null;
+      client_to_timeout.remove(client, timeout);
       assert removed;
     }
-    //		verify();
   }
 
-  private boolean heartbeat(long next_timeout, RouterClient client, long millis) {
-    if (millis < next_timeout) return false;
-    // logger.finer(id + ": next_tick " + next_tick);
-    final int next_tick = computeNextTick(client, millis);
-    client.heartbeat(next_tick);
+  private boolean heartbeat(long next_timeout, Session session, RouterSessionClient client, long millis) {
+    if (millis < next_timeout) {
+      return false;
+    }
+    client.heartbeat(doComputeNextMillis(session, millis));
     return true;
   }
 
-  private int computeNextTick(RouterClient client, long millis) {
-    return doComputeNextTick(client.getSession(), millis);
+  private void registerTimeout(RouterSessionClient client, Session session, long millis) {
+    unregisterClient(client);
+    Timeout timeout = new Timeout(internal_session_id++, millis + session.getInfo().millisecondsPerHeartbeat());
+    client_to_timeout.put(client, timeout);
+    timeouts.put(timeout, client);
   }
 
-  private Timeout createTimeout(RouterClient client, long millis) {
-    return new Timeout(internal_session_id++, client, millis);
+  void unregisterClient(RouterSessionClient client) {
+    Timeout existing = client_to_timeout.remove(client);
+    if (existing != null) {
+      timeouts.remove(existing);
+    }
   }
 
   long start(Session session) {
     remove(session);
-    final long initial_time = time_manager.getMillis();
-    session.visit((RouterClient client) -> {
-      Timeout timeout = createTimeout(client, initial_time);
-      client.setTimeout(timeout);
-      timeouts.put(timeout, client);
-    });
+    long initial_time = time_manager.getMillis();
+    session.forEachPlayer(client -> registerTimeout(client, session, initial_time));
     logger.log(Level.INFO, "Started session: {0}", session);
     return initial_time;
   }
 
-  private boolean unregister(Timeout timeout) {
-    return timeouts.remove(timeout) != null;
-  }
-
   void remove(Session session) {
-    id_to_session.remove(session.session_id);
+    id_to_session.remove(session.getSessionId());
     logger.log(Level.INFO, "Removing session: {0}", session);
   }
 
-  int getNextTick(Session session) {
-    final long millis = time_manager.getMillis();
-    session.visit((RouterClient client) -> unregister(client.getTimeout()));
-    return doComputeNextTick(session, millis);
-  }
-
-  public void startTimeout(RouterClient client) {
-    unregister(client.getTimeout());
+  int getNextMillis(Session session) {
     long millis = time_manager.getMillis();
-    Timeout timeout = createTimeout(client, millis);
-    client.setTimeout(timeout);
-    timeouts.put(timeout, client);
+    session.forEachPlayer(this::unregisterClient);
+    return doComputeNextMillis(session, millis);
   }
 
-  private static int doComputeNextTick(Session session, long millis) {
+  void startTimeout(RouterSessionClient client) {
+    Session session = client.getSession();
+    if (session == null) {
+      unregisterClient(client);
+      return;
+    }
+    registerTimeout(client, session, time_manager.getMillis());
+  }
+
+  private static int doComputeNextMillis(Session session, long millis) {
     return (int) (millis - session.getInitialTime());
   }
 
-  static final class Timeout implements Comparable<Timeout> {
-    private final int id;
-
-    private final long next_timeout;
-
-    Timeout(int id, RouterClient client, long millis) {
-      this.id = id;
-      this.next_timeout = millis + client.getSession().info.milliseconds_per_heartbeat;
-    }
-
+  record Timeout(int id, long nextTimeout) implements Comparable<Timeout> {
     @Override
     public int compareTo(Timeout other) {
-      int diff = Long.compare(next_timeout, other.next_timeout);
-      if (diff != 0) return diff;
-      else return id - other.id;
-    }
-
-    @Override
-    public boolean equals(Object other) {
-      return other instanceof Timeout other_session && compareTo(other_session) == 0;
-    }
-
-    @Override
-    public int hashCode() {
-      return (int) (id + next_timeout);
-    }
-
-    @Override
-    public String toString() {
-      return "Timout: id = " + id + " timeout " + next_timeout;
+      int diff = Long.compare(nextTimeout, other.nextTimeout);
+      return diff != 0 ? diff : Integer.compare(id, other.id);
     }
   }
 }

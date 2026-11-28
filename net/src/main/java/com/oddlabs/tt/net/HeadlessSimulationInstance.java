@@ -6,7 +6,6 @@ import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.DelegatingPlayerInterface;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerControllerType;
@@ -105,18 +104,13 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
       int ticksPerChecksum) {
     List<PlayerInfo> playerInfos = playerSlots.stream().map(PlayerSlot::getInfo).toList();
 
-    final PeerHub[] peerHubRef = new PeerHub[1];
     List<PlayerConfig> playerConfigs = new java.util.ArrayList<>(playerInfos.size());
     for (int i = 0; i < playerInfos.size(); i++) {
-      PlayerInterface iface =
-          (i == playerIndex && playerSlots.get(i).isNetworkPeer())
-              ? new DelegatingPlayerInterface(() -> peerHubRef[0].getPlayerInterface())
-              : null;
       playerConfigs.add(
           new PlayerConfig(
               playerInfos.get(i),
               DEFAULT_PLAYER_COLORS[i % DEFAULT_PLAYER_COLORS.length],
-              iface,
+              null,
               PlayerControllerType.fromSlot(playerSlots.get(i)),
               unitInfos.get(i),
               null));
@@ -149,13 +143,12 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
             null,
             null,
             null,
-            world.getDistributableTable(),
+            null,
             sessionId,
             stallHandler,
             routerAddress,
             routerPort,
             ticksPerChecksum);
-    peerHubRef[0] = peerHub;
 
     PlayerSlot localSlot = playerSlots.get(playerIndex);
     if (!localSlot.isNetworkPeer()) {
@@ -220,7 +213,7 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
   }
 
   public PlayerInterface getPlayerInterface() {
-    return peerHub.getPlayerInterface();
+    return localPlayer;
   }
 
   public AnimationManager getAnimationManager() {

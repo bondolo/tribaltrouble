@@ -1,39 +1,26 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.net.ARMIEvent;
-import com.oddlabs.net.ARMIInterfaceMethods;
-import com.oddlabs.net.IllegalARMIEventException;
 import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.tt.simulation.player.PlayerCommand;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.tt.simulation.player.PlayerInterface;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/// Peer endpoint managing tick event queues for a player.
-public final class Peer implements PeerHubInterface {
-  private final GameArgumentReader argument_reader;
-  private final int peer_index;
+/// Peer endpoint managing scheduled lockstep [PlayerCommand] execution and peer-to-peer messages for a player.
+final class Peer {
+  private final int peerIndex;
   private final Player player;
-  private final PeerHub peer_hub;
-  private final Deque<GameEvent> event_queue = new ArrayDeque<>();
-  private final ARMIInterfaceMethods interface_methods = new ARMIInterfaceMethods(PlayerInterface.class);
-  private final PeerHubInterface peerhub_interface;
+  private final PeerHub peerHub;
+  private final Deque<ScheduledCommandEntry> commandQueue = new ArrayDeque<>();
 
-  public Peer(
-      PeerHub peer_hub,
-      int peer_index,
-      Player player,
-      GameArgumentReader argument_reader,
-      PeerHubInterface peerhub_interface) {
-    this.peerhub_interface = peerhub_interface;
-    this.peer_index = peer_index;
-    this.peer_hub = peer_hub;
+  Peer(PeerHub peerHub, int peerIndex, Player player) {
+    this.peerIndex = peerIndex;
+    this.peerHub = peerHub;
     this.player = player;
-    this.argument_reader = argument_reader;
   }
 
-  public int getPeerIndex() {
-    return peer_index;
+  int getPeerIndex() {
+    return peerIndex;
   }
 
   @Override
@@ -41,40 +28,36 @@ public final class Peer implements PeerHubInterface {
     return "player: " + player;
   }
 
-  public void addEvent(int tick, ARMIEvent event) {
-    event_queue.add(new GameEvent(tick, event));
+  void addCommand(int tick, PlayerCommand command) {
+    commandQueue.add(new ScheduledCommandEntry(tick, command));
   }
 
-  public void executeEvents(int tick) throws IllegalARMIEventException {
-    while (!event_queue.isEmpty()) {
-      GameEvent game_event = event_queue.peek();
-      if (game_event.tick > tick) return;
-      event_queue.remove();
-      game_event.event.execute(interface_methods, argument_reader, player);
+  void executeEvents(int tick) {
+    while (!commandQueue.isEmpty()) {
+      ScheduledCommandEntry entry = commandQueue.peek();
+      if (entry.tick() > tick) {
+        return;
+      }
+      commandQueue.remove();
+      player.getCommandDispatcher().execute(entry.command());
     }
   }
 
-  @Override
-  public void chat(String text, boolean team) {
-    peer_hub.receiveChat(player.getPlayerInfo().name(), text, team);
+  void handlePeerMessage(PeerHubMessage message) {
+    switch (message) {
+      case PeerHubMessage.Chat(String text, boolean team) ->
+          peerHub.receiveChat(player.getPlayerInfo().name(), text, team);
+      case PeerHubMessage.Beacon(float x, float y) -> peerHub.receiveBeacon(x, y, player.getPlayerInfo().name());
+    }
   }
 
-  @Override
-  public void beacon(float x, float y) {
-    peer_hub.receiveBeacon(x, y, player.getPlayerInfo().name());
-  }
-
-  public PeerHubInterface getPeerHubInterface() {
-    return peerhub_interface;
-  }
-
-  public PlayerInfo getPlayerInfo() {
+  PlayerInfo getPlayerInfo() {
     return player.getPlayerInfo();
   }
 
-  public Player getPlayer() {
+  Player getPlayer() {
     return player;
   }
 
-  private record GameEvent(int tick, ARMIEvent event) {}
+  private record ScheduledCommandEntry(int tick, PlayerCommand command) {}
 }

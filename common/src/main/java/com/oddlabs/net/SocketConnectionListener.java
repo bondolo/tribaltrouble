@@ -10,6 +10,7 @@ import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
@@ -142,8 +143,15 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
 
   public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
       MessageCodec<OUT> outCodec, MessageCodec<IN> inCodec, @Nullable MessageChannelHandler<OUT, IN> handler) {
+    return acceptFramedConnection(outCodec, inCodec, _ -> handler);
+  }
+
+  public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
+      MessageCodec<OUT> outCodec,
+      MessageCodec<IN> inCodec,
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
     SelectionKey socketKey = !network.getDeterministic().isPlayback() ? getNextConnectionKey() : null;
-    return new FramedConnection<>(network, socketKey, outCodec, inCodec, handler);
+    return new FramedConnection<>(network, socketKey, outCodec, inCodec, handlerFactory);
   }
 
   @Override
