@@ -25,10 +25,15 @@ import org.lwjgl.system.MemoryUtil;
 /// Utility class for processing textures (loading, transforming, and saving as DDS).
 public final class TextureProcessor {
 
-  private enum UsageMode {
+  enum UsageMode {
     COLOR_SRGB,
-    DATA_LINEAR
+    DATA_LINEAR,
+    NORMAL_MAP
   }
+
+  private static final String UASTC_LEVEL = "2";
+  private static final String ETC1S_COMP_LEVEL = "5";
+  private static final float MIN_NORMAL_LEN_SQ = 1e-8f;
 
   public record SourceTarget(Path source, Path target) {}
 
@@ -69,47 +74,7 @@ public final class TextureProcessor {
       Path tempKtx2 = workDir.resolve("input.ktx2");
 
       // Step 1: Compress to .ktx2
-      List<String> compressCmd = new ArrayList<>();
-      compressCmd.add(basisuPath);
-      compressCmd.add("-file");
-      compressCmd.add(inputCopy.toAbsolutePath().toString());
-      compressCmd.add("-output_file");
-      compressCmd.add(tempKtx2.toAbsolutePath().toString());
-      compressCmd.add("-ktx2");
-
-      boolean mipmaps = false;
-      boolean flip = false;
-      boolean uastc = false;
-      for (int i = 0; i < operations.size(); i++) {
-        String op = operations.get(i);
-        if ("-mipmaps".equals(op)) mipmaps = true;
-        if ("-flip".equals(op)) flip = true;
-        if ("-uastc".equals(op)) uastc = true;
-        if ("-gamma".equals(op)) i++; // skip value
-      }
-
-      if (mipmaps) {
-        compressCmd.add("-mipmap");
-        compressCmd.add(usageMode == UsageMode.COLOR_SRGB ? "-mip_srgb" : "-mip_linear");
-      }
-      // basisu defaults to no mipmaps, so we don't need -no_mipmap (which is invalid)
-
-      if (flip) compressCmd.add("-y_flip");
-
-      if (usageMode == UsageMode.DATA_LINEAR) {
-        compressCmd.add("-linear");
-      }
-
-      if (uastc) {
-        compressCmd.add("-uastc");
-        // UASTC level 2 is a good balance for high quality UI
-        compressCmd.add("-uastc_level");
-        compressCmd.add("2");
-      } else {
-        // Use highest ETC1S quality level that still transcodes reliably to BC1/BC3.
-        compressCmd.add("-comp_level");
-        compressCmd.add("5");
-      }
+      List<String> compressCmd = buildBasisuCompressCommand(basisuPath, inputCopy, tempKtx2, operations, usageMode);
 
       execute(compressCmd, workDir);
 
@@ -156,6 +121,64 @@ public final class TextureProcessor {
     }
   }
 
+  static List<String> buildBasisuCompressCommand(
+      String basisuPath, Path inputCopy, Path tempKtx2, List<String> operations, UsageMode usageMode) {
+    List<String> compressCmd = new ArrayList<>();
+    compressCmd.add(basisuPath);
+    compressCmd.add("-file");
+    compressCmd.add(inputCopy.toAbsolutePath().toString());
+    compressCmd.add("-output_file");
+    compressCmd.add(tempKtx2.toAbsolutePath().toString());
+    compressCmd.add("-ktx2");
+
+    boolean mipmaps = false;
+    boolean flip = false;
+    boolean uastc = false;
+    for (int i = 0; i < operations.size(); i++) {
+      String op = operations.get(i);
+      if ("-mipmaps".equals(op)) mipmaps = true;
+      if ("-flip".equals(op)) flip = true;
+      if ("-uastc".equals(op)) uastc = true;
+      if ("-gamma".equals(op) || "-format".equals(op) || "-usage".equals(op)) i++; // skip value
+    }
+
+    boolean isNormalMap = usageMode == UsageMode.NORMAL_MAP;
+    boolean isLinear = usageMode != UsageMode.COLOR_SRGB;
+    boolean useUastc = uastc || isNormalMap;
+
+    if (mipmaps) {
+      compressCmd.add("-mipmap");
+      compressCmd.add(isLinear ? "-mip_linear" : "-mip_srgb");
+      if (isNormalMap) {
+        compressCmd.add("-mip_renorm");
+      }
+    }
+    // basisu defaults to no mipmaps, so we don't need -no_mipmap (which is invalid)
+
+    if (flip) compressCmd.add("-y_flip");
+
+    if (isLinear) {
+      compressCmd.add("-linear");
+    }
+
+    if (isNormalMap) {
+      compressCmd.add("-normal_map");
+    }
+
+    if (useUastc) {
+      compressCmd.add("-uastc");
+      // UASTC level 2 balances quality and speed for UI and normal maps without ETC1S luminance artifacts.
+      compressCmd.add("-uastc_level");
+      compressCmd.add(UASTC_LEVEL);
+    } else {
+      // Use highest ETC1S quality level that still transcodes reliably to BC1/BC3.
+      compressCmd.add("-comp_level");
+      compressCmd.add(ETC1S_COMP_LEVEL);
+    }
+
+    return compressCmd;
+  }
+
   private static void deleteDirectory(Path path) throws IOException {
     if (Files.exists(path)) {
       try (Stream<Path> s = Files.walk(path)) {
@@ -172,7 +195,11 @@ public final class TextureProcessor {
   }
 
   private static void execute(List<String> command, Path workingDir) throws IOException {
-    try (Process process = new ProcessBuilder(command).directory(workingDir.toFile()).start()) {
+    try (Process process =
+        new ProcessBuilder(command)
+            .directory(workingDir.toFile())
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start()) {
       int exitCode = process.waitFor();
       if (exitCode != 0) {
         System.err.println("Basisu command failed in " + workingDir + ": " + String.join(" ", command));
@@ -253,21 +280,31 @@ public final class TextureProcessor {
       String op = args.next();
       if ("-usage".equals(op) && args.hasNext()) {
         String value = args.next().toLowerCase(Locale.ROOT);
-        if ("data".equals(value) || "linear".equals(value)) {
-          usageMode = UsageMode.DATA_LINEAR;
+        if ("normal".equals(value) || "bump".equals(value)) {
+          usageMode = UsageMode.NORMAL_MAP;
+        } else if ("data".equals(value) || "linear".equals(value)) {
+          if (inferred != UsageMode.NORMAL_MAP) {
+            usageMode = UsageMode.DATA_LINEAR;
+          }
         } else if ("color".equals(value) || "srgb".equals(value)) {
-          if (inferred != UsageMode.DATA_LINEAR) {
+          if (inferred == UsageMode.COLOR_SRGB) {
             usageMode = UsageMode.COLOR_SRGB;
           }
         }
         continue;
       }
+      if ("-normal".equals(op)) {
+        usageMode = UsageMode.NORMAL_MAP;
+        continue;
+      }
       if ("-data".equals(op)) {
-        usageMode = UsageMode.DATA_LINEAR;
+        if (inferred != UsageMode.NORMAL_MAP) {
+          usageMode = UsageMode.DATA_LINEAR;
+        }
         continue;
       }
       if ("-color".equals(op)) {
-        if (inferred != UsageMode.DATA_LINEAR) {
+        if (inferred == UsageMode.COLOR_SRGB) {
           usageMode = UsageMode.COLOR_SRGB;
         }
         continue;
@@ -278,8 +315,6 @@ public final class TextureProcessor {
   }
 
   private static Layer[] applyOperation(String op, Iterator<String> args, Layer[] images, UsageMode usageMode) {
-    boolean isData = usageMode == UsageMode.DATA_LINEAR;
-
     switch (op) {
       case "-mipmaps" -> {
         if (images.length != 1)
@@ -289,10 +324,13 @@ public final class TextureProcessor {
         mipmaps.add(current);
         while (current.getWidth() > 1 || current.getHeight() > 1) {
           current = current.copy();
-          if (isData) {
-            current.scaleHalf();
-          } else {
-            current.scaleHalfLinear();
+          switch (usageMode) {
+            case COLOR_SRGB -> current.scaleHalfLinear();
+            case DATA_LINEAR -> current.scaleHalf();
+            case NORMAL_MAP -> {
+              current.scaleHalf();
+              renormalizeNormalMap(current);
+            }
           }
           mipmaps.add(current);
         }
@@ -350,17 +388,53 @@ public final class TextureProcessor {
     return images;
   }
 
-  private static UsageMode determineMode(Path infile, List<String> operations) {
-    if (inferUsageFromName(infile) == UsageMode.DATA_LINEAR) {
-      return UsageMode.DATA_LINEAR;
+  static void renormalizeNormalMap(Layer layer) {
+    int width = layer.getWidth();
+    int height = layer.getHeight();
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        float nx = layer.r.getPixel(x, y) * 2.0f - 1.0f;
+        float ny = layer.g.getPixel(x, y) * 2.0f - 1.0f;
+        float nz = layer.b.getPixel(x, y) * 2.0f - 1.0f;
+        float lenSq = nx * nx + ny * ny + nz * nz;
+        if (lenSq > MIN_NORMAL_LEN_SQ) {
+          float invLen = 1.0f / (float) Math.sqrt(lenSq);
+          nx *= invLen;
+          ny *= invLen;
+          nz *= invLen;
+        } else {
+          nx = 0.0f;
+          ny = 0.0f;
+          nz = 1.0f;
+        }
+        layer.r.putPixel(x, y, nx * 0.5f + 0.5f);
+        layer.g.putPixel(x, y, ny * 0.5f + 0.5f);
+        layer.b.putPixel(x, y, nz * 0.5f + 0.5f);
+      }
     }
-    UsageMode usageMode = parseExplictMode(operations);
-    return usageMode != null ? usageMode : UsageMode.COLOR_SRGB;
   }
 
-  private static @Nullable UsageMode parseExplictMode(List<String> operations) {
+  static UsageMode determineMode(Path infile, List<String> operations) {
+    UsageMode inferred = inferUsageFromName(infile);
+    if (inferred == UsageMode.NORMAL_MAP) {
+      return UsageMode.NORMAL_MAP;
+    }
+    UsageMode explicit = parseExplicitMode(operations);
+    if (explicit == UsageMode.NORMAL_MAP) {
+      return UsageMode.NORMAL_MAP;
+    }
+    if (inferred == UsageMode.DATA_LINEAR) {
+      return UsageMode.DATA_LINEAR;
+    }
+    return explicit != null ? explicit : UsageMode.COLOR_SRGB;
+  }
+
+  private static @Nullable UsageMode parseExplicitMode(List<String> operations) {
     for (int i = 0; i < operations.size(); i++) {
       String op = operations.get(i);
+      if ("-normal".equals(op)) {
+        return UsageMode.NORMAL_MAP;
+      }
       if ("-data".equals(op)) {
         return UsageMode.DATA_LINEAR;
       }
@@ -369,6 +443,9 @@ public final class TextureProcessor {
       }
       if ("-usage".equals(op) && i + 1 < operations.size()) {
         String value = operations.get(i + 1).toLowerCase(Locale.ROOT);
+        if ("normal".equals(value) || "bump".equals(value)) {
+          return UsageMode.NORMAL_MAP;
+        }
         if ("data".equals(value) || "linear".equals(value)) {
           return UsageMode.DATA_LINEAR;
         }
@@ -382,12 +459,13 @@ public final class TextureProcessor {
 
   private static UsageMode inferUsageFromName(Path infile) {
     String lowerName = infile.getFileName().toString().toLowerCase(Locale.ROOT);
-    return lowerName.contains("normal")
-            || lowerName.contains("bump")
-            || lowerName.contains("mica")
-            || lowerName.contains("data")
-        ? UsageMode.DATA_LINEAR
-        : UsageMode.COLOR_SRGB;
+    if (lowerName.contains("normal") || lowerName.contains("bump")) {
+      return UsageMode.NORMAL_MAP;
+    }
+    if (lowerName.contains("mica") || lowerName.contains("data")) {
+      return UsageMode.DATA_LINEAR;
+    }
+    return UsageMode.COLOR_SRGB;
   }
 
   public static Layer loadFile(Path file) throws IOException {

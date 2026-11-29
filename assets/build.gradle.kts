@@ -229,11 +229,11 @@ val generateTreeNormalMaps = tasks.register<JavaExec>("generateTreeNormalMaps") 
 }
 
 val convertTreesNormal = convertTexture("convertTreesNormal",
-    treeNormalsDir.map { it.file("trees_normal.png") }, "models", "-data", "-flip", "-mipmaps", "-format", "dds")
+    treeNormalsDir.map { it.file("trees_normal.png") }, "models", "-normal", "-flip", "-mipmaps", "-format", "dds")
 convertTreesNormal.configure { dependsOn(generateTreeNormalMaps) }
 
 val convertVikingTreesNormal = convertTexture("convertVikingTreesNormal",
-    treeNormalsDir.map { it.file("viking_trees_normal.png") }, "models", "-data", "-flip", "-mipmaps", "-format", "dds")
+    treeNormalsDir.map { it.file("viking_trees_normal.png") }, "models", "-normal", "-flip", "-mipmaps", "-format", "dds")
 convertVikingTreesNormal.configure { dependsOn(generateTreeNormalMaps) }
 
 // 5. Geometry
