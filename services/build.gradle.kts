@@ -15,6 +15,7 @@ application {
 
 dependencies {
     implementation(project(":common"))
+    implementation(project(":matchmaking-db"))
     implementation(platform(libs.micronaut.platform))
     annotationProcessor(platform(libs.micronaut.platform))
     annotationProcessor(libs.micronaut.inject.java)

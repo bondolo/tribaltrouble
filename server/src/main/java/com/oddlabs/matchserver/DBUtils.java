@@ -1,12 +1,12 @@
 package com.oddlabs.matchserver;
 
+import com.oddlabs.matchdb.MatchmakingDatabase;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Objects;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.sqlite.SQLiteDataSource;
@@ -76,9 +76,7 @@ public final class DBUtils {
   }
 
   private static void createDefaultSchema(DataSource ds) {
-    Flyway flyway =
-        Flyway.configure(DBUtils.class.getClassLoader()).dataSource(ds).locations("classpath:db/migration").load();
-    flyway.migrate();
+    MatchmakingDatabase.migrate(ds);
   }
 
   public static Connection createDatabaseConnection() throws SQLException {

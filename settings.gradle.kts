@@ -29,7 +29,7 @@ include("engine", "effects", "gui", "scenery")
 include("client", "content", "assets")
 
 // Headless runtime, dedicated server, and matchmaking services
-include("headless", "server", "services")
+include("headless", "matchmaking-db", "server", "services")
 
 // Application launcher, and developer tools
 include("tt", "tools")

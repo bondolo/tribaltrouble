@@ -4,16 +4,8 @@ plugins {
 
 dependencies {
     implementation(project(":common"))
+    implementation(project(":matchmaking-db"))
     implementation(libs.sqlite)
-    implementation(libs.flyway.core)
-}
-
-sourceSets {
-    main {
-        resources {
-            srcDir(project(":services").file("src/main/resources"))
-        }
-    }
 }
 
 tasks.named<JavaCompile>("compileJava") {
@@ -43,6 +35,10 @@ tasks.register<Jar>("matchmaker") {
         include("com/oddlabs/event/**/*class")
         include("com/oddlabs/matchmaking/**/*class")
         include("com/oddlabs/registration/**/*class")
+    }
+    from(project(":matchmaking-db").sourceSets["main"].output) {
+        include("com/oddlabs/matchdb/**/*class")
+        include("db/migration/*.sql")
     }
     from(sourceSets["main"].output) {
         include("com/oddlabs/matchserver/**/*class")
