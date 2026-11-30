@@ -1,7 +1,7 @@
 package com.oddlabs.tt.headless;
 
 import com.oddlabs.net.TickTimeManager;
-import com.oddlabs.procedural.MapCode;
+import com.oddlabs.tt.base.map.MapCode;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;

@@ -4,7 +4,7 @@ import static com.oddlabs.tt.gui.Placement.BOTTOM_RIGHT;
 import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 
-import com.oddlabs.procedural.MapCode;
+import com.oddlabs.tt.base.map.MapCode;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.gui.CancelButton;
 import com.oddlabs.tt.gui.EditLine;

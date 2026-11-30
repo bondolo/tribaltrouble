@@ -1,4 +1,4 @@
-package com.oddlabs.procedural;
+package com.oddlabs.tt.base.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -7,7 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests for {@link MapCode} encoding and decoding.
-class MapCodeTest {
+final class MapCodeTest {
 
   @Test
   void testEncodeDecodeRoundTrip() {
