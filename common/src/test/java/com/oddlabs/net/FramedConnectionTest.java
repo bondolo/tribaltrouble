@@ -80,14 +80,13 @@ final class FramedConnectionTest {
         network,
         InetAddress.getLoopbackAddress(),
         0,
-        new ConnectionListenerInterface<>() {
+        new ConnectionListenerInterface() {
           @Override
-          public void error(ConnectionListener listener, IOException e) {}
+          public void error(SocketConnectionListener listener, IOException e) {}
 
           @Override
-          public void incomingConnection(ConnectionListener listener, InetAddress address) {
-            acceptedRef.set(
-                ((SocketConnectionListener) listener).acceptFramedConnection(RAW_CODEC, RAW_CODEC, serverHandler));
+          public void incomingConnection(SocketConnectionListener listener, InetAddress address) {
+            acceptedRef.set(listener.acceptFramedConnection(RAW_CODEC, RAW_CODEC, serverHandler));
           }
         });
   }
@@ -332,42 +331,38 @@ final class FramedConnectionTest {
               network,
               InetAddress.getLoopbackAddress(),
               0,
-              new ConnectionListenerInterface<>() {
+              new ConnectionListenerInterface() {
                 @Override
-                public void error(ConnectionListener connListener, IOException e) {}
+                public void error(SocketConnectionListener connListener, IOException e) {}
 
                 @Override
-                public void incomingConnection(ConnectionListener connListener, InetAddress address) {
+                public void incomingConnection(SocketConnectionListener connListener, InetAddress address) {
                   serverConn.set(
-                      ((SocketConnectionListener) connListener)
-                          .acceptFramedConnection(
-                              codec,
-                              codec,
-                              new MessageChannelHandler<>() {
-                                @Override
-                                public void connected(
-                                    MessageChannel<
-                                            SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
-                                        conn) {
-                                  serverConnected.incrementAndGet();
-                                }
+                      connListener.acceptFramedConnection(
+                          codec,
+                          codec,
+                          new MessageChannelHandler<>() {
+                            @Override
+                            public void connected(
+                                MessageChannel<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
+                                    conn) {
+                              serverConnected.incrementAndGet();
+                            }
 
-                                @Override
-                                public void handle(
-                                    MessageChannel<
-                                            SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
-                                        conn,
-                                    SerdeMessageCodecTest.TestEnvelope message) {
-                                  received.add(message);
-                                }
+                            @Override
+                            public void handle(
+                                MessageChannel<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
+                                    conn,
+                                SerdeMessageCodecTest.TestEnvelope message) {
+                              received.add(message);
+                            }
 
-                                @Override
-                                public void error(
-                                    MessageChannel<
-                                            SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
-                                        conn,
-                                    IOException e) {}
-                              }));
+                            @Override
+                            public void error(
+                                MessageChannel<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
+                                    conn,
+                                IOException e) {}
+                          }));
                 }
               })) {
         FramedConnection<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope> client =
@@ -605,34 +600,31 @@ final class FramedConnectionTest {
                 network,
                 InetAddress.getLoopbackAddress(),
                 0,
-                new ConnectionListenerInterface<>() {
+                new ConnectionListenerInterface() {
                   @Override
-                  public void error(ConnectionListener connListener, IOException e) {}
+                  public void error(SocketConnectionListener connListener, IOException e) {}
 
                   @Override
-                  public void incomingConnection(ConnectionListener connListener, InetAddress address) {
+                  public void incomingConnection(SocketConnectionListener connListener, InetAddress address) {
                     serverConn.set(
-                        ((SocketConnectionListener) connListener)
-                            .acceptFramedConnection(
-                                serverCodec,
-                                serverCodec,
-                                new MessageChannelHandler<>() {
-                                  @Override
-                                  public void handle(
-                                      MessageChannel<
-                                              SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
-                                          conn,
-                                      SerdeMessageCodecTest.TestEnvelope message) {}
+                        connListener.acceptFramedConnection(
+                            serverCodec,
+                            serverCodec,
+                            new MessageChannelHandler<>() {
+                              @Override
+                              public void handle(
+                                  MessageChannel<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
+                                      conn,
+                                  SerdeMessageCodecTest.TestEnvelope message) {}
 
-                                  @Override
-                                  public void error(
-                                      MessageChannel<
-                                              SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
-                                          conn,
-                                      IOException e) {
-                                    serverError.set(e);
-                                  }
-                                }));
+                              @Override
+                              public void error(
+                                  MessageChannel<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>
+                                      conn,
+                                  IOException e) {
+                                serverError.set(e);
+                              }
+                            }));
                   }
                 })) {
           FramedConnection<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope> client =

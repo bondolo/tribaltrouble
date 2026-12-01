@@ -145,29 +145,28 @@ public abstract class MessageCodecContractTest<M> {
                 network,
                 InetAddress.getLoopbackAddress(),
                 0,
-                new ConnectionListenerInterface<>() {
+                new ConnectionListenerInterface() {
                   @Override
-                  public void incomingConnection(ConnectionListener connListener, InetAddress remoteAddress) {
+                  public void incomingConnection(SocketConnectionListener connListener, InetAddress remoteAddress) {
                     serverChannelRef.set(
-                        ((SocketConnectionListener) connListener)
-                            .acceptFramedConnection(
-                                codec,
-                                codec,
-                                new MessageChannelHandler<>() {
-                                  @Override
-                                  public void handle(MessageChannel<M, M> channel, M message) {
-                                    received.add(message);
-                                  }
+                        connListener.acceptFramedConnection(
+                            codec,
+                            codec,
+                            new MessageChannelHandler<>() {
+                              @Override
+                              public void handle(MessageChannel<M, M> channel, M message) {
+                                received.add(message);
+                              }
 
-                                  @Override
-                                  public void error(MessageChannel<M, M> channel, IOException e) {
-                                    serverError.set(e);
-                                  }
-                                }));
+                              @Override
+                              public void error(MessageChannel<M, M> channel, IOException e) {
+                                serverError.set(e);
+                              }
+                            }));
                   }
 
                   @Override
-                  public void error(ConnectionListener connListener, IOException e) {
+                  public void error(SocketConnectionListener connListener, IOException e) {
                     serverError.set(e);
                   }
                 })) {

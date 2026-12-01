@@ -15,11 +15,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
-/// NIO TCP socket implementation of {@link ConnectionListener}.
-public final class SocketConnectionListener extends AbstractConnectionListener<InetAddress> implements Handler {
+/// NIO TCP server socket listener accepting framed connections.
+public final class SocketConnectionListener implements Handler, AutoCloseable {
   private static final Logger logger = Logger.getLogger(SocketConnectionListener.class.getSimpleName());
 
   private final NetworkSelector network;
+  private final ConnectionListenerInterface listener_interface;
   private @Nullable SelectionKey key;
 
   private final Deque<SocketChannel> incoming_connections = new ArrayDeque<>();
@@ -39,11 +40,9 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
   }
 
   public SocketConnectionListener(
-      NetworkSelector network,
-      InetSocketAddress address,
-      ConnectionListenerInterface<? super InetAddress> connection_listener_interface) {
-    super(connection_listener_interface);
+      NetworkSelector network, InetSocketAddress address, ConnectionListenerInterface connection_listener_interface) {
     this.network = network;
+    this.listener_interface = connection_listener_interface;
     IOException exception;
     try {
       if (!network.getDeterministic().isPlayback()) {
@@ -61,7 +60,7 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
       NetworkSelector network,
       @Nullable InetAddress ip,
       int port,
-      ConnectionListenerInterface<? super InetAddress> connection_listener_interface) {
+      ConnectionListenerInterface connection_listener_interface) {
     this(network, new InetSocketAddress(ip, port), connection_listener_interface);
   }
 
@@ -79,7 +78,7 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
       ServerSocketChannel server_channel = (ServerSocketChannel) key.channel();
       channel = server_channel.accept();
       try {
-        Connection.configureChannel(channel);
+        FramedConnection.configureChannel(channel);
       } catch (IOException e) {
         try {
           channel.close();
@@ -95,11 +94,12 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
   }
 
   public void error(IOException e) {
-    notifyError(e);
+    close();
+    listener_interface.error(this, e);
   }
 
   public void incoming(InetAddress remote_address) {
-    notifyIncomingConnection(remote_address);
+    listener_interface.incomingConnection(this, remote_address);
   }
 
   private void notifyIncomingConnection() {
@@ -133,14 +133,6 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
     }
   }
 
-  @Override
-  public AbstractConnection acceptConnection(@Nullable ConnectionInterface conn_interface) {
-    SelectionKey socket_key;
-    if (!network.getDeterministic().isPlayback()) socket_key = getNextConnectionKey();
-    else socket_key = null;
-    return new Connection(network, socket_key, conn_interface);
-  }
-
   public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
       MessageCodec<OUT> outCodec, MessageCodec<IN> inCodec, @Nullable MessageChannelHandler<OUT, IN> handler) {
     return acceptFramedConnection(outCodec, inCodec, _ -> handler);
@@ -154,7 +146,6 @@ public final class SocketConnectionListener extends AbstractConnectionListener<I
     return new FramedConnection<>(network, socketKey, outCodec, inCodec, handlerFactory);
   }
 
-  @Override
   public void rejectConnection() {
     try {
       SocketChannel channel = getNextConnection();

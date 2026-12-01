@@ -1,14 +1,11 @@
 package com.oddlabs.net;
 
 import java.io.IOException;
+import java.net.InetAddress;
 
-/**
- * Callback handler for events emitted by a {@link ConnectionListener}.
- *
- * @param <A> the type of address or connection identifier emitted on incoming connections
- */
-public interface ConnectionListenerInterface<A> {
-  void error(ConnectionListener listener, IOException e);
+/// Callback handler for events emitted by a {@link SocketConnectionListener}.
+public interface ConnectionListenerInterface {
+  void error(SocketConnectionListener listener, IOException e);
 
-  void incomingConnection(ConnectionListener listener, A address);
+  void incomingConnection(SocketConnectionListener listener, InetAddress address);
 }

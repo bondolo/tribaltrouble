@@ -5,7 +5,6 @@ import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.matchmaking.MatchmakingRequest;
 import com.oddlabs.matchmaking.MatchmakingResponse;
-import com.oddlabs.net.ConnectionListener;
 import com.oddlabs.net.ConnectionListenerInterface;
 import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.NetworkSelector;
@@ -29,7 +28,7 @@ import java.util.logging.SimpleFormatter;
 import org.jspecify.annotations.Nullable;
 
 /// Server handling player matchmaking, chat rooms, and game coordination.
-public final class MatchmakingServer implements ConnectionListenerInterface<InetAddress>, AutoCloseable {
+public final class MatchmakingServer implements ConnectionListenerInterface, AutoCloseable {
   private static final Logger logger = Logger.getLogger("com.oddlabs.matchserver");
   private static final SerdeMessageCodec<MatchmakingResponse> RESPONSE_CODEC =
       new SerdeMessageCodec<>(MatchmakingResponse.class);
@@ -78,7 +77,7 @@ public final class MatchmakingServer implements ConnectionListenerInterface<Inet
   }
 
   @Override
-  public void incomingConnection(ConnectionListener connection_listener, InetAddress remote_address) {
+  public void incomingConnection(SocketConnectionListener connection_listener, InetAddress remote_address) {
     int id = current_id++;
     this.connection_listener.acceptFramedConnection(
         RESPONSE_CODEC,
@@ -119,7 +118,7 @@ public final class MatchmakingServer implements ConnectionListenerInterface<Inet
   }
 
   @Override
-  public void error(ConnectionListener conn_id, IOException e) {
+  public void error(SocketConnectionListener conn_id, IOException e) {
     logger.severe("Server socket failed!");
     throw new RuntimeException(e);
   }

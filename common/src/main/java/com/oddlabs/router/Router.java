@@ -1,6 +1,5 @@
 package com.oddlabs.router;
 
-import com.oddlabs.net.ConnectionListener;
 import com.oddlabs.net.ConnectionListenerInterface;
 import com.oddlabs.net.EncodedMessage;
 import com.oddlabs.net.NetworkSelector;
@@ -23,7 +22,7 @@ import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
 /// Multiplexes client connections, manages game sessions, and routes lockstep messages.
-public final class Router implements ConnectionListenerInterface<InetAddress>, AutoCloseable {
+public final class Router implements ConnectionListenerInterface, AutoCloseable {
   public static final int DEFAULT_PORT = 11221;
   static final long HANDSHAKE_TIMEOUT_MILLIS = 2_000L;
   private static final SerdeMessageCodec<RouterEvent> EVENT_CODEC = new SerdeMessageCodec<>(RouterEvent.class);
@@ -98,7 +97,7 @@ public final class Router implements ConnectionListenerInterface<InetAddress>, A
   }
 
   @Override
-  public void incomingConnection(ConnectionListener connection_listener, InetAddress remote_address) {
+  public void incomingConnection(SocketConnectionListener connection_listener, InetAddress remote_address) {
     logger.log(Level.INFO, "Incoming connection from {0}", remote_address);
     listener.acceptFramedConnection(
         EVENT_CODEC,
@@ -129,7 +128,7 @@ public final class Router implements ConnectionListenerInterface<InetAddress>, A
   }
 
   @Override
-  public void error(ConnectionListener conn_id, IOException e) {
+  public void error(SocketConnectionListener conn_id, IOException e) {
     close();
     logger.log(Level.SEVERE, "Server socket failed: {0}", e);
     if (router_listener != null) router_listener.routerFailed(e);

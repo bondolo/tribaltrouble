@@ -3,7 +3,6 @@ package com.oddlabs.tt.net;
 import com.oddlabs.matchmaking.GameSession;
 import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.matchmaking.Profile;
-import com.oddlabs.net.ConnectionListener;
 import com.oddlabs.net.ConnectionListenerInterface;
 import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.MessageChannelHandler;
@@ -33,7 +32,7 @@ import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /// Network server host managing client connections and slot allocation.
-public final class Server implements ConnectionListenerInterface<InetAddress> {
+public final class Server implements ConnectionListenerInterface {
   private static final Logger logger = Logger.getLogger(Server.class.getName());
 
   private static final SerdeMessageCodec<LobbyEvent> EVENT_CODEC = new SerdeMessageCodec<>(LobbyEvent.class);
@@ -137,7 +136,7 @@ public final class Server implements ConnectionListenerInterface<InetAddress> {
   }
 
   @Override
-  public void error(ConnectionListener listener, IOException e) {
+  public void error(SocketConnectionListener listener, IOException e) {
     handleListenerError(e);
   }
 
@@ -290,7 +289,7 @@ public final class Server implements ConnectionListenerInterface<InetAddress> {
   }
 
   @Override
-  public void incomingConnection(ConnectionListener connectionListener, InetAddress remoteAddress) {
+  public void incomingConnection(SocketConnectionListener connectionListener, InetAddress remoteAddress) {
     logger.fine(() -> "Incoming host connection from " + remoteAddress);
     short availableSlot = locateAvailableSlot();
     if (!negotiating || availableSlot == -1 || !remoteAddress.isLoopbackAddress()) {

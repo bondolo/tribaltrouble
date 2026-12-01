@@ -5,8 +5,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -14,11 +12,9 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
-/// Manages non-blocking network I/O multiplexing and ping/timeout scheduling.
+/// Manages non-blocking network I/O multiplexing, heartbeat/timeout scheduling, and deterministic handler dispatch.
 public final class NetworkSelector implements AutoCloseable {
-  private static final long PING_TIMEOUT = TimeUnit.MINUTES.toMillis(4);
-  private static final long PING_DELAY = PING_TIMEOUT / 2;
-  static final long HEARTBEAT_TIMEOUT_MILLIS = PING_TIMEOUT;
+  static final long HEARTBEAT_TIMEOUT_MILLIS = TimeUnit.MINUTES.toMillis(4);
   static final long HEARTBEAT_INTERVAL_MILLIS = HEARTBEAT_TIMEOUT_MILLIS / 2;
 
   private final TimeManager time_manager;
@@ -28,8 +24,6 @@ public final class NetworkSelector implements AutoCloseable {
   private final LinkedHashMap<FramedConnection<?, ?>, Long> heartbeatTimeoutDeadlines = new LinkedHashMap<>();
   private @Nullable TaskThread task_thread;
   private final Selector selector = Selector.open();
-  private final Deque<TimedConnection> ping_connections = new ArrayDeque<>();
-  private final Deque<TimedConnection> ping_timeouts = new ArrayDeque<>();
 
   private final Deterministic deterministic;
 
@@ -62,22 +56,6 @@ public final class NetworkSelector implements AutoCloseable {
     return selector;
   }
 
-  void unregisterForPinging(Connection conn) {
-    TimedConnection unregister_key = new TimedConnection(-1, conn);
-    ping_timeouts.remove(unregister_key);
-    ping_connections.remove(unregister_key);
-  }
-
-  void registerForPingTimeout(Connection conn) {
-    long ping_timeout = time_manager.getMillis() + PING_TIMEOUT;
-    ping_timeouts.add(new TimedConnection(ping_timeout, conn));
-  }
-
-  void registerForPing(Connection conn) {
-    long ping_time = time_manager.getMillis() + PING_DELAY;
-    ping_connections.add(new TimedConnection(ping_time, conn));
-  }
-
   void registerForHeartbeat(FramedConnection<?, ?> conn) {
     long now = time_manager.getMillis();
     heartbeatSendDeadlines.putLast(conn, now + HEARTBEAT_INTERVAL_MILLIS);
@@ -97,37 +75,6 @@ public final class NetworkSelector implements AutoCloseable {
 
   private void processTasks() {
     if (task_thread != null) task_thread.poll();
-  }
-
-  private long processPings(long millis) {
-    long next_select_timeout = PING_DELAY;
-    while (!ping_timeouts.isEmpty()) {
-      TimedConnection first_conn = ping_timeouts.getFirst();
-      long first = first_conn.timeout();
-      if (first <= millis) {
-        ping_timeouts.removeFirst();
-        first_conn.connection().timeout();
-      } else {
-        next_select_timeout = first - millis;
-        break;
-      }
-    }
-    while (!ping_connections.isEmpty()) {
-      TimedConnection first_conn = ping_connections.getFirst();
-      long first = first_conn.timeout();
-      if (first <= millis) {
-        ping_connections.removeFirst();
-        Connection conn = first_conn.connection();
-        if (conn.isConnected()) {
-          conn.doPing();
-          registerForPing(conn);
-        }
-      } else {
-        next_select_timeout = Math.min(first - millis, next_select_timeout);
-        break;
-      }
-    }
-    return next_select_timeout;
   }
 
   private long processHeartbeats(long now) {
@@ -165,17 +112,16 @@ public final class NetworkSelector implements AutoCloseable {
 
   public void tickBlocking(long timeout) throws IOException {
     processTasks();
-    long millis = time_manager.getMillis();
-    long nextHeartbeat = processHeartbeats(millis);
-    long next_timeout;
-    long ping_timeout = processPings(millis);
-    if (ping_timeout == 0) next_timeout = timeout;
-    else if (timeout == 0) next_timeout = ping_timeout;
-    else next_timeout = Math.min(ping_timeout, timeout);
-    if (nextHeartbeat != 0L) {
-      next_timeout = next_timeout == 0L ? nextHeartbeat : Math.min(next_timeout, nextHeartbeat);
+    long nextHeartbeat = processHeartbeats(time_manager.getMillis());
+    long selectTimeout;
+    if (nextHeartbeat == 0L) {
+      selectTimeout = timeout;
+    } else if (timeout == 0L) {
+      selectTimeout = nextHeartbeat;
+    } else {
+      selectTimeout = Math.min(nextHeartbeat, timeout);
     }
-    if (deterministic.log(selector.select(next_timeout) > 0)) doTick();
+    if (deterministic.log(selector.select(selectTimeout) > 0)) doTick();
   }
 
   public void tickBlocking() throws IOException {
@@ -185,9 +131,7 @@ public final class NetworkSelector implements AutoCloseable {
   public void tick() {
     try {
       processTasks();
-      long millis = time_manager.getMillis();
-      processPings(millis);
-      processHeartbeats(millis);
+      processHeartbeats(time_manager.getMillis());
       if (deterministic.log(selector.selectNow() > 0)) doTick();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
@@ -273,8 +217,6 @@ public final class NetworkSelector implements AutoCloseable {
       }
     }
     handler_map.clear();
-    ping_connections.clear();
-    ping_timeouts.clear();
     heartbeatSendDeadlines.clear();
     heartbeatTimeoutDeadlines.clear();
   }
