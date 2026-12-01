@@ -40,6 +40,9 @@ tasks.register<Jar>("matchmaker") {
         include("com/oddlabs/matchdb/**/*class")
         include("db/migration/*.sql")
     }
+    from(project(":base").sourceSets["main"].output) {
+        include("com/oddlabs/tt/base/model/**/*class")
+    }
     from(sourceSets["main"].output) {
         include("com/oddlabs/matchserver/**/*class")
     }
