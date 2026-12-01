@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.util.PasswordHasher;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -73,7 +74,7 @@ final class LoginControllerTest {
   }
 
   @Test
-  void accountCreationAndLoginSuccess() throws Exception {
+  void accountCreationStoresHashedPasswordAndReturnsToken() throws Exception {
     Map<String, String> form =
         Map.of(
             "username", "testuser",
@@ -87,39 +88,18 @@ final class LoginControllerTest {
     assertValidToken(registerRes.body(), "testuser");
 
     try (Connection conn = dataSource.getConnection();
-        PreparedStatement stmt = conn.prepareStatement("SELECT email FROM registrations WHERE username = ?")) {
+        PreparedStatement stmt =
+            conn.prepareStatement("SELECT email, password FROM registrations WHERE username = ?")) {
       stmt.setString(1, "testuser");
       try (ResultSet rs = stmt.executeQuery()) {
         assertTrue(rs.next());
         assertEquals("test@oddlabs.com", rs.getString("email"));
+        String storedHash = rs.getString("password");
+        assertNotNull(storedHash);
+        assertTrue(storedHash.startsWith("$pbkdf2-sha256$"));
+        assertTrue(PasswordHasher.verify("secretpass", storedHash));
       }
     }
-
-    HttpRequest<?> loginReq = HttpRequest.GET("/matchservlet/login?username=testuser&password=secretpass");
-    HttpResponse<byte[]> loginRes = client.exchange(loginReq, byte[].class);
-    assertEquals(HttpStatus.OK, loginRes.getStatus());
-    assertNotNull(loginRes.body());
-    assertValidToken(loginRes.body(), "testuser");
-  }
-
-  @Test
-  void loginInvalidPasswordReturns403() {
-    Map<String, String> form =
-        Map.of(
-            "username", "validuser",
-            "password", "correctpass",
-            "email", "valid@oddlabs.com");
-    client.exchange(
-        HttpRequest.POST("/matchservlet/login", form).contentType(MediaType.APPLICATION_FORM_URLENCODED), byte[].class);
-
-    HttpClientResponseException ex =
-        assertThrows(
-            HttpClientResponseException.class,
-            () ->
-                client.exchange(
-                    HttpRequest.GET("/matchservlet/login?username=validuser&password=wrongpass"), String.class));
-    assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
-    assertEquals("USER_ERROR_NO_SUCH_USER", ex.getResponse().getBody(String.class).orElse(""));
   }
 
   @Test

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.Profile;
-import com.oddlabs.util.CryptUtils;
+import com.oddlabs.util.PasswordHasher;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -69,9 +69,29 @@ final class DBInterfaceTest {
         assertTrue(rs.next());
         assertNull(rs.getString("reg_key"));
         assertEquals("alice@example.com", rs.getString("email"));
-        assertEquals(CryptUtils.digest("secret123"), rs.getString("password"));
+        String storedHash = rs.getString("password");
+        assertNotNull(storedHash);
+        assertTrue(storedHash.startsWith("$pbkdf2-sha256$"));
+        assertFalse("secret123".equals(storedHash));
+        assertTrue(PasswordHasher.verify("secret123", storedHash));
+        assertFalse(PasswordHasher.verify("wrongpassword", storedHash));
       }
     }
+  }
+
+  @Test
+  void queryUserRejectsLegacyUnsaltedSha1Hash() throws SQLException {
+    try (Connection conn = DBUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)")) {
+      stmt.setString(1, "legacy_sha1_user");
+      stmt.setString(2, "legacy@example.com");
+      stmt.setString(3, "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3");
+      stmt.executeUpdate();
+    }
+
+    assertTrue(DBInterface.usernameExists("legacy_sha1_user"));
+    assertFalse(DBInterface.queryUser("legacy_sha1_user", "test"));
   }
 
   @Test

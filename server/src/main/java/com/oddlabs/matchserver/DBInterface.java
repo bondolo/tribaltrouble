@@ -7,7 +7,7 @@ import com.oddlabs.matchmaking.Participant;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
 import com.oddlabs.tt.base.matchmaking.Game;
-import com.oddlabs.util.CryptUtils;
+import com.oddlabs.util.PasswordHasher;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -48,7 +48,7 @@ public final class DBInterface {
       try {
         stmt.setString(1, login.username());
         stmt.setString(2, login_details.email());
-        stmt.setString(3, CryptUtils.digest(login.passwordDigest()));
+        stmt.setString(3, PasswordHasher.hash(login.passwordDigest()));
         int row_count = stmt.executeUpdate();
         assert row_count == 1;
       } finally {
@@ -64,14 +64,16 @@ public final class DBInterface {
     try {
       PreparedStatement stmt =
           DBUtils.createStatement(
-              "SELECT username, password FROM registrations R WHERE lower(R.username) = lower(?) AND R.password = ? AND NOT R.disabled AND NOT R.banned");
+              "SELECT password FROM registrations R WHERE lower(R.username) = lower(?) AND NOT R.disabled AND NOT R.banned");
       try {
         stmt.setString(1, username);
-        stmt.setString(2, CryptUtils.digest(password));
         ResultSet result = stmt.executeQuery();
         try {
-          boolean user_exists = result.next();
-          return user_exists;
+          if (!result.next()) {
+            PasswordHasher.dummyVerify(password);
+            return false;
+          }
+          return PasswordHasher.verify(password, result.getString("password"));
         } finally {
           result.close();
         }

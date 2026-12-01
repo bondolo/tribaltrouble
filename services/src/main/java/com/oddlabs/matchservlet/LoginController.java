@@ -1,15 +1,13 @@
 package com.oddlabs.matchservlet;
 
-import com.oddlabs.util.CryptUtils;
+import com.oddlabs.util.PasswordHasher;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Body;
 import io.micronaut.http.annotation.Controller;
-import io.micronaut.http.annotation.Get;
 import io.micronaut.http.annotation.Post;
-import io.micronaut.http.annotation.QueryValue;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -18,10 +16,9 @@ import java.util.Map;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
 
-/// Controller handling user authentication and registration requests for matchmaking.
+/// Controller handling user registration requests for matchmaking.
 @Controller("/matchservlet")
 public final class LoginController {
-  private static final String ERR_NO_SUCH_USER = "USER_ERROR_NO_SUCH_USER";
   private static final String ERR_TOO_SHORT = "USERNAME_ERROR_TOO_SHORT";
   private static final String ERR_TOO_LONG = "USERNAME_ERROR_TOO_LONG";
   private static final String ERR_INVALID_CHARS = "USERNAME_ERROR_INVALID_CHARACTERS";
@@ -34,30 +31,6 @@ public final class LoginController {
   LoginController(DataSource dataSource, AuthTokenSigner tokenSigner) {
     this.dataSource = dataSource;
     this.tokenSigner = tokenSigner;
-  }
-
-  @Get(value = "/login", produces = MediaType.APPLICATION_OCTET_STREAM)
-  HttpResponse<?> login(
-      @QueryValue("username") String username,
-      @QueryValue("password") String password,
-      @Nullable @QueryValue("reg_key") String regKey) {
-    try (Connection conn = dataSource.getConnection();
-        PreparedStatement stmt =
-            conn.prepareStatement(
-                "SELECT count(*) FROM registrations R WHERE lower(R.username) = lower(?) AND R.password = ? AND NOT R.disabled AND NOT R.banned")) {
-      stmt.setString(1, username);
-      stmt.setString(2, CryptUtils.digest(password));
-      try (ResultSet rs = stmt.executeQuery()) {
-        if (!rs.next() || rs.getInt(1) == 0) {
-          return HttpResponse.status(HttpStatus.FORBIDDEN).contentType(MediaType.TEXT_PLAIN).body(ERR_NO_SUCH_USER);
-        }
-      }
-    } catch (SQLException e) {
-      return HttpResponse.serverError(e.getMessage());
-    }
-
-    byte[] token = tokenSigner.createSignedToken(username);
-    return HttpResponse.ok(token).contentType(MediaType.APPLICATION_OCTET_STREAM);
   }
 
   @Post(
@@ -104,7 +77,7 @@ public final class LoginController {
       try (PreparedStatement stmt =
           conn.prepareStatement("INSERT INTO registrations (username, password, email) VALUES (?, ?, ?)")) {
         stmt.setString(1, username);
-        stmt.setString(2, CryptUtils.digest(password));
+        stmt.setString(2, PasswordHasher.hash(password));
         stmt.setString(3, email);
         stmt.executeUpdate();
       }

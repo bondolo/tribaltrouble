@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS registrations (
     banned BOOLEAN NOT NULL DEFAULT FALSE,
     username VARCHAR(40) NOT NULL UNIQUE,
     email VARCHAR(60),
-    password VARCHAR(40),
+    password VARCHAR(255),
     last_used_profile VARCHAR(40)
 );
 
