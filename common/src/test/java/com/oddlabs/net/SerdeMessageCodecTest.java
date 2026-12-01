@@ -153,4 +153,17 @@ final class SerdeMessageCodecTest {
     EncodedMessage<String> encoded = customCodec.encodeMessage("wire-check");
     assertEquals("wire-check", customCodec.decode(ByteBuffer.wrap(encoded.bytes())));
   }
+
+  @Test
+  void toPayloadConvertsValidEncodedMessageAndRejectsMalformedBytes() throws IOException {
+    TestEnvelope.Inner original = new TestEnvelope.Inner("direct-bytes", 19);
+    EncodedMessage<TestEnvelope> encoded = CODEC.encodeMessage(original);
+
+    SerdePayload fromEncoded = CODEC.toPayload(encoded);
+    assertEquals(CODEC.encodePayload(original), fromEncoded);
+    assertEquals(original, CODEC.decodePayload(fromEncoded));
+
+    EncodedMessage<TestEnvelope> malformed = new EncodedMessage<>("{bad".getBytes(StandardCharsets.UTF_8));
+    assertThrows(IOException.class, () -> CODEC.toPayload(malformed));
+  }
 }

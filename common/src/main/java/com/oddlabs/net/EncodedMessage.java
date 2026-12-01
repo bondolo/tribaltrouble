@@ -13,4 +13,8 @@ public final class EncodedMessage<M> {
   byte[] bytes() {
     return bytes;
   }
+
+  public byte[] toByteArray() {
+    return bytes.clone();
+  }
 }

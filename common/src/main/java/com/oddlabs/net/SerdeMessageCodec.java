@@ -1,5 +1,7 @@
 package com.oddlabs.net;
 
+import io.micronaut.core.type.Argument;
+import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.ObjectMapper;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerializationConfiguration;
@@ -47,14 +49,22 @@ public final class SerdeMessageCodec<M> implements MessageCodec<M> {
   private static final ObjectMapper MAPPER =
       ObjectMapper.getDefault().cloneWithConfiguration(null, NON_NULL_SERIALIZATION, STRICT_DESERIALIZATION);
 
-  private final Class<M> messageType;
+  private final Argument<M> messageType;
   private final WireFormat format;
 
   public SerdeMessageCodec(Class<M> messageType) {
-    this(messageType, WireFormat.JSON_V1);
+    this(Argument.of(messageType), WireFormat.JSON_V1);
   }
 
   SerdeMessageCodec(Class<M> messageType, WireFormat format) {
+    this(Argument.of(messageType), format);
+  }
+
+  public SerdeMessageCodec(Argument<M> messageType) {
+    this(messageType, WireFormat.JSON_V1);
+  }
+
+  private SerdeMessageCodec(Argument<M> messageType, WireFormat format) {
     this.messageType = messageType;
     this.format = format;
   }
@@ -69,7 +79,7 @@ public final class SerdeMessageCodec<M> implements MessageCodec<M> {
     try {
       MAPPER.writeValue(out, message);
     } catch (IllegalArgumentException e) {
-      throw new IOException("Failed to encode message for " + messageType.getSimpleName(), e);
+      throw new IOException("Failed to encode message for " + messageType.getType().getSimpleName(), e);
     }
   }
 
@@ -78,7 +88,7 @@ public final class SerdeMessageCodec<M> implements MessageCodec<M> {
     try {
       return new EncodedMessage<>(MAPPER.writeValueAsBytes(message));
     } catch (IllegalArgumentException e) {
-      throw new IOException("Failed to encode message for " + messageType.getSimpleName(), e);
+      throw new IOException("Failed to encode message for " + messageType.getType().getSimpleName(), e);
     }
   }
 
@@ -87,11 +97,11 @@ public final class SerdeMessageCodec<M> implements MessageCodec<M> {
     try (InputStream stream = new ByteBufferInputStream(in)) {
       M decoded = MAPPER.readValue(stream, messageType);
       if (decoded == null) {
-        throw new IOException("Decoded message was null for " + messageType.getSimpleName());
+        throw new IOException("Decoded message was null for " + messageType.getType().getSimpleName());
       }
       return decoded;
     } catch (IllegalArgumentException e) {
-      throw new IOException("Invalid message payload for " + messageType.getSimpleName(), e);
+      throw new IOException("Invalid message payload for " + messageType.getType().getSimpleName(), e);
     }
   }
 
@@ -99,7 +109,15 @@ public final class SerdeMessageCodec<M> implements MessageCodec<M> {
     try {
       return new SerdePayload(MAPPER.writeValueToTree(message));
     } catch (IllegalArgumentException e) {
-      throw new IOException("Failed to encode payload for " + messageType.getSimpleName(), e);
+      throw new IOException("Failed to encode payload for " + messageType.getType().getSimpleName(), e);
+    }
+  }
+
+  public SerdePayload toPayload(EncodedMessage<M> encoded) throws IOException {
+    try {
+      return new SerdePayload(MAPPER.readValue(encoded.bytes(), JsonNode.class));
+    } catch (IllegalArgumentException e) {
+      throw new IOException("Invalid message payload for " + messageType.getType().getSimpleName(), e);
     }
   }
 
@@ -107,11 +125,11 @@ public final class SerdeMessageCodec<M> implements MessageCodec<M> {
     try {
       M decoded = MAPPER.readValueFromTree(payload.node(), messageType);
       if (decoded == null) {
-        throw new IOException("Decoded payload was null for " + messageType.getSimpleName());
+        throw new IOException("Decoded payload was null for " + messageType.getType().getSimpleName());
       }
       return decoded;
     } catch (IllegalArgumentException e) {
-      throw new IOException("Invalid message payload for " + messageType.getSimpleName(), e);
+      throw new IOException("Invalid message payload for " + messageType.getType().getSimpleName(), e);
     }
   }
 
