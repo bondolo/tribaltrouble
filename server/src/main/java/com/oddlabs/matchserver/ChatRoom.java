@@ -49,7 +49,7 @@ final class ChatRoom {
     for (Client client : users) {
       Profile profile = client.getProfile();
       if (profile != null) {
-        chatRoomUsers.add(new ChatRoomUser(profile.getNick(), client.isPlaying()));
+        chatRoomUsers.add(new ChatRoomUser(profile.nick(), client.isPlaying()));
       }
     }
     MatchmakingResponse response = new MatchmakingResponse.ChatRoomUsers(chatRoomUsers);

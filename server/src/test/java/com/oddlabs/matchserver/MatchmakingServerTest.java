@@ -166,7 +166,7 @@ final class MatchmakingServerTest {
       MatchmakingResponse.UpdateProfileList profileList =
           hostClient.findFirst(MatchmakingResponse.UpdateProfileList.class);
       assertEquals(1, profileList.profiles().size());
-      assertEquals("HeroOne", profileList.profiles().getFirst().getNick());
+      assertEquals("HeroOne", profileList.profiles().getFirst().nick());
 
       hostClient.channel.send(new MatchmakingRequest.SetProfile("HeroOne"));
       tickUntil(
@@ -206,7 +206,7 @@ final class MatchmakingServerTest {
       tickUntil(network, () -> hostClient.has(MatchmakingResponse.TunnelOpened.class));
       var opened = hostClient.findFirst(MatchmakingResponse.TunnelOpened.class);
       HostSequenceID tunnelId = opened.from();
-      assertEquals(guestClient.findFirst(MatchmakingResponse.LoginOk.class).address().hostId(), tunnelId.getHostID());
+      assertEquals(guestClient.findFirst(MatchmakingResponse.LoginOk.class).address().hostId(), tunnelId.hostId());
 
       hostClient.channel.send(new MatchmakingRequest.AcceptTunnel(tunnelId));
       tickUntil(network, () -> guestClient.has(MatchmakingResponse.TunnelAccepted.class));

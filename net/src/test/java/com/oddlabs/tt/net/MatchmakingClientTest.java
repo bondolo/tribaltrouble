@@ -12,7 +12,6 @@ import com.oddlabs.matchmaking.MatchmakingError;
 import com.oddlabs.matchmaking.MatchmakingListType;
 import com.oddlabs.matchmaking.MatchmakingRequest;
 import com.oddlabs.matchmaking.MatchmakingResponse;
-import com.oddlabs.matchmaking.Participant;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
 import com.oddlabs.net.EncodedMessage;
@@ -92,7 +91,7 @@ final class MatchmakingClientTest {
     try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
       RecordingChannel channel = new RecordingChannel();
       MatchmakingClient client = new MatchmakingClient(network, channel);
-      GameSession gameSession = new GameSession(1, new Participant[0], true);
+      GameSession gameSession = new GameSession(1, List.of(), true);
       client.notifyGameWon();
       assertTrue(client.isWaitingForGameWonAck());
 
@@ -125,7 +124,7 @@ final class MatchmakingClientTest {
       client.updateGameStatus(100, new int[] {1, 0});
       client.notifyGameQuit("PlayerA");
       client.notifyGameLost();
-      client.notifyGameStarted(new GameSession(1, new Participant[0], false));
+      client.notifyGameStarted(new GameSession(1, List.of(), false));
 
       assertFalse(client.isWaitingForGameWonAck());
     }

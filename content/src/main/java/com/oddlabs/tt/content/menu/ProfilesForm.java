@@ -128,14 +128,14 @@ public final class ProfilesForm extends Form {
           new Row<>(
               gui_root,
               List.of(
-                  new Label(p.getNick(), font, NICK_SIZE),
-                  new IntegerLabel(p.getRating(), font),
-                  new IntegerLabel(p.getWins(), font),
-                  new IntegerLabel(p.getLosses(), font),
-                  new IntegerLabel(p.getInvalid(), font)),
-              p.getNick());
+                  new Label(p.nick(), font, NICK_SIZE),
+                  new IntegerLabel(p.rating(), font),
+                  new IntegerLabel(p.wins(), font),
+                  new IntegerLabel(p.losses(), font),
+                  new IntegerLabel(p.invalid(), font)),
+              p.nick());
       profile_list_box.addRow(row);
-      if (last_nick != null && p.getNick().equalsIgnoreCase(last_nick)) selected_row = row;
+      if (last_nick != null && p.nick().equalsIgnoreCase(last_nick)) selected_row = row;
     }
     if (selected_row != null) profile_list_box.selectRow(selected_row);
   }

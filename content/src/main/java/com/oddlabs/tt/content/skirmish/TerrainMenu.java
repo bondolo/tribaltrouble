@@ -135,7 +135,7 @@ public final class TerrainMenu extends Group {
       standard.addChild(label_name);
       var matchmakingClient = peer.getNetwork().getMatchmakingClient();
       var profile = matchmakingClient.getProfile();
-      String nick = profile != null ? profile.getNick() : "Player";
+      String nick = profile != null ? profile.nick() : "Player";
       String default_name = i18n("default_name", nick);
       editline_name.append(default_name);
       standard.addChild(editline_name);
@@ -146,7 +146,7 @@ public final class TerrainMenu extends Group {
       standard.addChild(cb_rated);
       var matchmakingClient = peer.getNetwork().getMatchmakingClient();
       var profile = matchmakingClient.getProfile();
-      cb_rated.setDisabled(profile == null || profile.getWins() < GameSession.MIN_WINS_FOR_RANKING);
+      cb_rated.setDisabled(profile == null || profile.wins() < GameSession.MIN_WINS_FOR_RANKING);
     }
 
     // gamespeed

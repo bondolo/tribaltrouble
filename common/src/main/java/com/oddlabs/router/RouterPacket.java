@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.oddlabs.net.SerdePayload;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 
 /// Sealed hierarchy of frames sent from a game client to the lockstep [Router].
 @Serdeable
@@ -20,6 +21,11 @@ public sealed interface RouterPacket
   @JsonTypeName("Login")
   record Login(int protocolVersion, SessionID sessionId, SessionInfo sessionInfo, int clientId)
       implements RouterPacket {
+    public Login {
+      Objects.requireNonNull(sessionId, "sessionId");
+      Objects.requireNonNull(sessionInfo, "sessionInfo");
+    }
+
     public Login(SessionID sessionId, SessionInfo sessionInfo, int clientId) {
       this(PROTOCOL_VERSION, sessionId, sessionInfo, clientId);
     }
@@ -27,15 +33,27 @@ public sealed interface RouterPacket
 
   @Serdeable
   @JsonTypeName("RelayGameStatePayload")
-  record RelayGameStatePayload(SerdePayload payload) implements RouterPacket {}
+  record RelayGameStatePayload(SerdePayload payload) implements RouterPacket {
+    public RelayGameStatePayload {
+      Objects.requireNonNull(payload, "payload");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("RelayBroadcastPayload")
-  record RelayBroadcastPayload(SerdePayload payload) implements RouterPacket {}
+  record RelayBroadcastPayload(SerdePayload payload) implements RouterPacket {
+    public RelayBroadcastPayload {
+      Objects.requireNonNull(payload, "payload");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("RelayTargetPayload")
-  record RelayTargetPayload(int targetClientId, SerdePayload payload) implements RouterPacket {}
+  record RelayTargetPayload(int targetClientId, SerdePayload payload) implements RouterPacket {
+    public RelayTargetPayload {
+      Objects.requireNonNull(payload, "payload");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("Checksum")

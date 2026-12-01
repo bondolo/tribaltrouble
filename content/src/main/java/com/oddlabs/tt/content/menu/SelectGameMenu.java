@@ -477,7 +477,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
     if (matchmaker.getProfile() != null) {
       if (selected_game != null) {
         boolean rated = selected_game.game().rated();
-        if (rated && matchmaker.getProfile().getWins() < GameSession.MIN_WINS_FOR_RANKING) {
+        if (rated && matchmaker.getProfile().wins() < GameSession.MIN_WINS_FOR_RANKING) {
           String min_wins = i18n("min_wins", GameSession.MIN_WINS_FOR_RANKING);
           gui_root.addModalForm(new MessageForm(gui_root, min_wins));
         } else {

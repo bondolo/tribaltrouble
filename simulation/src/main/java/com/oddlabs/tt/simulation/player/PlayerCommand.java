@@ -11,6 +11,7 @@ import com.oddlabs.tt.simulation.model.WeaponTier;
 import io.micronaut.core.bind.annotation.Bindable;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Sealed hierarchy of stateless simulation commands submitted by human or automated player controllers.
@@ -32,16 +33,28 @@ public sealed interface PlayerCommand
 
   @Serdeable
   @JsonTypeName("DeployUnits")
-  record DeployUnits(int buildingId, DeployType deployType, int numUnits) implements PlayerCommand {}
+  record DeployUnits(int buildingId, DeployType deployType, int numUnits) implements PlayerCommand {
+    public DeployUnits {
+      Objects.requireNonNull(deployType, "deployType");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("BuildWeapons")
-  record BuildWeapons(int buildingId, WeaponTier tier, int numWeapons, boolean infinite) implements PlayerCommand {}
+  record BuildWeapons(int buildingId, WeaponTier tier, int numWeapons, boolean infinite) implements PlayerCommand {
+    public BuildWeapons {
+      Objects.requireNonNull(tier, "tier");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("DoMagic")
   record DoMagic(int chieftainId, MagicType magic, @Bindable(defaultValue = "true") boolean clearStack)
       implements PlayerCommand {
+    public DoMagic {
+      Objects.requireNonNull(magic, "magic");
+    }
+
     public DoMagic(int chieftainId, MagicType magic) {
       this(chieftainId, magic, true);
     }
@@ -61,6 +74,7 @@ public sealed interface PlayerCommand
       implements PlayerCommand {
     public PlaceBuilding {
       selectionIds = List.copyOf(selectionIds);
+      Objects.requireNonNull(templateType, "templateType");
     }
   }
 
@@ -78,6 +92,7 @@ public sealed interface PlayerCommand
       implements PlayerCommand {
     public SetTarget {
       selectionIds = List.copyOf(selectionIds);
+      Objects.requireNonNull(action, "action");
     }
   }
 
@@ -87,6 +102,7 @@ public sealed interface PlayerCommand
       implements PlayerCommand {
     public SetLandscapeTarget {
       selectionIds = List.copyOf(selectionIds);
+      Objects.requireNonNull(action, "action");
     }
   }
 

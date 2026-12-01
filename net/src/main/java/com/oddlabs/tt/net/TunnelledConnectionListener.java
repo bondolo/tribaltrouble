@@ -35,7 +35,7 @@ final class TunnelledConnectionListener implements AutoCloseable {
   void requestTunnelledConnection(HostSequenceID address, String remoteAddress, String localAddress, Profile profile) {
     pendingTunnels.add(address);
     listener.incomingTunnel(
-        new TunnelIdentifier(profile, new TunnelAddress(address.getHostID(), remoteAddress, localAddress)));
+        new TunnelIdentifier(profile, new TunnelAddress(address.hostId(), remoteAddress, localAddress)));
   }
 
   <OUT, IN> MessageChannel<OUT, IN> accept(

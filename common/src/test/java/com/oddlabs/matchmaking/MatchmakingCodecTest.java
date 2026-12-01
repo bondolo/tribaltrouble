@@ -53,12 +53,7 @@ final class MatchmakingCodecTest {
   }
 
   private static GameSession sampleSession() {
-    return new GameSession(
-        42,
-        new Participant[] {
-          new Participant(1, "Chief⚔", 0, 0), new Participant(2, "Rival", 1, 1),
-        },
-        true);
+    return new GameSession(42, List.of(new Participant(1, "Chief⚔", 0, 0), new Participant(2, "Rival", 1, 1)), true);
   }
 
   @Nested
@@ -240,7 +235,7 @@ final class MatchmakingCodecTest {
     REQUEST_CODEC.encode(new MatchmakingRequest.GameStarted(sampleSession()), out);
     MatchmakingRequest.GameStarted decodedStarted =
         (MatchmakingRequest.GameStarted) REQUEST_CODEC.decode(ByteBuffer.wrap(out.toByteArray()));
-    assertEquals("Chief⚔", decodedStarted.gameSession().getParticipants()[0].nick());
-    assertEquals("Rival", decodedStarted.gameSession().getParticipants()[1].nick());
+    assertEquals("Chief⚔", decodedStarted.gameSession().participants().get(0).nick());
+    assertEquals("Rival", decodedStarted.gameSession().participants().get(1).nick());
   }
 }

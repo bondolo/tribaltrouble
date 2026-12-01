@@ -133,8 +133,8 @@ final class Client {
       updateProfile(new Profile(username, 0, 0, 0, 0, revision));
     }
     if (active_profile != null) {
-      server.putActiveClient(active_profile.getNick(), this);
-      DBInterface.profileOnline(active_profile.getNick());
+      server.putActiveClient(active_profile.nick(), this);
+      DBInterface.profileOnline(active_profile.nick());
       server.joinStandardChatRoom(this);
     }
   }
@@ -167,7 +167,7 @@ final class Client {
 
   private void logPriority(String other_nick, int priority) {
     if (current_session != null && active_profile != null && server.getActiveClient(other_nick) != null) {
-      DBInterface.logPriority(current_session.getDatabaseID(), active_profile.getNick(), other_nick, priority);
+      DBInterface.logPriority(current_session.getDatabaseID(), active_profile.nick(), other_nick, priority);
     }
   }
 
@@ -179,7 +179,7 @@ final class Client {
 
   void updateProfile() {
     if (!guest && active_profile != null) {
-      updateProfile(active_profile.getNick());
+      updateProfile(active_profile.nick());
     }
   }
 
@@ -248,20 +248,21 @@ final class Client {
   }
 
   private void gameStartedNotify(GameSession game_session) {
-    if (game_session.getParticipants().length == 0) {
+    if (game_session.participants().isEmpty()) {
       MatchmakingServer.getLogger().warning("Invalid GameSession received from " + getUsername());
       return;
     }
-    Participant[] participants = game_session.getParticipants();
+    List<Participant> participants = game_session.participants();
     int database_id = -1;
-    for (int i = 0; i < participants.length; i++) {
-      Client client = server.getClientFromID(participants[i].matchId());
+    for (int i = 0; i < participants.size(); i++) {
+      Participant participant = participants.get(i);
+      Client client = server.getClientFromID(participant.matchId());
       if (client == null) {
         MatchmakingServer.getLogger().warning("Invalid participant in GameSession from " + getUsername());
         break;
       }
       Profile p = client.getProfile();
-      if (p == null || !p.getNick().equals(participants[i].nick())) {
+      if (p == null || !p.nick().equals(participant.nick())) {
         MatchmakingServer.getLogger()
             .warning(
                 "Invalid nickparticipant in GameSession from "
@@ -275,7 +276,7 @@ final class Client {
         database_id = client.getCurrentGameId();
       }
       TimestampedGameSession client_session = client.getGameSession();
-      if (client_session != null && client_session.getSession().getID() == game_session.getID()) {
+      if (client_session != null && client_session.getSession().sessionId() == game_session.sessionId()) {
         if (!client_session.getSession().equals(game_session)) {
           MatchmakingServer.getLogger()
               .warning("GameSession from " + getUsername() + " does not match the one from " + client.getUsername());
@@ -286,12 +287,12 @@ final class Client {
               .warning(
                   getUsername()
                       + " joined session "
-                      + Integer.toHexString(game_session.getID())
+                      + Integer.toHexString(game_session.sessionId())
                       + " too late or seat already taken");
           break;
         }
         MatchmakingServer.getLogger()
-            .info("GameSession " + Integer.toHexString(game_session.getID()) + " joined by " + getUsername());
+            .info("GameSession " + Integer.toHexString(game_session.sessionId()) + " joined by " + getUsername());
         setGameSession(client_session);
         return;
       }
@@ -301,7 +302,7 @@ final class Client {
             "Game "
                 + database_id
                 + ": New GameSession "
-                + Integer.toHexString(game_session.getID())
+                + Integer.toHexString(game_session.sessionId())
                 + " started by "
                 + getUsername());
     TimestampedGameSession new_session = new TimestampedGameSession(game_session, database_id);
@@ -320,7 +321,7 @@ final class Client {
     current_session = t;
     int database_id = t != null ? t.getDatabaseID() : -1;
     if (active_profile != null) {
-      DBInterface.profileSetGame(active_profile.getNick(), database_id);
+      DBInterface.profileSetGame(active_profile.nick(), database_id);
     }
     if (current_room != null) {
       current_room.sendUsers();
@@ -462,8 +463,8 @@ final class Client {
     leaveRoom();
     unregisterGame();
     if (active_profile != null) {
-      server.removeActiveClient(active_profile.getNick());
-      DBInterface.profileOffline(active_profile.getNick());
+      server.removeActiveClient(active_profile.nick());
+      DBInterface.profileOffline(active_profile.nick());
       active_profile = null;
     }
   }
@@ -516,11 +517,10 @@ final class Client {
       current_game = game;
       server.registerGameHost(this);
       MatchmakingServer.getLogger().info("Game registered, name = " + current_game.name());
-      current_game_id = DBInterface.createGame(game, active_profile.getNick());
+      current_game_id = DBInterface.createGame(game, active_profile.nick());
 
       if (current_room != null) {
-        String formattedMessage =
-            active_profile.getNick() + " has created a game called \"" + current_game.name() + "\".";
+        String formattedMessage = active_profile.nick() + " has created a game called \"" + current_game.name() + "\".";
         server.getChatLogger().info(formattedMessage);
         current_room.sendMessage("Server", formattedMessage);
       }
@@ -535,7 +535,7 @@ final class Client {
       current_game = null;
       current_game_id = -1;
       if (active_profile != null) {
-        DBInterface.dropGame(active_profile.getNick());
+        DBInterface.dropGame(active_profile.nick());
       }
     }
   }
@@ -545,7 +545,7 @@ final class Client {
       if (current_room == null && ChatRoom.isNameValid(room_name)) {
         ChatRoom room = server.getOrCreateChatRoom(room_name);
         if (room.join(this)) {
-          MatchmakingServer.getLogger().info(active_profile.getNick() + " joined chat room, name = " + room.getName());
+          MatchmakingServer.getLogger().info(active_profile.nick() + " joined chat room, name = " + room.getName());
           current_room = room;
           send(new MatchmakingResponse.JoiningChatRoom(current_room.getName()));
           send(
@@ -569,10 +569,10 @@ final class Client {
       }
       Client client = server.getActiveClient(nick);
       if (client != null) {
-        server.getChatLogger().info("To " + nick + ": " + formatChat(active_profile.getNick(), msg));
-        client.send(new MatchmakingResponse.PrivateMessage(active_profile.getNick(), msg));
+        server.getChatLogger().info("To " + nick + ": " + formatChat(active_profile.nick(), msg));
+        client.send(new MatchmakingResponse.PrivateMessage(active_profile.nick(), msg));
         if (client != this) {
-          send(new MatchmakingResponse.PrivateMessage(active_profile.getNick(), msg));
+          send(new MatchmakingResponse.PrivateMessage(active_profile.nick(), msg));
         }
       } else {
         send(new MatchmakingResponse.ErrorResponse(MatchmakingError.CHAT_NO_SUCH_NICK));
@@ -604,9 +604,9 @@ final class Client {
         send(new MatchmakingResponse.PrivateMessage("Server", "Sorry, only registered users are able to chat."));
         return;
       }
-      String formattedMessage = formatChat(active_profile.getNick(), msg);
+      String formattedMessage = formatChat(active_profile.nick(), msg);
       server.getChatLogger().info(formattedMessage);
-      current_room.sendMessage(active_profile.getNick(), msg);
+      current_room.sendMessage(active_profile.nick(), msg);
     }
   }
 

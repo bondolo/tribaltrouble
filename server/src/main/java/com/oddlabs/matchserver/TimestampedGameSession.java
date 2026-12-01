@@ -5,6 +5,7 @@ import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.matchmaking.Participant;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.stream.Collectors;
 
 /// Game session tracker recording start/end timestamps and participant outcomes.
@@ -50,12 +51,11 @@ public final class TimestampedGameSession {
   public TimestampedGameSession(GameSession session, int database_id) {
     this.session = session;
     this.database_id = database_id;
-    int num_participants = session.getParticipants().length;
+    int num_participants = session.participants().size();
     participant_state = new int[num_participants];
     last_status = new int[num_participants];
     this.create_timestamp = System.currentTimeMillis();
-    String nicks =
-        Arrays.stream(session.getParticipants()).map(Participant::nick).collect(Collectors.joining(" ", " ", " "));
+    String nicks = session.participants().stream().map(Participant::nick).collect(Collectors.joining(" ", " ", " "));
     MatchmakingServer.getLogger().info("Game " + database_id + " created. [" + nicks + "] " + getParticipantStates());
   }
 
@@ -79,7 +79,7 @@ public final class TimestampedGameSession {
     int index = findIndex(server, client);
 
     if (index != -1 && participant_state[index] == PARTICIPANT_UNKNOWN) {
-      Participant[] participants = session.getParticipants();
+      List<Participant> participants = session.participants();
       participant_state[index] = PARTICIPANT_JOINED;
       MatchmakingServer.getLogger().info("Game " + database_id + ": joined " + getParticipantStates());
 
@@ -92,9 +92,9 @@ public final class TimestampedGameSession {
 
         // saving rated player info (someone could lose and delete a profile before the game ends)
         all_5_wins = true;
-        player_ratings = new int[participants.length];
-        for (int i = 0; i < participants.length; i++) {
-          String nick = participants[i].nick();
+        player_ratings = new int[participants.size()];
+        for (int i = 0; i < participants.size(); i++) {
+          String nick = participants.get(i).nick();
           try {
             if (DBInterface.getWins(nick) < GameSession.MIN_WINS_FOR_RANKING) all_5_wins = false;
           } catch (SQLException e) {
@@ -102,7 +102,7 @@ public final class TimestampedGameSession {
             return true;
           }
           try {
-            player_ratings[i] = DBInterface.getRating(participants[i].nick());
+            player_ratings[i] = DBInterface.getRating(nick);
           } catch (SQLException e) {
             throw new RuntimeException("Could you find rating for nick=" + nick + " e=" + e);
           }
@@ -122,7 +122,7 @@ public final class TimestampedGameSession {
   }
 
   public void updateGameStatus(int tick, int[] status) {
-    if (status.length != session.getParticipants().length || game_state != GAME_ALL_JOINED) return;
+    if (status.length != session.participants().size() || game_state != GAME_ALL_JOINED) return;
     if (last_status != null) {
       if (tick > last_tick) {
         last_tick = tick;
@@ -163,8 +163,8 @@ public final class TimestampedGameSession {
 
   private int[] getTeamScores(int[] status) {
     int[] team_score = new int[MatchmakingConstants.MAX_PLAYERS];
-    Participant[] participants = session.getParticipants();
-    for (int i = 0; i < participants.length; i++) team_score[participants[i].team()] += status[i];
+    List<Participant> participants = session.participants();
+    for (int i = 0; i < participants.size(); i++) team_score[participants.get(i).team()] += status[i];
     return team_score;
   }
 
@@ -217,9 +217,9 @@ public final class TimestampedGameSession {
   }
 
   private int findIndex(MatchmakingServer server, Client client) {
-    Participant[] participants = session.getParticipants();
-    for (int i = 0; i < participants.length; i++) {
-      Client search_client = server.getClientFromID(participants[i].matchId());
+    List<Participant> participants = session.participants();
+    for (int i = 0; i < participants.size(); i++) {
+      Client search_client = server.getClientFromID(participants.get(i).matchId());
       if (search_client == client) return i;
     }
     return -1;
@@ -242,12 +242,12 @@ public final class TimestampedGameSession {
   }
 
   private void evaluateGame(MatchmakingServer server) {
-    Participant[] participants = session.getParticipants();
+    List<Participant> participants = session.participants();
     int[] team_sizes = new int[MatchmakingConstants.MAX_PLAYERS];
     int[] team_done = new int[MatchmakingConstants.MAX_PLAYERS];
     int[] team_result = new int[MatchmakingConstants.MAX_PLAYERS];
-    for (int i = 0; i < participants.length; i++) {
-      int team = participants[i].team();
+    for (int i = 0; i < participants.size(); i++) {
+      int team = participants.get(i).team();
       int state = participant_state[i];
       team_sizes[team]++;
       if (state == PARTICIPANT_QUIT || state == PARTICIPANT_LOST || state == PARTICIPANT_WON) {
@@ -294,12 +294,13 @@ public final class TimestampedGameSession {
           else team_result[i] = TEAM_LOST;
       } else {
         // someone cheated - everyone gets an invalid_game
-        for (int i = 0; i < participants.length; i++) {
-          String nick = participants[i].nick();
+        for (int i = 0; i < participants.size(); i++) {
+          Participant participant = participants.get(i);
+          String nick = participant.nick();
           MatchmakingServer.getLogger()
               .warning("Game " + database_id + ". " + nick + " ended invalid game " + getParticipantStates());
           DBInterface.increaseInvalidGames(nick);
-          Client client = server.getClientFromID(participants[i].matchId());
+          Client client = server.getClientFromID(participant.matchId());
           if (client != null) client.updateProfile();
         }
         MatchmakingServer.getLogger()
@@ -325,10 +326,11 @@ public final class TimestampedGameSession {
   }
 
   private void teamWon(MatchmakingServer server, int[] team_result) {
-    Participant[] participants = session.getParticipants();
-    for (int i = 0; i < participants.length; i++) {
-      String nick = participants[i].nick();
-      int team = participants[i].team();
+    List<Participant> participants = session.participants();
+    for (int i = 0; i < participants.size(); i++) {
+      Participant participant = participants.get(i);
+      String nick = participant.nick();
+      int team = participant.team();
       if (team_result[team] == TEAM_WON) {
         MatchmakingServer.getLogger().info("Game " + database_id + ". " + nick + " won game");
         DBInterface.increaseWins(nick);
@@ -336,32 +338,33 @@ public final class TimestampedGameSession {
         MatchmakingServer.getLogger().info("Game " + database_id + ". " + nick + " lost game");
         DBInterface.increaseLosses(nick);
       }
-      Client client = server.getClientFromID(participants[i].matchId());
+      Client client = server.getClientFromID(participant.matchId());
       if (client != null) client.updateProfile();
     }
-    if (session.isRated() && all_5_wins) rerateParticipants(server, team_result);
+    if (session.rated() && all_5_wins) rerateParticipants(server, team_result);
   }
 
   private void rerateParticipants(MatchmakingServer server, int[] team_result) {
-    Participant[] participants = session.getParticipants();
-    int[] player_teams = new int[participants.length];
+    List<Participant> participants = session.participants();
+    int[] player_teams = new int[participants.size()];
 
-    for (int i = 0; i < participants.length; i++) {
-      int team = participants[i].team();
+    for (int i = 0; i < participants.size(); i++) {
+      int team = participants.get(i).team();
       assert team < 2 : "Participant on team " + team;
       player_teams[i] = team;
     }
     int[][] points = GameSession.calculateMatchPoints(player_ratings, player_teams);
-    for (int i = 0; i < participants.length; i++) {
-      String nick = participants[i].nick();
+    for (int i = 0; i < participants.size(); i++) {
+      Participant participant = participants.get(i);
+      String nick = participant.nick();
       int dpoints;
       if (team_result[player_teams[i]] == TEAM_WON) dpoints = points[i][GameSession.WIN];
       else dpoints = points[i][GameSession.LOSE];
 
       MatchmakingServer.getLogger().info("Game " + database_id + ". " + nick + " rating change was " + dpoints);
-      DBInterface.updateRating(participants[i].nick(), dpoints);
+      DBInterface.updateRating(nick, dpoints);
 
-      Client client = server.getClientFromID(participants[i].matchId());
+      Client client = server.getClientFromID(participant.matchId());
       if (client != null) client.updateProfile();
     }
   }

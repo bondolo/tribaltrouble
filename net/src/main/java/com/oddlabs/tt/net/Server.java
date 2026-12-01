@@ -312,9 +312,9 @@ public final class Server implements ConnectionListenerInterface {
     Profile profile = matchmaking_client != null ? matchmaking_client.getProfile() : null;
     String name =
         profile != null
-            ? profile.getNick()
+            ? profile.nick()
             : Utils.getBundleString(ResourceBundle.getBundle(MatchmakingClient.class.getName()), "player");
-    int rating = profile != null ? profile.getRating() : 0;
+    int rating = profile != null ? profile.rating() : 0;
     Integer hostId =
         matchmaking_client != null && matchmaking_client.getLocalAddress() != null
             ? matchmaking_client.getLocalAddress().hostId()
@@ -329,7 +329,7 @@ public final class Server implements ConnectionListenerInterface {
     short availableSlot = locateAvailableSlot();
     if (!negotiating
         || availableSlot == -1
-        || (game != null && game.rated() && identifier.profile().getWins() < GameSession.MIN_WINS_FOR_RANKING)) {
+        || (game != null && game.rated() && identifier.profile().wins() < GameSession.MIN_WINS_FOR_RANKING)) {
       logger.info(() ->
           "Rejecting incoming tunnel: negotiating="
               + negotiating
@@ -344,10 +344,7 @@ public final class Server implements ConnectionListenerInterface {
     }
     PlayerSlot playerSlot =
         initializeHumanSlot(
-            availableSlot,
-            identifier.profile().getNick(),
-            identifier.profile().getRating(),
-            identifier.address().hostId());
+            availableSlot, identifier.profile().nick(), identifier.profile().rating(), identifier.address().hostId());
     var channel = tunnelled_listener.accept(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
     acceptClientChannel(channel, playerSlot, availableSlot);
   }

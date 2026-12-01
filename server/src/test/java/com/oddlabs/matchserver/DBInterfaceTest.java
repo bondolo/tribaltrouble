@@ -109,12 +109,12 @@ final class DBInterfaceTest {
 
     Profile[] profiles = DBInterface.getProfiles("david", 1116);
     assertEquals(1, profiles.length);
-    assertEquals("DaveHero", profiles[0].getNick());
+    assertEquals("DaveHero", profiles[0].nick());
 
     Profile profile = DBInterface.getProfile("david", "DaveHero", 1116);
     assertNotNull(profile);
-    assertEquals("DaveHero", profile.getNick());
-    assertEquals(1000, profile.getRating());
+    assertEquals("DaveHero", profile.nick());
+    assertEquals(1000, profile.rating());
   }
 
   @Test

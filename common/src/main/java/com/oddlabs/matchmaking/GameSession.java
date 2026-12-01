@@ -1,36 +1,19 @@
 package com.oddlabs.matchmaking;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.micronaut.serde.annotation.Serdeable;
-import java.util.Arrays;
-import java.util.Objects;
-import org.jspecify.annotations.Nullable;
+import java.util.List;
 
 /// Matchmaking game session descriptor tracking session ID, participants, rated status, and Elo scoring.
 @Serdeable
-public final class GameSession {
+public record GameSession(int sessionId, List<Participant> participants, boolean rated) {
 
   public static final int MIN_WINS_FOR_RANKING = 5;
 
   public static final int WIN = 0;
   public static final int LOSE = 1;
 
-  private final int session_id;
-  private final Participant[] participants;
-  private final boolean rated;
-
-  @JsonCreator
-  public GameSession(
-      @JsonProperty("sessionId") int session_id,
-      @JsonProperty("participants") Participant[] participants,
-      @JsonProperty("rated") boolean rated) {
-    this.session_id = session_id;
-    this.participants = Objects.requireNonNull(participants, "participants");
-    for (Participant p : participants) {
-      Objects.requireNonNull(p, "participant");
-    }
-    this.rated = rated;
+  public GameSession {
+    participants = List.copyOf(participants);
   }
 
   private boolean validateTeams() {
@@ -46,36 +29,10 @@ public final class GameSession {
     return team_count >= MatchmakingConstants.MIN_PLAYERS;
   }
 
-  @Override
-  public int hashCode() {
-    return session_id;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    if (!(other instanceof GameSession other_game)) return false;
-    return other_game.session_id == session_id
-        && Arrays.equals(other_game.participants, participants)
-        && rated == other_game.rated;
-  }
-
   public boolean validate() {
-    return participants.length <= MatchmakingConstants.MAX_PLAYERS
-        && participants.length >= MatchmakingConstants.MIN_PLAYERS
+    return participants.size() <= MatchmakingConstants.MAX_PLAYERS
+        && participants.size() >= MatchmakingConstants.MIN_PLAYERS
         && validateTeams();
-  }
-
-  @JsonProperty("sessionId")
-  public int getID() {
-    return session_id;
-  }
-
-  public Participant[] getParticipants() {
-    return participants;
-  }
-
-  public boolean isRated() {
-    return rated;
   }
 
   public static int[][] calculateMatchPoints(int[] player_ratings, int[] player_teams) {

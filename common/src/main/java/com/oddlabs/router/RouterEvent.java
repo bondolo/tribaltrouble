@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.oddlabs.net.SerdePayload;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 
 /// Sealed hierarchy of frames sent from the lockstep [Router] to connected clients.
 @Serdeable
@@ -26,11 +27,19 @@ public sealed interface RouterEvent
 
   @Serdeable
   @JsonTypeName("ReceiveGameStatePayload")
-  record ReceiveGameStatePayload(int clientId, int millis, SerdePayload payload) implements RouterEvent {}
+  record ReceiveGameStatePayload(int clientId, int millis, SerdePayload payload) implements RouterEvent {
+    public ReceiveGameStatePayload {
+      Objects.requireNonNull(payload, "payload");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("ReceivePeerPayload")
-  record ReceivePeerPayload(int clientId, SerdePayload payload) implements RouterEvent {}
+  record ReceivePeerPayload(int clientId, SerdePayload payload) implements RouterEvent {
+    public ReceivePeerPayload {
+      Objects.requireNonNull(payload, "payload");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("PlayerDisconnected")

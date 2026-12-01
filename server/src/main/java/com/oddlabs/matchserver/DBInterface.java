@@ -308,11 +308,11 @@ public final class DBInterface {
                     + "VALUES (?, ?, ?, ?, ?, ?)");
         try {
           stmt.setInt(1, reg_id);
-          stmt.setString(2, profile.getNick());
-          stmt.setInt(3, profile.getRating());
-          stmt.setInt(4, profile.getWins());
-          stmt.setInt(5, profile.getLosses());
-          stmt.setInt(6, profile.getInvalid());
+          stmt.setString(2, profile.nick());
+          stmt.setInt(3, profile.rating());
+          stmt.setInt(4, profile.wins());
+          stmt.setInt(5, profile.losses());
+          stmt.setInt(6, profile.invalid());
           int row_count = stmt.executeUpdate();
           assert row_count == 1 : row_count;
         } finally {
@@ -559,9 +559,9 @@ public final class DBInterface {
 
   public static void startGame(TimestampedGameSession tgs, MatchmakingServer server) {
     GameSession session = tgs.getSession();
-    Participant[] participants = session.getParticipants();
+    List<Participant> participants = session.participants();
     String participant_sql = "";
-    for (int i = 0; i < participants.length; i++)
+    for (int i = 0; i < participants.size(); i++)
       participant_sql =
           participant_sql
               + "player"
@@ -577,20 +577,21 @@ public final class DBInterface {
           DBUtils.createStatement("UPDATE games SET " + participant_sql + "time_start = ?, status = ? WHERE id = ?");
       try {
         int index = 1;
-        for (int i = 0; i < participants.length; i++) {
+        for (int i = 0; i < participants.size(); i++) {
+          Participant participant = participants.get(i);
           String nick = "Unknown";
-          Client client = server.getClientFromID(participants[i].matchId());
+          Client client = server.getClientFromID(participant.matchId());
           if (client != null) {
             Profile profile = client.getProfile();
             if (profile != null) {
-              nick = profile.getNick();
+              nick = profile.nick();
             }
           }
           stmt.setString(index++, nick);
-          if (participants[i].faction() == 0) stmt.setString(index++, "N");
+          if (participant.faction() == 0) stmt.setString(index++, "N");
           else stmt.setString(index++, "V");
 
-          stmt.setInt(index++, participants[i].team());
+          stmt.setInt(index++, participant.team());
         }
         stmt.setTimestamp(index++, new Timestamp(System.currentTimeMillis()));
         stmt.setString(index++, "started");
@@ -606,7 +607,7 @@ public final class DBInterface {
 
   public static void endGame(TimestampedGameSession tgs, long end_time, int winner) {
     GameSession session = tgs.getSession();
-    Participant[] participants = session.getParticipants();
+    List<Participant> participants = session.participants();
 
     try {
       PreparedStatement stmt =

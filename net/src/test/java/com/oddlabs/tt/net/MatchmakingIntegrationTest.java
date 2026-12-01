@@ -286,7 +286,7 @@ final class MatchmakingIntegrationTest {
       host.requestProfiles();
       tickUntil(selector, () -> !matchmakingListener.profileLists.isEmpty());
       assertEquals(1, matchmakingListener.profileLists.getFirst().size());
-      assertEquals("HostHero", matchmakingListener.profileLists.getFirst().getFirst().getNick());
+      assertEquals("HostHero", matchmakingListener.profileLists.getFirst().getFirst().nick());
 
       host.setProfile("HostHero");
       tickUntil(
@@ -421,10 +421,9 @@ final class MatchmakingIntegrationTest {
       GameSession session =
           new GameSession(
               123456,
-              new Participant[] {
-                new Participant(winnerAddress.hostId(), "GameWinner", 0, 0),
-                new Participant(loserAddress.hostId(), "GameLoser", 1, 1)
-              },
+              List.of(
+                  new Participant(winnerAddress.hostId(), "GameWinner", 0, 0),
+                  new Participant(loserAddress.hostId(), "GameLoser", 1, 1)),
               false);
       assertTrue(session.validate());
 
@@ -458,9 +457,9 @@ final class MatchmakingIntegrationTest {
           selector,
           () ->
               winner.getProfile() != null
-                  && winner.getProfile().getWins() == GameSession.MIN_WINS_FOR_RANKING + 1
+                  && winner.getProfile().wins() == GameSession.MIN_WINS_FOR_RANKING + 1
                   && loser.getProfile() != null
-                  && loser.getProfile().getLosses() == 1);
+                  && loser.getProfile().losses() == 1);
       GameDatabaseState completedState = Objects.requireNonNull(readGameDatabaseState("Lifecycle Match"));
       assertEquals("completed", completedState.status());
       assertEquals(0, completedState.winner());

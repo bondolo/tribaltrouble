@@ -79,7 +79,7 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
             new SessionID(session_id),
             screenManager);
     if (initial_action != null) initial_action.run(viewer);
-    Participant[] participants = getParticipants(viewer, playerSlots);
+    List<Participant> participants = getParticipants(viewer, playerSlots);
     if (peer.getNetwork().getMatchmakingClient().isConnected()) {
       GameSession game_session = new GameSession(session_id, participants, ingame_info.isRated());
       peer.getNetwork().getMatchmakingClient().notifyGameStarted(game_session);
@@ -87,7 +87,7 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
     return new DefaultScreen(gui_root, viewer.getRenderer());
   }
 
-  private static Participant[] getParticipants(WorldViewer viewer, List<PlayerSlot> playerSlots) {
+  private static List<Participant> getParticipants(WorldViewer viewer, List<PlayerSlot> playerSlots) {
     List<Player> players = viewer.getWorld().getPlayers();
     return IntStream.range(0, players.size())
         .filter(i -> playerSlots.get(i).getType() == SlotType.HUMAN)
@@ -101,6 +101,6 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
               player.getPlayerInfo().team(),
               player.getPlayerInfo().tribe().ordinal());
         })
-        .toArray(Participant[]::new);
+        .toList();
   }
 }

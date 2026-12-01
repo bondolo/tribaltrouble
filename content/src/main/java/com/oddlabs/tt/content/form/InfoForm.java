@@ -37,27 +37,27 @@ public final class InfoForm extends Form {
     Group values = new Group(guiRoot);
 
     Label label_name = new Label(i18n("name"), editFont);
-    Label label_name_value = new Label(profile.getNick(), editFont);
+    Label label_name_value = new Label(profile.nick(), editFont);
     types.addChild(label_name);
     values.addChild(label_name_value);
 
     Label label_rating = new Label(i18n("rating"), editFont);
-    Label label_rating_value = new Label("" + profile.getRating(), editFont);
+    Label label_rating_value = new Label("" + profile.rating(), editFont);
     types.addChild(label_rating);
     values.addChild(label_rating_value);
 
     Label label_wins = new Label(i18n("wins"), editFont);
-    Label label_wins_value = new Label("" + profile.getWins(), editFont);
+    Label label_wins_value = new Label("" + profile.wins(), editFont);
     types.addChild(label_wins);
     values.addChild(label_wins_value);
 
     Label label_losses = new Label(i18n("losses"), editFont);
-    Label label_losses_value = new Label("" + profile.getLosses(), editFont);
+    Label label_losses_value = new Label("" + profile.losses(), editFont);
     types.addChild(label_losses);
     values.addChild(label_losses_value);
 
     Label label_invalid = new Label(i18n("invalid"), editFont);
-    Label label_invalid_value = new Label("" + profile.getInvalid(), editFont);
+    Label label_invalid_value = new Label("" + profile.invalid(), editFont);
     types.addChild(label_invalid);
     values.addChild(label_invalid_value);
 
