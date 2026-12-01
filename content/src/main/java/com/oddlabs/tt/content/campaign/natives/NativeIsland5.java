@@ -38,10 +38,7 @@ final class NativeIsland5 extends Island {
     // gametype, owner, game, meters_per_world, hills, vegetation_amount, supplies_amount, seed, speed, map_code
     GameNetwork game_network =
         startNewGame(gui_root, 512, Terrain.VIKING, 1f, 1f, 1f, 4, 5, NativeCampaign.MAX_UNITS, ai_names);
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
+    game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -63,12 +60,9 @@ final class NativeIsland5 extends Island {
           case Difficulty.HARD -> 25;
           default -> throw new IllegalArgumentException();
         };
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.HARD);
+    game_network.getClient().setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, ai_peons, 0, 0, 0));
-    game_network.getClient().getServerInterface().startServer();
+    game_network.getClient().startServer();
   }
 
   @Override

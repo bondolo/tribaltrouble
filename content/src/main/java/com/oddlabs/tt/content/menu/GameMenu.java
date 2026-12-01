@@ -253,19 +253,16 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
             || team_changed
             || ready_changed) {
           if (player_slot == local_player_slot) {
-            game_network
-                .getClient()
-                .getServerInterface()
-                .setPlayerSlot(player_slot, SlotType.HUMAN, tribe, team, ready, AIDifficulty.NONE);
+            game_network.getClient().setPlayerSlot(player_slot, SlotType.HUMAN, tribe, team, ready, AIDifficulty.NONE);
           } else {
-            game_network.getClient().getServerInterface().resetSlotState(player_slot, true);
+            game_network.getClient().resetSlotState(player_slot, true);
           }
         }
       }
       case CLOSED -> {
         if (player.getType() != SlotType.CLOSED || tribe_changed || team_changed) {
           slot_button.getMenu().getItem(SlotOption.OPEN.ordinal()).ifPresent(pi -> pi.setLabelString(i18n("open")));
-          game_network.getClient().getServerInterface().resetSlotState(player_slot, false);
+          game_network.getClient().resetSlotState(player_slot, false);
         }
       }
       case COMPUTER_EASY, COMPUTER_NORMAL, COMPUTER_HARD -> {
@@ -277,10 +274,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
             team = player_slot;
             tribe = Tribe.values()[ThreadLocalRandom.current().nextInt(Tribe.values().length)];
           }
-          game_network
-              .getClient()
-              .getServerInterface()
-              .setPlayerSlot(player_slot, SlotType.AI, tribe, team, true, option.getAIDifficulty());
+          game_network.getClient().setPlayerSlot(player_slot, SlotType.AI, tribe, team, true, option.getAIDifficulty());
         }
       }
     }
@@ -604,7 +598,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         String err_msg = i18n("min_teams", Integer.toString(MIN_TEAMS));
         gui_root.addModalForm(new MessageForm(gui_root, err_msg));
       } else {
-        game_network.getClient().getServerInterface().startServer();
+        game_network.getClient().startServer();
       }
     }
   }
@@ -617,7 +611,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
         chat_line.clear();
         var matchmakingClient = peer.getNetwork().getMatchmakingClient();
         if (!ChatCommand.filterCommand(gui_root.getInfoPrinter(), matchmakingClient, chat))
-          game_network.getClient().getServerInterface().chat(chat);
+          game_network.getClient().chat(chat);
       }
     }
   }

@@ -49,10 +49,7 @@ final class NativeIsland4 extends Island {
     String[] ai_names = IntStream.range(0, 6).mapToObj(i -> i18n("name" + i)).toArray(String[]::new);
     var game_network =
         startNewGame(gui_root, 512, Terrain.VIKING, .8f, .8f, .8f, 19 * 19, 4, NativeCampaign.MAX_UNITS, ai_names);
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
+    game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -62,17 +59,11 @@ final class NativeIsland4 extends Island {
                 0, // getCampaign().getState().getNumRockWarriors(),
                 0, // getCampaign().getState().getNumIronWarriors(),
                 0)); // getCampaign().getState().getNumRubberWarriors()));
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(1, SlotType.AI, Tribe.NATIVES, 0, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+    game_network.getClient().setPlayerSlot(1, SlotType.AI, Tribe.NATIVES, 0, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
+    game_network.getClient().setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 10, 30, 0));
-    game_network.getClient().getServerInterface().startServer();
+    game_network.getClient().startServer();
   }
 
   @Override

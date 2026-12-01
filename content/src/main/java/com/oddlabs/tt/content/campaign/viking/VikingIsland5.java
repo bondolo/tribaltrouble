@@ -40,10 +40,7 @@ final class VikingIsland5 extends Island {
     // gametype, owner, game, meters_per_world, hills, vegetation_amount, supplies_amount, seed, speed, map_code
     GameNetwork game_network =
         startNewGame(gui_root, 512, Terrain.NATIVE, .85f, 1f, .9f, 89864, 5, VikingCampaign.MAX_UNITS, ai_names);
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
+    game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -57,10 +54,7 @@ final class VikingIsland5 extends Island {
                 getCampaign().getState().getNumRockWarriors(),
                 getCampaign().getState().getNumIronWarriors(),
                 getCampaign().getState().getNumRubberWarriors()));
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 0, true, AIDifficulty.HARD);
+    game_network.getClient().setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 0, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 25, 5, 0, 0));
 
     int ai_peons =
@@ -70,17 +64,11 @@ final class VikingIsland5 extends Island {
           case Difficulty.HARD -> 25;
           default -> throw new IllegalArgumentException();
         };
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.HARD);
+    game_network.getClient().setPlayerSlot(2, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(3, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.HARD);
+    game_network.getClient().setPlayerSlot(3, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(3, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
-    game_network.getClient().getServerInterface().startServer();
+    game_network.getClient().startServer();
   }
 
   @Override

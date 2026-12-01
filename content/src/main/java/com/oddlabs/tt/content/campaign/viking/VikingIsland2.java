@@ -40,10 +40,7 @@ final class VikingIsland2 extends Island {
     String[] ai_names = IntStream.range(0, 6).mapToObj(i -> i18n("name" + i)).toArray(String[]::new);
     GameNetwork game_network =
         startNewGame(gui_root, 256, Terrain.NATIVE, .65f, 1f, .7f, 447363, 2, VikingCampaign.MAX_UNITS, ai_names);
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
+    game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -57,10 +54,7 @@ final class VikingIsland2 extends Island {
                 getCampaign().getState().getNumRockWarriors(),
                 getCampaign().getState().getNumIronWarriors(),
                 getCampaign().getState().getNumRubberWarriors()));
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
+    game_network.getClient().setPlayerSlot(2, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
     int ai_units =
         switch (getCampaign().getState().getDifficulty()) {
           case Difficulty.EASY -> 10;
@@ -69,7 +63,7 @@ final class VikingIsland2 extends Island {
           default -> throw new IllegalArgumentException();
         };
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 0, 0, ai_units));
-    game_network.getClient().getServerInterface().startServer();
+    game_network.getClient().startServer();
   }
 
   @Override

@@ -72,7 +72,7 @@ public final class ConnectingForm extends Form implements ConfigurationListener 
     Tribe tribe = Tribe.values()[ThreadLocalRandom.current().nextInt(Tribe.values().length)];
     int team = player_slot;
     if (game.isRated()) team = player_slot % 2;
-    client.getServerInterface().setPlayerSlot(player_slot, SlotType.HUMAN, tribe, team, false, AIDifficulty.NONE);
+    client.setPlayerSlot(player_slot, SlotType.HUMAN, tribe, team, false, AIDifficulty.NONE);
     remove();
     owner.createGameMenu(game_network, game, generator, player_slot);
   }

@@ -40,10 +40,7 @@ final class VikingIsland11 extends Island {
     // gametype, owner, game, meters_per_world, hills, vegetation_amount, supplies_amount, seed, speed, map_code
     GameNetwork game_network =
         startNewGame(gui_root, 256, Terrain.NATIVE, .75f, 1f, .85f, 83493473, 11, VikingCampaign.MAX_UNITS, ai_names);
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
+    game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -64,12 +61,9 @@ final class VikingIsland11 extends Island {
           case Difficulty.HARD -> 40;
           default -> throw new IllegalArgumentException();
         };
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.HARD);
+    game_network.getClient().setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 0, false, ai_peons, 0, 2, 0));
-    game_network.getClient().getServerInterface().startServer();
+    game_network.getClient().startServer();
   }
 
   @Override

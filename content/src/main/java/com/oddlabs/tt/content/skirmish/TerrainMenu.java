@@ -692,7 +692,6 @@ public final class TerrainMenu extends Group {
     } else {
       game_network
           .getClient()
-          .getServerInterface()
           .setPlayerSlot(
               0,
               SlotType.HUMAN,

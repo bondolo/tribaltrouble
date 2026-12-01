@@ -163,11 +163,8 @@ public final class TutorialForm extends Form {
             new TutorialAction(factory, ingame_info),
             Player.INITIAL_UNIT_COUNT,
             tutorial_num);
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
-    game_network.getClient().getServerInterface().startServer();
+    game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
+    game_network.getClient().startServer();
   }
 
   private static GameNetwork doStartNewGame(
@@ -243,17 +240,11 @@ public final class TutorialForm extends Form {
               new Tutorial(viewer, ingame_info, new SelectTowerTrigger(viewer.getLocalPlayer()));
             };
         var game_network = doStartNewGame(peer, gui_root, screenManager, ingame_info, action, 10, 4);
-        game_network
-            .getClient()
-            .getServerInterface()
-            .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.TOWER_TUTORIAL);
+        game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.TOWER_TUTORIAL);
         game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, false, 10, 0, 0, 0));
-        game_network
-            .getClient()
-            .getServerInterface()
-            .setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.TOWER_TUTORIAL);
+        game_network.getClient().setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.TOWER_TUTORIAL);
         game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
-        game_network.getClient().getServerInterface().startServer();
+        game_network.getClient().startServer();
       }
       case TUTORIAL_CHIEFTAIN -> {
         var ingame_info = new TutorialInGameInfo();
@@ -267,16 +258,10 @@ public final class TutorialForm extends Form {
                     (WorldViewer viewer) -> new BuildingChieftainTrigger(viewer.getLocalPlayer()), ingame_info),
                 Player.INITIAL_UNIT_COUNT,
                 5);
-        game_network
-            .getClient()
-            .getServerInterface()
-            .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
-        game_network
-            .getClient()
-            .getServerInterface()
-            .setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.CHIEFTAIN_TUTORIAL);
+        game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
+        game_network.getClient().setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.CHIEFTAIN_TUTORIAL);
         game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
-        game_network.getClient().getServerInterface().startServer();
+        game_network.getClient().startServer();
       }
       case TUTORIAL_BATTLE -> {
         var ingame_info = new TutorialInGameInfo();
@@ -289,16 +274,10 @@ public final class TutorialForm extends Form {
                 new TutorialAction((WorldViewer _) -> new TutorialOverTrigger(), ingame_info),
                 Player.INITIAL_UNIT_COUNT,
                 6);
-        game_network
-            .getClient()
-            .getServerInterface()
-            .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
-        game_network
-            .getClient()
-            .getServerInterface()
-            .setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.BATTLE_TUTORIAL);
+        game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
+        game_network.getClient().setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.BATTLE_TUTORIAL);
         game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 0, false, 0, 15, 0, 0));
-        game_network.getClient().getServerInterface().startServer();
+        game_network.getClient().startServer();
       }
       default -> throw new IllegalArgumentException("Unexpected tutorial number:" + tutorial_number);
     }

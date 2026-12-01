@@ -51,22 +51,13 @@ final class NativeIsland3 extends Island {
     // gametype, owner, game, meters_per_world, hills, vegetation_amount, supplies_amount, seed, speed, map_code
     GameNetwork game_network =
         startNewGame(gui_root, 512, Terrain.VIKING, 1f, 1f, 0f, 808208041, 3, NativeCampaign.MAX_UNITS, ai_names);
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
+    game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+    game_network.getClient().setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
-    game_network
-        .getClient()
-        .getServerInterface()
-        .setPlayerSlot(4, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
+    game_network.getClient().setPlayerSlot(4, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
     game_network.getClient().setUnitInfo(4, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
-    game_network.getClient().getServerInterface().startServer();
+    game_network.getClient().startServer();
   }
 
   @Override

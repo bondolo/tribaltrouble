@@ -10,10 +10,13 @@ import com.oddlabs.net.Connection;
 import com.oddlabs.net.ConnectionInterface;
 import com.oddlabs.net.IllegalARMIEventException;
 import com.oddlabs.net.NetworkSelector;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
+import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import com.oddlabs.util.Utils;
 import java.io.IOException;
@@ -82,8 +85,20 @@ public final class Client implements ARMIEventBroker, GameClientInterface, Conne
     this.unit_infos[slot] = unit_info;
   }
 
-  public GameServerInterface getServerInterface() {
-    return gameserver_interface;
+  public void resetSlotState(int slot, boolean open) {
+    gameserver_interface.resetSlotState(slot, open);
+  }
+
+  public void setPlayerSlot(int slot, SlotType type, Tribe tribe, int team, boolean ready, AIDifficulty ai_difficulty) {
+    gameserver_interface.setPlayerSlot(slot, type, tribe, team, ready, ai_difficulty);
+  }
+
+  public void startServer() {
+    gameserver_interface.startServer();
+  }
+
+  public void chat(String chat) {
+    gameserver_interface.chat(chat);
   }
 
   @Override

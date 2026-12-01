@@ -30,7 +30,7 @@ public record SkirmishSetup(
 
   /// Configures player and AI bot slots on the game network server interface and starts the server.
   public void startSkirmishServer(GameNetwork gameNetwork) {
-    var serverInterface = gameNetwork.getClient().getServerInterface();
+    var serverInterface = gameNetwork.getClient();
     for (SkirmishPlayerSlot slot : playerSlots) {
       if (slot.isHuman()) {
         serverInterface.setPlayerSlot(
