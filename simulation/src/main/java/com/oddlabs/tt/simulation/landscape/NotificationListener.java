@@ -1,5 +1,6 @@
 package com.oddlabs.tt.simulation.landscape;
 
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.Selectable;
@@ -33,7 +34,7 @@ public interface NotificationListener {
 
   default void onHeightEdited(int gridX, int gridY, float height) {}
 
-  default void gamespeedChanged(int speed) {}
+  default void gamespeedChanged(GameSpeed speed) {}
 
   default void playerGamespeedChanged() {}
 

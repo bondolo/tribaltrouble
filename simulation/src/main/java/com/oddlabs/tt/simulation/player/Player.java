@@ -1,7 +1,7 @@
 package com.oddlabs.tt.simulation.player;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -9,11 +9,11 @@ import com.oddlabs.tt.simulation.model.Army;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.MagicType;
-import com.oddlabs.tt.simulation.model.RaceInfo;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.SupplyContainer;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
+import com.oddlabs.tt.simulation.model.TribeInfo;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.BuildingSiteScanFilter;
@@ -80,7 +80,7 @@ public final class Player implements PlayerInterface {
 
   private float hit_bonus;
 
-  private int preferred_speed = World.GAMESPEED_DONTCARE;
+  private @Nullable GameSpeed preferred_speed = null;
   private @Nullable CommandRejectedListener command_rejected_listener = null;
 
   public Player(World world, PlayerConfig config, SpawnLocation startLocation) {
@@ -133,27 +133,25 @@ public final class Player implements PlayerInterface {
   }
 
   void applyChangePreferredGamespeed(int delta) {
-    int old_speed = getGamespeed();
-    int new_speed = Math.clamp(old_speed + delta, Game.GAMESPEED_PAUSE, Game.GAMESPEED_LUDICROUS);
-    applyPreferredGamespeed(new_speed);
+    GameSpeed[] speeds = GameSpeed.values();
+    int newSpeedIndex = Math.clamp(getGamespeed().ordinal() + delta, 0, speeds.length - 1);
+    applyPreferredGamespeed(speeds[newSpeedIndex]);
   }
 
-  void applyPreferredGamespeed(int speed) {
-    if (!World.isValidPreferredGamespeed(speed)) return;
+  void applyPreferredGamespeed(@Nullable GameSpeed speed) {
     if (preferred_speed != speed) {
-      int old_speed = preferred_speed;
+      @Nullable GameSpeed oldSpeed = preferred_speed;
       this.preferred_speed = speed;
-      if (World.isValidGamespeed(preferred_speed) && World.isValidGamespeed(old_speed))
-        world.getNotificationListener().playerGamespeedChanged();
+      if (oldSpeed != null && speed != null) world.getNotificationListener().playerGamespeedChanged();
       world.gamespeedChanged();
     }
   }
 
-  public int getGamespeed() {
-    return World.isValidGamespeed(preferred_speed) ? preferred_speed : world.getGamespeed();
+  public GameSpeed getGamespeed() {
+    return preferred_speed != null ? preferred_speed : world.getGamespeed();
   }
 
-  public int getPreferredGamespeed() {
+  public @Nullable GameSpeed getPreferredGamespeed() {
     return preferred_speed;
   }
 
@@ -258,7 +256,7 @@ public final class Player implements PlayerInterface {
   }
 
   public boolean canDoMagic(int magic_index) {
-    return canDoMagic(getRaceInfo().getMagicType(magic_index));
+    return canDoMagic(getTribeInfo().getMagicType(magic_index));
   }
 
   public boolean canExitTowers() {
@@ -296,12 +294,13 @@ public final class Player implements PlayerInterface {
 
   public Optional<Building> buildBuilding(BuildingType building_type, int grid_x, int grid_y) {
     BuildingSiteScanFilter filter =
-        new BuildingSiteScanFilter(world.getUnitGrid(), getRaceInfo().getBuildingTemplate(building_type), 40);
+        new BuildingSiteScanFilter(world.getUnitGrid(), getTribeInfo().getBuildingTemplate(building_type), 40);
     world.getUnitGrid().scan(filter, grid_x, grid_y);
     return filter
         .getSingleResult()
         .map(t -> {
-          Building b = new Building(this, getRaceInfo().getBuildingTemplate(building_type), t.getGridX(), t.getGridY());
+          Building b =
+              new Building(this, getTribeInfo().getBuildingTemplate(building_type), t.getGridX(), t.getGridY());
           b.place();
           b.repair(1000);
           return b;
@@ -309,7 +308,7 @@ public final class Player implements PlayerInterface {
   }
 
   /// Initializes starting entities for this player based on its configuration and spawn locations.
-  public void initializeStartingEntities(List<SpawnLocation> startingLocations, int initialGamespeed) {
+  public void initializeStartingEntities(List<SpawnLocation> startingLocations, GameSpeed initialGamespeed) {
     UnitInfo unitInfo = config.unitInfo();
     if (unitInfo == null) {
       return;
@@ -319,9 +318,9 @@ public final class Player implements PlayerInterface {
       case AI_STANDARD -> initializeStartingBase(unitInfo);
       case AI_TOWER_TUTORIAL -> {}
       case AI_CHIEFTAIN_TUTORIAL -> {
-        new Unit(this, 100, 100, null, getRaceInfo().getUnitTemplate(UnitType.PEON));
-        new Unit(this, 200, 100, null, getRaceInfo().getUnitTemplate(UnitType.PEON));
-        new Unit(this, 40, 200, null, getRaceInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(this, 100, 100, null, getTribeInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(this, 200, 100, null, getTribeInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(this, 40, 200, null, getTribeInfo().getUnitTemplate(UnitType.PEON));
       }
     }
   }
@@ -349,32 +348,35 @@ public final class Player implements PlayerInterface {
     if (unit_info.hasChieftain()) {
       Target t = getRadialTarget(random);
       Unit chieftain =
-          new Unit(this, t.getPositionX(), t.getPositionY(), null, getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+          new Unit(this, t.getPositionX(), t.getPositionY(), null, getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
       setActiveChieftain(chieftain);
     }
     for (int i = 0; i < unit_info.numPeons(); i++) {
       Target t = getRadialTarget(random);
-      new Unit(this, t.getPositionX(), t.getPositionY(), null, getRaceInfo().getUnitTemplate(UnitType.PEON));
+      new Unit(this, t.getPositionX(), t.getPositionY(), null, getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     for (int i = 0; i < unit_info.numRockWarriors(); i++) {
       Target t = getRadialTarget(random);
-      new Unit(this, t.getPositionX(), t.getPositionY(), null, getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+      new Unit(this, t.getPositionX(), t.getPositionY(), null, getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     }
     for (int i = 0; i < unit_info.numIronWarriors(); i++) {
       Target t = getRadialTarget(random);
-      new Unit(this, t.getPositionX(), t.getPositionY(), null, getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+      new Unit(this, t.getPositionX(), t.getPositionY(), null, getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     }
     for (int i = 0; i < unit_info.numRubberWarriors(); i++) {
       Target t = getRadialTarget(random);
-      new Unit(this, t.getPositionX(), t.getPositionY(), null, getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+      new Unit(this, t.getPositionX(), t.getPositionY(), null, getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
     }
   }
 
   /// Initializes this player's starting army using explicit spawn locations.
   public void initializeStartingArmy(
-      List<SpawnLocation> startingLocations, UnitInfo unitInfo, int initialGamespeed, @Nullable String chieftainName) {
+      List<SpawnLocation> startingLocations,
+      UnitInfo unitInfo,
+      GameSpeed initialGamespeed,
+      @Nullable String chieftainName) {
     applyPreferredGamespeed(initialGamespeed);
-    var raceInfo = getRaceInfo();
+    var raceInfo = getTribeInfo();
 
     if (AppConfig.LEGACY_DETERMINISTIC) {
       Random random = new Random(42);
@@ -510,8 +512,8 @@ public final class Player implements PlayerInterface {
     return findNearestEnemy(start_x, start_y, null, Building.class);
   }
 
-  public RaceInfo getRaceInfo() {
-    return world.getRaceData().getRaceInfo(player_info.race());
+  public TribeInfo getTribeInfo() {
+    return world.getTribeData().getTribeInfo(player_info.tribe());
   }
 
   public SupplyContainer getUnitCountContainer() {

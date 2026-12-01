@@ -78,7 +78,7 @@ public final class Tutorial {
     viewer.getGUIRoot().addChild(info);
     var audioManager = viewer.getAudioManager();
     audioManager.newAudio(
-        0f, 0f, 0f, AudioRegistry.getBuildingNotificationAudio(viewer.getLocalPlayer().getPlayerInfo().race()));
+        0f, 0f, 0f, AudioRegistry.getBuildingNotificationAudio(viewer.getLocalPlayer().getPlayerInfo().tribe()));
     timer =
         new TimerAnimation(
             viewer.getAnimationManagerLocal(), _ -> trigger.run(Tutorial.this), trigger.getCheckInterval());

@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Tribe;
 import java.util.EnumSet;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
@@ -82,7 +83,7 @@ final class AbilitiesTest {
 
   @Test
   void templateAbilitiesAreImmutable() {
-    Template peonTemplate = new RaceData().getRaceInfo(Race.VIKINGS).getUnitTemplate(UnitType.PEON);
+    Template peonTemplate = new TribeData().getTribeInfo(Tribe.VIKINGS).getUnitTemplate(UnitType.PEON);
     Set<Ability> abilities = peonTemplate.getAbilities();
     assertTrue(peonTemplate.hasAbility(BUILD));
     assertThrows(UnsupportedOperationException.class, () -> abilities.add(MAGIC));

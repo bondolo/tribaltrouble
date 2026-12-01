@@ -91,7 +91,7 @@ final class PlayerCommandDispatcher implements PlayerCommandExecutor {
       player.notifyRejected("doMagic", chieftain.getId(), CommandRejectionReason.NOT_OWNED);
       return;
     }
-    if (!chieftain.hasAbility(MAGIC) || !player.getRaceInfo().getMagics().contains(magic)) {
+    if (!chieftain.hasAbility(MAGIC) || !player.getTribeInfo().getMagics().contains(magic)) {
       player.notifyRejected("doMagic", chieftain.getId(), CommandRejectionReason.UNSUPPORTED_ACTION);
       return;
     }
@@ -152,7 +152,7 @@ final class PlayerCommandDispatcher implements PlayerCommandExecutor {
       player.notifyRejected("placeBuilding", Distributable.NO_ID, CommandRejectionReason.UNSUPPORTED_ACTION);
       return;
     }
-    var template = player.getRaceInfo().getBuildingTemplate(templateType);
+    var template = player.getTribeInfo().getBuildingTemplate(templateType);
     if (!player.canBuild(templateType)
         || !Building.isPlacingLegal(player.getWorld().getUnitGrid(), template, gridX, gridY)) {
       player.notifyRejected("placeBuilding", Distributable.NO_ID, CommandRejectionReason.ILLEGAL_PLACEMENT);

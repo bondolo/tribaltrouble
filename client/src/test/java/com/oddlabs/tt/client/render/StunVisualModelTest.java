@@ -5,13 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.audio.AudioImplementation;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.effects.particle.Emitter;
 import com.oddlabs.tt.engine.render.TextureKey;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.weapon.Stun;
@@ -38,11 +38,11 @@ final class StunVisualModelTest {
     int gridSize = 32;
     Landscape landscape = FlatLandscape.create(gridSize);
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Race.VIKINGS, "Player"));
+    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
     Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
     this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
     this.player = world.getPlayers().getFirst();
-    this.chieftain = new Unit(player, 16f, 16f, null, player.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+    this.chieftain = new Unit(player, 16f, 16f, null, player.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
 
     this.noteTextures = new TextureKey[8];
     for (int i = 0; i < 8; i++) {

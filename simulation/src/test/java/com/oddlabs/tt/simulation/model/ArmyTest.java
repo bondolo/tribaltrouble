@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -35,7 +36,7 @@ class ArmyTest {
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
 
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
 
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
@@ -63,8 +64,8 @@ class ArmyTest {
   void testFilteringAndAbilityChecks() {
     Army army = new Army();
 
-    Unit peon = new Unit(player, 10, 10, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
-    Unit warrior = new Unit(player, 11, 11, null, player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    Unit peon = new Unit(player, 10, 10, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
+    Unit warrior = new Unit(player, 11, 11, null, player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
 
     army.add(peon);
     army.add(warrior);
@@ -99,8 +100,8 @@ class ArmyTest {
   @Test
   void testEncapsulationAndIteration() {
     Army army = new Army();
-    Unit peon = new Unit(player, 10, 10, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
-    Unit warrior = new Unit(player, 11, 11, null, player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    Unit peon = new Unit(player, 10, 10, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
+    Unit warrior = new Unit(player, 11, 11, null, player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     army.addAll(List.of(peon, warrior));
 
     List<Selectable<?>> iterated = new ArrayList<>();

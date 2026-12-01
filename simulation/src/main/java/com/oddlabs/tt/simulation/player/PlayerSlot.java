@@ -1,11 +1,12 @@
 package com.oddlabs.tt.simulation.player;
 
 import com.oddlabs.matchmaking.TunnelAddress;
+import com.oddlabs.tt.base.model.AIDifficulty;
 import java.io.Serial;
 import java.io.Serializable;
 import org.jspecify.annotations.Nullable;
 
-/// Slot configuration holding player type, team, race, and readiness.
+/// Slot configuration holding player type, team, tribe, and readiness.
 public final class PlayerSlot implements Serializable {
   @Serial private static final long serialVersionUID = 1;
 

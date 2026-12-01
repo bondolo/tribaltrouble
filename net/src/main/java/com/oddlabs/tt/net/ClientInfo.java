@@ -5,8 +5,8 @@ import com.oddlabs.net.ARMIInterfaceMethods;
 import com.oddlabs.net.AbstractConnection;
 import com.oddlabs.net.ConnectionInterface;
 import com.oddlabs.net.IllegalARMIEventException;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import java.io.IOException;
@@ -52,8 +52,8 @@ public final class ClientInfo implements GameServerInterface, ConnectionInterfac
   }
 
   @Override
-  public void setPlayerSlot(int slot, SlotType type, Race race, int team, boolean ready, AIDifficulty ai_difficulty) {
-    server.setPlayerSlot(player_slot, slot, type, race, team, ready, ai_difficulty);
+  public void setPlayerSlot(int slot, SlotType type, Tribe tribe, int team, boolean ready, AIDifficulty ai_difficulty) {
+    server.setPlayerSlot(player_slot, slot, type, tribe, team, ready, ai_difficulty);
   }
 
   @Override

@@ -2,7 +2,12 @@ package com.oddlabs.tt.base.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.MapSize;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -13,13 +18,14 @@ final class MapCodeTest {
   void testEncodeDecodeRoundTrip() {
     List<MapParameters.SlotSetting> otherSlots =
         List.of(
-            new MapParameters.SlotSetting(1, 0, 1),
-            new MapParameters.SlotSetting(2, 1, 1),
-            new MapParameters.SlotSetting(3, 0, 2),
-            new MapParameters.SlotSetting(0, 1, 0),
-            new MapParameters.SlotSetting(0, 0, 0));
+            new MapParameters.SlotSetting(AIDifficulty.EASY, Tribe.NATIVES, 1),
+            new MapParameters.SlotSetting(AIDifficulty.NORMAL, Tribe.VIKINGS, 1),
+            new MapParameters.SlotSetting(AIDifficulty.HARD, Tribe.NATIVES, 2),
+            new MapParameters.SlotSetting(AIDifficulty.NONE, Tribe.VIKINGS, 0),
+            new MapParameters.SlotSetting(AIDifficulty.NONE, Tribe.NATIVES, 0));
 
-    MapParameters original = new MapParameters(12345, 7, 4, 8, 1, 2, 1, 0, otherSlots);
+    MapParameters original =
+        new MapParameters(12345, 7, 4, 8, Terrain.VIKING, MapSize.LARGE, Tribe.VIKINGS, 0, otherSlots);
 
     String encoded = MapCode.encode(original);
     assertNotNull(encoded);
@@ -32,7 +38,7 @@ final class MapCodeTest {
     assertEquals(original.supplies(), decoded.supplies());
     assertEquals(original.terrainType(), decoded.terrainType());
     assertEquals(original.size(), decoded.size());
-    assertEquals(original.player0Race(), decoded.player0Race());
+    assertEquals(original.player0Tribe(), decoded.player0Tribe());
     assertEquals(original.player0Team(), decoded.player0Team());
     assertEquals(original.otherSlots().size(), decoded.otherSlots().size());
 
@@ -51,5 +57,22 @@ final class MapCodeTest {
 
     assertNotNull(params);
     assertEquals(5, params.otherSlots().size());
+  }
+
+  @Test
+  void encodeRejectsCampaignOnlyDifficulty() {
+    MapParameters params =
+        new MapParameters(
+            123,
+            5,
+            5,
+            5,
+            Terrain.NATIVE,
+            MapSize.MEDIUM,
+            Tribe.NATIVES,
+            0,
+            List.of(new MapParameters.SlotSetting(AIDifficulty.PASSIVE_CAMPAIGN, Tribe.VIKINGS, 1)));
+
+    assertThrows(IllegalArgumentException.class, () -> MapCode.encode(params));
   }
 }

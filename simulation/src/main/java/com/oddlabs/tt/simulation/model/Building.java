@@ -207,14 +207,14 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   }
 
   void createHarvesters(SupplyType supplyType, int amount) {
-    RaceInfo raceInfo = getOwner().getRaceInfo();
+    TribeInfo tribeInfo = getOwner().getTribeInfo();
     UnitContainer unitContainer = getRawUnitContainer();
     for (int i = 0; i < amount; i++) {
       if (unitContainer != null) {
         unitContainer.prepareDeploy(-1);
         unitContainer.exit();
       }
-      Unit unit = spawnUnit(null, raceInfo.getUnitTemplate(UnitType.PEON));
+      Unit unit = spawnUnit(null, tribeInfo.getUnitTemplate(UnitType.PEON));
       unit.pushOrder(new Gathering(null, supplyType, unit.getCurrentState()));
     }
   }
@@ -263,7 +263,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   }
 
   private void createArmy(int amount, UnitType template) {
-    RaceInfo raceInfo = getOwner().getRaceInfo();
+    TribeInfo tribeInfo = getOwner().getTribeInfo();
     Target activeRally = resolveActiveRallyPoint();
     UnitContainer unitContainer = getRawUnitContainer();
     boolean spawnTransporters = activeRally == null && role.spawnsUnralliedPeonsAsTransporters();
@@ -272,7 +272,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
         unitContainer.prepareDeploy(-1);
         unitContainer.exit();
       }
-      Unit unit = spawnUnit(activeRally, raceInfo.getUnitTemplate(template));
+      Unit unit = spawnUnit(activeRally, tribeInfo.getUnitTemplate(template));
       if (spawnTransporters) {
         unit.pushOrder(new Transporting(unit.getCurrentState()));
       }
@@ -281,7 +281,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
 
   void createTransporters(SupplyType supply, int amount) {
     assert !isDead();
-    RaceInfo raceInfo = getOwner().getRaceInfo();
+    TribeInfo tribeInfo = getOwner().getTribeInfo();
     Target activeRally = resolveActiveRallyPoint();
     UnitContainer unitContainer = getRawUnitContainer();
     for (int i = 0; i < amount; i++) {
@@ -289,7 +289,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
         unitContainer.prepareDeploy(-1);
         unitContainer.exit();
       }
-      Unit unit = spawnUnit(activeRally, raceInfo.getUnitTemplate(UnitType.PEON));
+      Unit unit = spawnUnit(activeRally, tribeInfo.getUnitTemplate(UnitType.PEON));
       unit.getSupplyContainer().increaseSupply(unit.getSupplyContainer().getMaxSupplyCount(), supply);
     }
   }

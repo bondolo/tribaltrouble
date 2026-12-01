@@ -36,7 +36,7 @@ public final class VikingChieftainAI extends ChieftainAI {
       return;
     }
 
-    float hit_radius = chieftain.getOwner().getRaceInfo().getMagicFactory(MagicType.SONIC_BLAST).getHitRadius();
+    float hit_radius = chieftain.getOwner().getTribeInfo().getMagicFactory(MagicType.SONIC_BLAST).getHitRadius();
     int num_enemy_units = numEnemyUnits(chieftain.getOwner());
 
     int num_enemy_units_close = getNumEnemyUnitsClose(chieftain, hit_radius, Selectable.genericClass());

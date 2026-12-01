@@ -98,7 +98,7 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
               hostId,
               player.getPlayerInfo().name(),
               player.getPlayerInfo().team(),
-              player.getPlayerInfo().race().getValue());
+              player.getPlayerInfo().tribe().ordinal());
         })
         .toArray(Participant[]::new);
   }

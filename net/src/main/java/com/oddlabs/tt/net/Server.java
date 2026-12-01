@@ -10,10 +10,10 @@ import com.oddlabs.net.ConnectionListener;
 import com.oddlabs.net.ConnectionListenerInterface;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.SocketConnectionListener;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
@@ -176,7 +176,7 @@ public final class Server implements ConnectionListenerInterface<Object> {
       PlayerSlot client_slot,
       int slot,
       SlotType slotType,
-      Race race,
+      Tribe tribe,
       int team,
       boolean ready,
       AIDifficulty aiDifficulty) {
@@ -193,7 +193,7 @@ public final class Server implements ConnectionListenerInterface<Object> {
       PlayerInfo info = player_slot.getInfo();
       name = info != null ? info.name() : "Player";
     }
-    PlayerInfo player_info = new PlayerInfo(team, race, name);
+    PlayerInfo player_info = new PlayerInfo(team, tribe, name);
     boolean reset_ready =
         player_slot.getInfo() == null
             || slotType != player_slot.getType()
@@ -284,7 +284,8 @@ public final class Server implements ConnectionListenerInterface<Object> {
       address = tunnel_id.address();
     }
     int max_teams = game != null && game.isRated() ? 2 : MatchmakingServerInterface.MAX_PLAYERS;
-    PlayerInfo player_info = new PlayerInfo(available_slot % max_teams, Race.fromValue(random.nextInt(2)), name);
+    PlayerInfo player_info =
+        new PlayerInfo(available_slot % max_teams, Tribe.values()[random.nextInt(Tribe.values().length)], name);
     player_slot.setType(SlotType.HUMAN);
     player_slot.setAIDifficulty(AIDifficulty.NONE);
     player_slot.setInfo(player_info);

@@ -1,15 +1,15 @@
 package com.oddlabs.tt.content.campaign;
 
-import com.oddlabs.tt.simulation.model.Difficulty;
-import com.oddlabs.tt.simulation.model.Race;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import java.io.Serial;
 import java.io.Serializable;
 
 public final class CampaignState implements Serializable {
   @Serial private static final long serialVersionUID = 1;
 
-  public static final int RACE_VIKINGS = 0; // DON'T CHANGE! will ruin serializability
-  public static final int RACE_NATIVES = 1;
+  public static final int TRIBE_VIKINGS = 0; // DON'T CHANGE! will ruin serializability
+  public static final int TRIBE_NATIVES = 1;
 
   public static final int DIFFICULTY_EASY = 1;
   public static final int DIFFICULTY_NORMAL = 0; // Serializable defaults to 0
@@ -35,7 +35,7 @@ public final class CampaignState implements Serializable {
 
   private String name;
   private long date;
-  private int race;
+  private int race; // do not rename, will ruin serializability
   private int difficulty;
 
   public CampaignState(int[] initial_states) {
@@ -146,19 +146,29 @@ public final class CampaignState implements Serializable {
     this.date = date;
   }
 
-  public void setRace(Race race) {
-    this.race = (race == Race.VIKINGS) ? RACE_VIKINGS : RACE_NATIVES;
+  public void setTribe(Tribe tribe) {
+    this.race = (tribe == Tribe.VIKINGS) ? TRIBE_VIKINGS : TRIBE_NATIVES;
   }
 
-  public Race getRace() {
-    return (this.race == RACE_VIKINGS) ? Race.VIKINGS : Race.NATIVES;
+  public Tribe getTribe() {
+    return (this.race == TRIBE_VIKINGS) ? Tribe.VIKINGS : Tribe.NATIVES;
   }
 
   public void setDifficulty(Difficulty difficulty) {
-    this.difficulty = difficulty.getCampaignValue();
+    this.difficulty =
+        switch (difficulty) {
+          case EASY -> DIFFICULTY_EASY;
+          case NORMAL -> DIFFICULTY_NORMAL;
+          case HARD -> DIFFICULTY_HARD;
+        };
   }
 
   public Difficulty getDifficulty() {
-    return Difficulty.fromCampaignValue(difficulty);
+    return switch (difficulty) {
+      case DIFFICULTY_EASY -> Difficulty.EASY;
+      case DIFFICULTY_NORMAL -> Difficulty.NORMAL;
+      case DIFFICULTY_HARD -> Difficulty.HARD;
+      default -> throw new IllegalStateException("Unknown campaign difficulty value: " + difficulty);
+    };
   }
 }

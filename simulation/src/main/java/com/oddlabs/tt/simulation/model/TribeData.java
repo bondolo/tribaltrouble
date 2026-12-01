@@ -8,6 +8,7 @@ import static com.oddlabs.tt.simulation.model.Ability.TARGET;
 import static com.oddlabs.tt.simulation.model.Ability.THROW;
 
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.simulation.model.weapon.InstantHitFactory;
 import com.oddlabs.tt.simulation.model.weapon.IronAxeWeapon;
@@ -29,9 +30,9 @@ import java.util.Set;
 import java.util.stream.IntStream;
 import org.joml.Vector3f;
 
-/// Central model-side registry for game race statistics and template configs.
-public final class RaceData {
-  private static final ResourceBundle bundle = ResourceBundle.getBundle(RaceData.class.getName());
+/// Central model-side registry for game tribe statistics and template configs.
+public final class TribeData {
+  private static final ResourceBundle bundle = ResourceBundle.getBundle(TribeData.class.getName());
 
   private static String i18n(String key, Object... args) {
     return Utils.getBundleString(bundle, key, args);
@@ -51,33 +52,33 @@ public final class RaceData {
   public static final float BUILDING_RING_PHYSICAL_THICKNESS = 0.2f;
   private static final int MAX_UNIT_RESOURCES = 1;
 
-  private final EnumMap<Race, RaceInfo> raceInfos;
+  private final EnumMap<Tribe, TribeInfo> tribeInfos;
 
-  public static String getRaceName(Race race) {
-    return switch (race) {
+  public static String getTribeName(Tribe tribe) {
+    return switch (tribe) {
       case NATIVES -> i18n("natives");
       case VIKINGS -> i18n("vikings");
     };
   }
 
-  public RaceData() {
-    this.raceInfos = createDefaultRaceInfos();
+  public TribeData() {
+    this.tribeInfos = createDefaultTribeInfos();
   }
 
-  public RaceInfo getRaceInfo(Race race) {
-    return raceInfos.get(race);
+  public TribeInfo getTribeInfo(Tribe tribe) {
+    return tribeInfos.get(tribe);
   }
 
-  private static EnumMap<Race, RaceInfo> createDefaultRaceInfos() {
-    EnumMap<Race, RaceInfo> raceInfos = new EnumMap<>(Race.class);
-    raceInfos.put(Race.NATIVES, createNativesRaceInfo());
-    raceInfos.put(Race.VIKINGS, createVikingsRaceInfo());
-    return raceInfos;
+  private static EnumMap<Tribe, TribeInfo> createDefaultTribeInfos() {
+    EnumMap<Tribe, TribeInfo> tribeInfos = new EnumMap<>(Tribe.class);
+    tribeInfos.put(Tribe.NATIVES, createNativesTribeInfo());
+    tribeInfos.put(Tribe.VIKINGS, createVikingsTribeInfo());
+    return tribeInfos;
   }
 
   private static BuildingTemplate createBuildingTemplate(
       BuildingType buildingType,
-      RaceGeometry.BuildingBounds bounds,
+      TribeGeometry.BuildingBounds bounds,
       float builtSelectionRadius,
       float builtSelectionHeight,
       float halfbuiltSelectionRadius,
@@ -129,11 +130,11 @@ public final class RaceData {
         name);
   }
 
-  private static RaceInfo createVikingsRaceInfo() {
+  private static TribeInfo createVikingsTribeInfo() {
     BuildingTemplate vikingQuarters =
         createBuildingTemplate(
             BuildingType.QUARTERS,
-            RaceGeometry.VIKING_QUARTERS,
+            TribeGeometry.VIKING_QUARTERS,
             3.5f,
             7f,
             3.5f,
@@ -161,7 +162,7 @@ public final class RaceData {
     BuildingTemplate vikingArmory =
         createBuildingTemplate(
             BuildingType.ARMORY,
-            RaceGeometry.VIKING_ARMORY,
+            TribeGeometry.VIKING_ARMORY,
             3.5f,
             7f,
             3.5f,
@@ -189,7 +190,7 @@ public final class RaceData {
     BuildingTemplate vikingTower =
         createBuildingTemplate(
             BuildingType.TOWER,
-            RaceGeometry.VIKING_TOWER,
+            TribeGeometry.VIKING_TOWER,
             1.25f,
             11f,
             2f,
@@ -218,9 +219,9 @@ public final class RaceData {
     final float shadowDiameterPeon = 1.6f;
     final float shadowDiameterChieftain = 2.2f;
 
-    RaceGeometry.UnitBounds warriorGeom = RaceGeometry.VIKING_WARRIOR;
-    RaceGeometry.UnitBounds peonGeom = RaceGeometry.VIKING_PEON;
-    RaceGeometry.UnitBounds chieftainGeom = RaceGeometry.VIKING_CHIEFTAIN;
+    TribeGeometry.UnitBounds warriorGeom = TribeGeometry.VIKING_WARRIOR;
+    TribeGeometry.UnitBounds peonGeom = TribeGeometry.VIKING_PEON;
+    TribeGeometry.UnitBounds chieftainGeom = TribeGeometry.VIKING_CHIEFTAIN;
 
     WeaponFactory vikingWarriorRockWeapon =
         new ThrowingFactory<>(WeaponTier.ROCK, RockAxeWeapon::new, 0.5f, THROW_RANGE, 29f / 58f);
@@ -345,8 +346,8 @@ public final class RaceData {
         MagicType.SONIC_BLAST,
         new SonicBlastFactory(2.57f, 0f, 3.8f, 36f, 17f, 2f, 150, 30, .8f, 6f, 57f / 159f, 100f / 159f));
 
-    return new RaceInfo(
-        Race.VIKINGS,
+    return new TribeInfo(
+        Tribe.VIKINGS,
         vikingQuarters,
         vikingArmory,
         vikingTower,
@@ -358,11 +359,11 @@ public final class RaceData {
         vikingMagic);
   }
 
-  private static RaceInfo createNativesRaceInfo() {
+  private static TribeInfo createNativesTribeInfo() {
     BuildingTemplate nativeQuarters =
         createBuildingTemplate(
             BuildingType.QUARTERS,
-            RaceGeometry.NATIVE_QUARTERS,
+            TribeGeometry.NATIVE_QUARTERS,
             4f,
             8f,
             4f,
@@ -390,7 +391,7 @@ public final class RaceData {
     BuildingTemplate nativeArmory =
         createBuildingTemplate(
             BuildingType.ARMORY,
-            RaceGeometry.NATIVE_ARMORY,
+            TribeGeometry.NATIVE_ARMORY,
             4f,
             8f,
             4f,
@@ -418,7 +419,7 @@ public final class RaceData {
     BuildingTemplate nativeTower =
         createBuildingTemplate(
             BuildingType.TOWER,
-            RaceGeometry.NATIVE_TOWER,
+            TribeGeometry.NATIVE_TOWER,
             1f,
             14f,
             1f,
@@ -447,9 +448,9 @@ public final class RaceData {
     final float shadowDiameterPeon = 1.6f;
     final float shadowDiameterChieftain = 2.2f;
 
-    RaceGeometry.UnitBounds warriorGeom = RaceGeometry.NATIVE_WARRIOR;
-    RaceGeometry.UnitBounds peonGeom = RaceGeometry.NATIVE_PEON;
-    RaceGeometry.UnitBounds chieftainGeom = RaceGeometry.NATIVE_CHIEFTAIN;
+    TribeGeometry.UnitBounds warriorGeom = TribeGeometry.NATIVE_WARRIOR;
+    TribeGeometry.UnitBounds peonGeom = TribeGeometry.NATIVE_PEON;
+    TribeGeometry.UnitBounds chieftainGeom = TribeGeometry.NATIVE_CHIEFTAIN;
 
     float nativeSpearReleaseRatio = AppConfig.LEGACY_DETERMINISTIC ? 46f / 100f : 44f / 100f;
     WeaponFactory nativeWarriorRockWeapon =
@@ -577,8 +578,8 @@ public final class RaceData {
         MagicType.LIGHTNING_CLOUD,
         new LightningCloudFactory(0.9f, 0f, 0.55f, 22f, 1f, 8f, 1f, 30, 18f, 5f, 80f / 224f, 163f / 224f));
 
-    return new RaceInfo(
-        Race.NATIVES,
+    return new TribeInfo(
+        Tribe.NATIVES,
         nativeQuarters,
         nativeArmory,
         nativeTower,

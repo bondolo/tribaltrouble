@@ -1,6 +1,7 @@
 package com.oddlabs.tt.scenery;
 
 import com.oddlabs.procedural.Channel;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.engine.image.GLByteImage;
 import com.oddlabs.tt.engine.render.SubSceneRenderer;
 import com.oddlabs.tt.engine.render.Texture;
@@ -16,7 +17,6 @@ import com.oddlabs.tt.engine.vbo.VBO;
 import com.oddlabs.tt.engine.vbo.VertexArray;
 import com.oddlabs.tt.procedural.noise.Midpoint;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.util.Color;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;

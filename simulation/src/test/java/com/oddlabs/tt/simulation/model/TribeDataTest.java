@@ -5,24 +5,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Tribe;
 import org.junit.jupiter.api.Test;
 
-/// Unit tests for {@link RaceData}.
-class RaceDataTest {
+/// Unit tests for {@link TribeData}.
+class TribeDataTest {
 
   @Test
   void testHeadlessRaceData() {
-    RaceData raceData = new RaceData();
-    assertNotNull(raceData);
+    TribeData tribeData = new TribeData();
+    assertNotNull(tribeData);
 
-    for (Race race : Race.values()) {
-      RaceInfo raceInfo = raceData.getRaceInfo(race);
-      assertNotNull(raceInfo, "RaceInfo missing for " + race);
-      assertEquals(race, raceInfo.getRaceType());
+    for (Tribe tribe : Tribe.values()) {
+      TribeInfo tribeInfo = tribeData.getTribeInfo(tribe);
+      assertNotNull(tribeInfo, "TribeInfo missing for " + tribe);
+      assertEquals(tribe, tribeInfo.getTribe());
 
       // Validate buildings
       for (BuildingType buildingType : BuildingType.values()) {
-        BuildingTemplate buildingTemplate = raceInfo.getBuildingTemplate(buildingType);
+        BuildingTemplate buildingTemplate = tribeInfo.getBuildingTemplate(buildingType);
         assertNotNull(buildingTemplate, "BuildingTemplate missing for " + buildingType);
         assertEquals(buildingType, buildingTemplate.getBuildingType());
         assertTrue(buildingTemplate.getMaxHitPoints() > 0);
@@ -37,7 +38,7 @@ class RaceDataTest {
 
       // Validate units
       for (UnitType unitType : UnitType.values()) {
-        UnitTemplate unitTemplate = raceInfo.getUnitTemplate(unitType);
+        UnitTemplate unitTemplate = tribeInfo.getUnitTemplate(unitType);
         assertNotNull(unitTemplate, "UnitTemplate missing for " + unitType);
         assertTrue(unitTemplate.getMaxHitPoints() > 0);
         assertTrue(unitTemplate.getMetersPerSecond() > 0);
@@ -49,16 +50,16 @@ class RaceDataTest {
       }
 
       // Validate magics
-      assertFalse(raceInfo.getMagics().isEmpty());
-      for (MagicType magicType : raceInfo.getMagics()) {
-        assertNotNull(raceInfo.getMagicFactory(magicType));
+      assertFalse(tribeInfo.getMagics().isEmpty());
+      for (MagicType magicType : tribeInfo.getMagics()) {
+        assertNotNull(tribeInfo.getMagicFactory(magicType));
       }
     }
   }
 
   @Test
-  void testRaceNames() {
-    assertEquals("Natives", RaceData.getRaceName(Race.NATIVES));
-    assertEquals("Vikings", RaceData.getRaceName(Race.VIKINGS));
+  void testTribeNames() {
+    assertEquals("Natives", TribeData.getTribeName(Tribe.NATIVES));
+    assertEquals("Vikings", TribeData.getTribeName(Tribe.VIKINGS));
   }
 }

@@ -2,6 +2,7 @@ package com.oddlabs.tt.scenery;
 
 import com.oddlabs.procedural.Channel;
 import com.oddlabs.procedural.Layer;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.engine.image.GLImage;
 import com.oddlabs.tt.engine.image.GLIntImage;
 import com.oddlabs.tt.engine.render.CameraState;
@@ -24,7 +25,6 @@ import com.oddlabs.tt.procedural.noise.Perlin;
 import com.oddlabs.tt.procedural.noise.Voronoi;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.LandscapeLeaf;
-import com.oddlabs.tt.simulation.model.Terrain;
 import java.nio.FloatBuffer;
 import java.util.ArrayDeque;
 import java.util.BitSet;

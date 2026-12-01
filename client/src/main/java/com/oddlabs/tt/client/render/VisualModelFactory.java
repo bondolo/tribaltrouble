@@ -4,12 +4,12 @@ import static com.oddlabs.tt.simulation.model.Ability.BUILD;
 import static com.oddlabs.tt.simulation.model.Ability.THROW;
 
 import com.oddlabs.tt.audio.AudioImplementation;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.SupplyModel;
 import com.oddlabs.tt.simulation.model.SupplyType;
@@ -63,17 +63,17 @@ final class VisualModelFactory {
   }
 
   private UnitVisualModel createUnitVisualModel(Unit unit) {
-    Race race = unit.getOwnerNoCheck().getRaceInfo().getRaceType();
-    Map<SupplyType, SpriteKey> carriedSupplies = unit.hasAbility(BUILD) ? assets.getCarriedSupplySprites(race) : null;
-    SpriteKey weaponSprite = resolveWeaponSprite(unit, race);
+    Tribe tribe = unit.getOwnerNoCheck().getTribeInfo().getTribe();
+    Map<SupplyType, SpriteKey> carriedSupplies = unit.hasAbility(BUILD) ? assets.getCarriedSupplySprites(tribe) : null;
+    SpriteKey weaponSprite = resolveWeaponSprite(unit, tribe);
     return new UnitVisualModel(unit, carriedSupplies, weaponSprite, assets.getStarTextures());
   }
 
-  private @Nullable SpriteKey resolveWeaponSprite(Unit unit, Race race) {
+  private @Nullable SpriteKey resolveWeaponSprite(Unit unit, Tribe tribe) {
     if (!unit.hasAbility(THROW)) {
       return null;
     }
     WeaponTier tier = unit.getTemplate().getUnitType().getWeaponTier();
-    return tier != null ? assets.getWeaponSprite(race, tier) : null;
+    return tier != null ? assets.getWeaponSprite(tribe, tier) : null;
   }
 }

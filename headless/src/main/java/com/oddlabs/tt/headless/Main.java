@@ -2,12 +2,12 @@ package com.oddlabs.tt.headless;
 
 import com.oddlabs.net.TickTimeManager;
 import com.oddlabs.tt.base.map.MapCode;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.time.Duration;
@@ -18,8 +18,6 @@ import java.util.Random;
 
 /// Standalone executable entry point for running headless match sessions.
 public final class Main {
-
-  private static final int[] SIZES = new int[] {256, 512, 1024};
   private static final int SLIDER_MAX_VALUE = 10;
 
   private Main() {}
@@ -28,8 +26,8 @@ public final class Main {
   public static HeadlessMatchConfig parseMapKey(String mapCode, int maxTicks) {
     var params = MapCode.decode(mapCode);
 
-    Terrain terrain = (params.terrainType() == 0) ? Terrain.NATIVE : Terrain.VIKING;
-    int metersPerWorld = SIZES[Math.clamp(params.size(), 0, SIZES.length - 1)] * HeightMap.METERS_PER_UNIT_GRID;
+    Terrain terrain = params.terrainType();
+    int metersPerWorld = params.size().metersPerWorld() * HeightMap.METERS_PER_UNIT_GRID;
     float hills = params.hills() / (float) SLIDER_MAX_VALUE;
     float vegetation = params.vegetation() / (float) SLIDER_MAX_VALUE;
     float supplies = params.supplies() / (float) SLIDER_MAX_VALUE;
@@ -39,28 +37,20 @@ public final class Main {
     UnitInfo defaultUnits = new UnitInfo(true, true, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players = new ArrayList<>();
-    Race race0 = params.player0Race() == 0 ? Race.VIKINGS : Race.NATIVES;
+    Tribe tribe0 = params.player0Tribe();
     players.add(
         new HeadlessMatchConfig.PlayerConfig(
-            params.player0Team(), race0, AIDifficulty.NORMAL, "Player-0", defaultUnits));
+            params.player0Team(), tribe0, AIDifficulty.NORMAL, "Player-0", defaultUnits));
 
     for (int i = 0; i < params.otherSlots().size(); i++) {
       var setting = params.otherSlots().get(i);
-      if (setting.difficulty() == 0) {
+      if (setting.difficulty() == AIDifficulty.NONE) {
         continue;
       }
-      AIDifficulty slotDifficulty =
-          switch (setting.difficulty()) {
-            case 1 -> AIDifficulty.EASY;
-            case 2 -> AIDifficulty.NORMAL;
-            case 3 -> AIDifficulty.HARD;
-            default -> AIDifficulty.NORMAL;
-          };
-      Race race = setting.race() == 0 ? Race.VIKINGS : Race.NATIVES;
       int playerIndex = i + 1;
       players.add(
           new HeadlessMatchConfig.PlayerConfig(
-              setting.team(), race, slotDifficulty, "Bot-" + playerIndex, defaultUnits));
+              setting.team(), setting.tribe(), setting.difficulty(), "Bot-" + playerIndex, defaultUnits));
     }
 
     return new HeadlessMatchConfig(
@@ -139,8 +129,8 @@ public final class Main {
 
       List<HeadlessMatchConfig.PlayerConfig> players =
           List.of(
-              new HeadlessMatchConfig.PlayerConfig(0, Race.VIKINGS, difficulty, "Bot-Vikings", defaultUnits),
-              new HeadlessMatchConfig.PlayerConfig(1, Race.NATIVES, difficulty, "Bot-Natives", defaultUnits));
+              new HeadlessMatchConfig.PlayerConfig(0, Tribe.VIKINGS, difficulty, "Bot-Vikings", defaultUnits),
+              new HeadlessMatchConfig.PlayerConfig(1, Tribe.NATIVES, difficulty, "Bot-Natives", defaultUnits));
 
       config =
           new HeadlessMatchConfig(

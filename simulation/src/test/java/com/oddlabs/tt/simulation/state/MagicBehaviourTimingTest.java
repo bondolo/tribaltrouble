@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
@@ -11,7 +12,6 @@ import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.MagicType;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
@@ -39,7 +39,7 @@ final class MagicBehaviourTimingTest {
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
 
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
 
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
@@ -52,10 +52,10 @@ final class MagicBehaviourTimingTest {
   @Test
   void testStunTimingAndState() {
     Unit vikingChieftain =
-        new Unit(vikingPlayer, 16f, 16f, null, vikingPlayer.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+        new Unit(vikingPlayer, 16f, 16f, null, vikingPlayer.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     vikingChieftain.register();
     Unit nativeWarrior =
-        new Unit(nativePlayer, 17f, 16f, null, nativePlayer.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+        new Unit(nativePlayer, 17f, 16f, null, nativePlayer.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     nativeWarrior.register();
 
     vikingChieftain.maxMagicEnergy(MagicType.STUN);
@@ -92,10 +92,10 @@ final class MagicBehaviourTimingTest {
         });
 
     Unit vikingChieftain =
-        new Unit(vikingPlayer, 16f, 16f, null, vikingPlayer.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+        new Unit(vikingPlayer, 16f, 16f, null, vikingPlayer.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     vikingChieftain.register();
     Unit nativeWarrior =
-        new Unit(nativePlayer, 18f, 16f, null, nativePlayer.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+        new Unit(nativePlayer, 18f, 16f, null, nativePlayer.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     nativeWarrior.register();
     int initialHealth = nativeWarrior.getHitPoints();
 
@@ -124,10 +124,10 @@ final class MagicBehaviourTimingTest {
   @Test
   void testPoisonFogTimingAndState() {
     Unit nativeChieftain =
-        new Unit(nativePlayer, 16f, 16f, null, nativePlayer.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+        new Unit(nativePlayer, 16f, 16f, null, nativePlayer.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     nativeChieftain.register();
     Unit vikingWarrior =
-        new Unit(vikingPlayer, 17f, 16f, null, vikingPlayer.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+        new Unit(vikingPlayer, 17f, 16f, null, vikingPlayer.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     vikingWarrior.register();
     int initialHealth = vikingWarrior.getHitPoints();
 
@@ -168,10 +168,10 @@ final class MagicBehaviourTimingTest {
         });
 
     Unit nativeChieftain =
-        new Unit(nativePlayer, 16f, 16f, null, nativePlayer.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+        new Unit(nativePlayer, 16f, 16f, null, nativePlayer.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     nativeChieftain.register();
     Unit vikingWarrior =
-        new Unit(vikingPlayer, 17f, 16f, null, vikingPlayer.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+        new Unit(vikingPlayer, 17f, 16f, null, vikingPlayer.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     vikingWarrior.register();
 
     nativeChieftain.maxMagicEnergy(MagicType.LIGHTNING_CLOUD);

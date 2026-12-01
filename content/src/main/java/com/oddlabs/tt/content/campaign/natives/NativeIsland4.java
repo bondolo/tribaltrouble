@@ -1,5 +1,9 @@
 package com.oddlabs.tt.content.campaign.natives;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.content.campaign.Campaign;
 import com.oddlabs.tt.content.campaign.CampaignState;
@@ -10,12 +14,8 @@ import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.model.Building;
-import com.oddlabs.tt.simulation.model.Difficulty;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -52,7 +52,7 @@ final class NativeIsland4 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.NONE);
+        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -65,12 +65,12 @@ final class NativeIsland4 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(1, SlotType.AI, Race.NATIVES, 0, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+        .setPlayerSlot(1, SlotType.AI, Tribe.NATIVES, 0, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
+        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 10, 30, 0));
     game_network.getClient().getServerInterface().startServer();
   }
@@ -119,29 +119,31 @@ final class NativeIsland4 extends Island {
             start_x,
             start_y,
             null,
-            local_player.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN),
+            local_player.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN),
             Utils.getBundleString(player_bundle, "native_chieftain_name"),
             false));
-    local_player.getChieftain().ifPresent(c -> c.getOwner().getRaceInfo().getMagics().forEach(c::maxMagicEnergy));
+    local_player.getChieftain().ifPresent(c -> c.getOwner().getTribeInfo().getMagics().forEach(c::maxMagicEnergy));
     for (int i = 0; i < getCampaign().getState().getNumPeons(); i++) {
-      new Unit(local_player, start_x, start_y, null, local_player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+      new Unit(local_player, start_x, start_y, null, local_player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     for (int i = 0; i < getCampaign().getState().getNumRockWarriors(); i++) {
-      new Unit(local_player, start_x, start_y, null, local_player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+      new Unit(
+          local_player, start_x, start_y, null, local_player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     }
     for (int i = 0; i < getCampaign().getState().getNumIronWarriors(); i++) {
-      new Unit(local_player, start_x, start_y, null, local_player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+      new Unit(
+          local_player, start_x, start_y, null, local_player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     }
     for (int i = 0; i < getCampaign().getState().getNumRubberWarriors(); i++) {
       new Unit(
-          local_player, start_x, start_y, null, local_player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+          local_player, start_x, start_y, null, local_player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
     }
 
     // Insert captives
     final int captive_x = 39;
     final int captive_y = 38;
     for (int i = 0; i < 10; i++) {
-      new Unit(captives, captive_x * 2, captive_y * 2, null, captives.getRaceInfo().getUnitTemplate(UnitType.PEON));
+      new Unit(captives, captive_x * 2, captive_y * 2, null, captives.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
 
     // Winning condition

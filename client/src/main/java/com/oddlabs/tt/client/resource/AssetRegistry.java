@@ -1,5 +1,7 @@
 package com.oddlabs.tt.client.resource;
 
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.render.SelectableShadowRenderer;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
@@ -10,7 +12,6 @@ import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Plants;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberSupply;
@@ -19,7 +20,6 @@ import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.SupplyModel;
 import com.oddlabs.tt.simulation.model.SupplyType;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
@@ -75,14 +75,14 @@ public final class AssetRegistry {
     }
   }
 
-  /// Race-specific visual assets for units, buildings, weapons, carried supplies, and rally points.
-  public record RaceVisuals(
+  /// Tribe-specific visual assets for units, buildings, weapons, carried supplies, and rally points.
+  public record TribalVisuals(
       Map<UnitType, SpriteKey> units,
       Map<BuildingType, BuildingVisuals> buildings,
       Map<WeaponTier, SpriteKey> weapons,
       Map<SupplyType, SpriteKey> carriedSupplies,
       SpriteKey rallyPoint) {
-    public RaceVisuals {
+    public TribalVisuals {
       units = copyCompleteEnumMap(UnitType.class, units, "units");
       buildings = copyCompleteEnumMap(BuildingType.class, buildings, "buildings");
       weapons = copyCompleteEnumMap(WeaponTier.class, weapons, "weapons");
@@ -125,9 +125,9 @@ public final class AssetRegistry {
 
   /// Full in-game visual assets extending the base landscape set.
   public record GameAssets(
-      Map<Race, RaceVisuals> races, EffectAssets effects, List<SpriteKey> treasures, EmojiAssets emojis) {
+      Map<Tribe, TribalVisuals> tribes, EffectAssets effects, List<SpriteKey> treasures, EmojiAssets emojis) {
     public GameAssets {
-      races = copyCompleteEnumMap(Race.class, races, "races");
+      tribes = copyCompleteEnumMap(Tribe.class, tribes, "tribes");
       Objects.requireNonNull(effects, "effects");
       treasures = copyNonEmpty(treasures, "treasures");
       Objects.requireNonNull(emojis, "emojis");
@@ -180,28 +180,28 @@ public final class AssetRegistry {
     return game;
   }
 
-  private RaceVisuals requireRaceVisuals(Race race) {
-    Objects.requireNonNull(race, "race");
-    return Objects.requireNonNull(requireGameAssets().races().get(race));
+  private TribalVisuals requireTribalVisuals(Tribe tribe) {
+    Objects.requireNonNull(tribe, "tribe");
+    return Objects.requireNonNull(requireGameAssets().tribes().get(tribe));
   }
 
-  public SpriteKey getWeaponSprite(Race race, WeaponTier tier) {
+  public SpriteKey getWeaponSprite(Tribe tribe, WeaponTier tier) {
     Objects.requireNonNull(tier, "tier");
-    return Objects.requireNonNull(requireRaceVisuals(race).weapons().get(tier));
+    return Objects.requireNonNull(requireTribalVisuals(tribe).weapons().get(tier));
   }
 
-  public SpriteKey getRallyPoint(Race race) {
-    return requireRaceVisuals(race).rallyPoint();
+  public SpriteKey getRallyPoint(Tribe tribe) {
+    return requireTribalVisuals(tribe).rallyPoint();
   }
 
-  public SpriteKey getUnitSprite(Race race, UnitType type) {
+  public SpriteKey getUnitSprite(Tribe tribe, UnitType type) {
     Objects.requireNonNull(type, "type");
-    return Objects.requireNonNull(requireRaceVisuals(race).units().get(type));
+    return Objects.requireNonNull(requireTribalVisuals(tribe).units().get(type));
   }
 
-  public BuildingVisuals getBuildingVisuals(Race race, BuildingType type) {
+  public BuildingVisuals getBuildingVisuals(Tribe tribe, BuildingType type) {
     Objects.requireNonNull(type, "type");
-    return Objects.requireNonNull(requireRaceVisuals(race).buildings().get(type));
+    return Objects.requireNonNull(requireTribalVisuals(tribe).buildings().get(type));
   }
 
   public Optional<SpriteKey> getEmojiSprite(EmojiType type) {
@@ -221,13 +221,13 @@ public final class AssetRegistry {
     return landscape.defaultShadow();
   }
 
-  public SpriteKey getCarriedSupplySprite(Race race, SupplyType type) {
+  public SpriteKey getCarriedSupplySprite(Tribe tribe, SupplyType type) {
     Objects.requireNonNull(type, "type");
-    return Objects.requireNonNull(requireRaceVisuals(race).carriedSupplies().get(type));
+    return Objects.requireNonNull(requireTribalVisuals(tribe).carriedSupplies().get(type));
   }
 
-  public Map<SupplyType, SpriteKey> getCarriedSupplySprites(Race race) {
-    return requireRaceVisuals(race).carriedSupplies();
+  public Map<SupplyType, SpriteKey> getCarriedSupplySprites(Tribe tribe) {
+    return requireTribalVisuals(tribe).carriedSupplies();
   }
 
   public TextureKey[] getSmokeTextures() {
@@ -285,18 +285,18 @@ public final class AssetRegistry {
   public SpriteKey getScenerySprite(SceneryModel scenery) {
     return switch (scenery) {
       case StatueScenery statue -> getTreasures().get(statue.getTreasureIndex());
-      case CaptiveScenery captive -> getUnitSprite(captive.getRace(), captive.getUnitType());
-      case GodScenery god -> getUnitSprite(god.getRace(), UnitType.CHIEFTAIN);
-      case RallyPointScenery rally -> getRallyPoint(rally.getRace());
+      case CaptiveScenery captive -> getUnitSprite(captive.getTribe(), captive.getUnitType());
+      case GodScenery god -> getUnitSprite(god.getTribe(), UnitType.CHIEFTAIN);
+      case RallyPointScenery rally -> getRallyPoint(rally.getTribe());
       case Plants plants -> getPlantSprite(plants.getTerrain(), plants.getIndex());
     };
   }
 
   public ShadowListKey<SelectableShadowRenderer> getSelectableShadow(Selectable<?> selectable) {
-    Race race = selectable.getOwnerNoCheck().getRaceInfo().getRaceType();
+    Tribe tribe = selectable.getOwnerNoCheck().getTribeInfo().getTribe();
     return switch (selectable) {
       case Unit _ -> getDefaultShadow();
-      case Building building -> getBuildingVisuals(race, building.getTemplate().getBuildingType()).shadow();
+      case Building building -> getBuildingVisuals(tribe, building.getTemplate().getBuildingType()).shadow();
     };
   }
 

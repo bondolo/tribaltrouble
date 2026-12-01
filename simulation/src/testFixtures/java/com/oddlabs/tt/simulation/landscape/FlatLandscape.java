@@ -1,6 +1,6 @@
 package com.oddlabs.tt.simulation.landscape;
 
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.base.model.Terrain;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;

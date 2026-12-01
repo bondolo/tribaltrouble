@@ -1,6 +1,6 @@
 package com.oddlabs.tt.engine.render.state;
 
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.util.Color;
 import java.util.EnumMap;
 import java.util.Map;

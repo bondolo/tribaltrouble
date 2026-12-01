@@ -20,7 +20,7 @@ import com.oddlabs.tt.client.render.Picker;
 import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.client.resource.EmojiType;
 import com.oddlabs.tt.client.resource.LandscapeAssetsLoader;
-import com.oddlabs.tt.client.resource.RacesAssetsLoader;
+import com.oddlabs.tt.client.resource.TribalAssetsLoader;
 import com.oddlabs.tt.client.screen.ScreenManager;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.IconQuad;
@@ -115,7 +115,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
     RenderQueues render_queues = new RenderQueues();
     var landscapeAssets = ProgressListener.subTask(0.15f, () -> LandscapeAssetsLoader.load(render_queues));
     var harvestEmojis = createHarvestEmojis(render_queues, icons);
-    var gameAssets = ProgressListener.subTask(0.35f, () -> RacesAssetsLoader.load(render_queues, harvestEmojis));
+    var gameAssets = ProgressListener.subTask(0.35f, () -> TribalAssetsLoader.load(render_queues, harvestEmojis));
     this.assets = AssetRegistry.forGame(landscapeAssets, gameAssets);
     var player_infos = player_slots.stream().map(PlayerSlot::getInfo).toList();
     Landscape landscape =
@@ -137,7 +137,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
         chieftainName =
             Utils.getBundleString(
                 bundle,
-                switch (player_infos.get(i).race()) {
+                switch (player_infos.get(i).tribe()) {
                   case VIKINGS -> "chieftain_name";
                   case NATIVES -> "native_chieftain_name";
                 });

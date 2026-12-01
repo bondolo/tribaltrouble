@@ -3,6 +3,8 @@ package com.oddlabs.tt.content.campaign;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.content.campaign.natives.NativeCampaign;
 import com.oddlabs.tt.content.campaign.viking.VikingCampaign;
@@ -24,8 +26,6 @@ import com.oddlabs.tt.gui.PulldownItem;
 import com.oddlabs.tt.gui.PulldownMenu;
 import com.oddlabs.tt.gui.event.EnterListener;
 import com.oddlabs.tt.gui.event.MouseClickListener;
-import com.oddlabs.tt.simulation.model.Difficulty;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.util.DeterministicSerializerLoopbackInterface;
 import java.io.FileNotFoundException;
 import java.io.InvalidClassException;
@@ -52,7 +52,7 @@ final class NewCampaignForm extends Form implements DeterministicSerializerLoopb
   private final Menu main_menu;
   private final CampaignForm campaign_form;
   private final EditLine editline_name;
-  private final PulldownMenu<Race> race_pulldown;
+  private final PulldownMenu<Tribe> tribe_pulldown;
   private final PulldownMenu<Difficulty> difficulty_pulldown;
   private CampaignState @Nullable [] campaign_states;
 
@@ -62,7 +62,7 @@ final class NewCampaignForm extends Form implements DeterministicSerializerLoopb
     this.gui_root = main_menu.getGUIRoot();
     this.campaign_form = campaign_form;
     this.editline_name = new EditLine(gui_root, EDITLINE_WIDTH, 200);
-    this.race_pulldown = new PulldownMenu<>(gui_root);
+    this.tribe_pulldown = new PulldownMenu<>(gui_root);
     this.difficulty_pulldown = new PulldownMenu<>(gui_root);
 
     // headline
@@ -78,19 +78,19 @@ final class NewCampaignForm extends Form implements DeterministicSerializerLoopb
     group.addChild(name_label);
     group.addChild(editline_name);
 
-    // race
-    Label race_label = new Label(i18n("race"), font);
-    race_pulldown.addItem(new PulldownItem<>(gui_root, i18n("vikings"), Race.VIKINGS));
-    race_pulldown.addItem(new PulldownItem<>(gui_root, i18n("natives"), Race.NATIVES));
-    race_pulldown.addItemChosenListener((PulldownMenu<Race> menu, int item_index) -> {
-      if (menu.getChosenItem().map(PulldownItem::getAttachment).orElse(Race.VIKINGS) == Race.NATIVES
+    // tribe
+    Label tribe_label = new Label(i18n("race"), font);
+    tribe_pulldown.addItem(new PulldownItem<>(gui_root, i18n("vikings"), Tribe.VIKINGS));
+    tribe_pulldown.addItem(new PulldownItem<>(gui_root, i18n("natives"), Tribe.NATIVES));
+    tribe_pulldown.addItemChosenListener((PulldownMenu<Tribe> menu, int item_index) -> {
+      if (menu.getChosenItem().map(PulldownItem::getAttachment).orElse(Tribe.VIKINGS) == Tribe.NATIVES
           && (!gui_root.getGUI().getSettings().hasNativeCampaign())) {
         menu.chooseItem(INDEX_VIKINGS);
         gui_root.addModalForm(new MessageForm(gui_root, i18n("native_unavailable")));
       }
     });
-    PulldownButton<Race> race_pb = new PulldownButton<>(gui_root, race_pulldown, INDEX_VIKINGS, 100);
-    group.addChild(race_label);
+    PulldownButton<Tribe> race_pb = new PulldownButton<>(gui_root, tribe_pulldown, INDEX_VIKINGS, 100);
+    group.addChild(tribe_label);
     group.addChild(race_pb);
 
     // difficulty
@@ -106,7 +106,7 @@ final class NewCampaignForm extends Form implements DeterministicSerializerLoopb
     editline_name.place();
     name_label.place(editline_name, LEFT_MID);
     race_pb.place(editline_name, BOTTOM_LEFT);
-    race_label.place(race_pb, LEFT_MID);
+    tribe_label.place(race_pb, LEFT_MID);
     difficulty_pb.place(race_pb, BOTTOM_LEFT);
     difficulty_label.place(difficulty_pb, LEFT_MID);
     group.compileCanvas();
@@ -168,15 +168,15 @@ final class NewCampaignForm extends Form implements DeterministicSerializerLoopb
     CampaignState[] new_states =
         campaign_states != null ? Arrays.copyOf(campaign_states, campaign_states.length + 1) : new CampaignState[1];
     Campaign campaign;
-    Race chosenRace = race_pulldown.getChosenItem().map(PulldownItem::getAttachment).orElse(Race.VIKINGS);
+    Tribe chosenRace = tribe_pulldown.getChosenItem().map(PulldownItem::getAttachment).orElse(Tribe.VIKINGS);
     switch (chosenRace) {
       case VIKINGS -> {
         campaign = new VikingCampaign(main_menu);
-        campaign.getState().setRace(Race.VIKINGS);
+        campaign.getState().setTribe(Tribe.VIKINGS);
       }
       case NATIVES -> {
         campaign = new NativeCampaign(main_menu);
-        campaign.getState().setRace(Race.NATIVES);
+        campaign.getState().setTribe(Tribe.NATIVES);
       }
       default -> throw new IllegalArgumentException();
     }

@@ -3,12 +3,12 @@ package com.oddlabs.tt.ai;
 import static com.oddlabs.tt.simulation.model.Ability.HARVEST;
 import static com.oddlabs.tt.simulation.model.Ability.MAGIC;
 
+import com.oddlabs.tt.base.model.Difficulty;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.DeployType;
-import com.oddlabs.tt.simulation.model.Difficulty;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
@@ -129,7 +129,7 @@ public final class AdvancedAI extends AI {
     nodeAssignIdlePeons();
     getOwner()
         .getChieftain()
-        .ifPresent(chieftain -> ChieftainAI.forRace(getOwner().getPlayerInfo().race()).decide(chieftain, getOwner()));
+        .ifPresent(chieftain -> ChieftainAI.forTribe(getOwner().getPlayerInfo().tribe()).decide(chieftain, getOwner()));
   }
 
   private void nodeDefendBase() {
@@ -520,7 +520,7 @@ public final class AdvancedAI extends AI {
   private boolean buildBuilding(
       BuildingType building_type, List<? extends Selectable<?>> selection, int grid_x, int grid_y) {
     BuildingSiteScanFilter filter =
-        new BuildingSiteScanFilter(getUnitGrid(), getOwner().getRaceInfo().getBuildingTemplate(building_type), 40);
+        new BuildingSiteScanFilter(getUnitGrid(), getOwner().getTribeInfo().getBuildingTemplate(building_type), 40);
     getUnitGrid().scan(filter, grid_x, grid_y);
     return filter
         .getSingleResult()

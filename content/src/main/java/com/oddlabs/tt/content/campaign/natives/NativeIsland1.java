@@ -1,5 +1,9 @@
 package com.oddlabs.tt.content.campaign.natives;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.delegate.JumpDelegate;
 import com.oddlabs.tt.client.trigger.VictoryTrigger;
@@ -15,12 +19,8 @@ import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.CaptiveScenery;
-import com.oddlabs.tt.simulation.model.Difficulty;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -57,7 +57,7 @@ final class NativeIsland1 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.NONE);
+        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -70,12 +70,12 @@ final class NativeIsland1 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
+        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
     game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(4, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+        .setPlayerSlot(4, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(4, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network.getClient().getServerInterface().startServer();
   }
@@ -128,21 +128,22 @@ final class NativeIsland1 extends Island {
             start_x,
             start_y,
             null,
-            local_player.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN),
+            local_player.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN),
             Utils.getBundleString(player_bundle, "native_chieftain_name"),
             false));
-    local_player.getChieftain().ifPresent(c -> c.getOwner().getRaceInfo().getMagics().forEach(c::maxMagicEnergy));
+    local_player.getChieftain().ifPresent(c -> c.getOwner().getTribeInfo().getMagics().forEach(c::maxMagicEnergy));
     for (int i = 0; i < getCampaign().getState().getNumPeons(); i++) {
-      new Unit(local_player, start_x, start_y, null, local_player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+      new Unit(
+          local_player, start_x, start_y, null, local_player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     }
 
     // insert slaves
     final int captive_start_x = 48 * 2;
     final int captive_start_y = 96 * 2;
-    var peonTemplate = local_player.getRaceInfo().getUnitTemplate(UnitType.PEON);
+    var peonTemplate = local_player.getTribeInfo().getUnitTemplate(UnitType.PEON);
     float shadow_diameter = peonTemplate.getShadowDiameter();
     var captiveBounds = peonTemplate.getBounds();
-    var captiveRace = local_player.getRaceInfo().getRaceType();
+    var captiveRace = local_player.getTribeInfo().getTribe();
     var captiveType = peonTemplate.getUnitType();
 
     final float offset = HeightMap.METERS_PER_UNIT_GRID / 2f;
@@ -182,9 +183,9 @@ final class NativeIsland1 extends Island {
             .toArray(CaptiveScenery[]::new);
 
     // Insert guards
-    new Unit(guards, 45 * 2, 98 * 2, null, guards.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(guards, 47 * 2, 92 * 2, null, guards.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    Unit trigger = new Unit(guards, 54 * 2, 97 * 2, null, guards.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(guards, 45 * 2, 98 * 2, null, guards.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(guards, 47 * 2, 92 * 2, null, guards.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    Unit trigger = new Unit(guards, 54 * 2, 97 * 2, null, guards.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
 
     // Move start position (for the camera)
     getViewer().getCamera().reset(start_x, start_y);
@@ -197,7 +198,7 @@ final class NativeIsland1 extends Island {
           for (CaptiveScenery scenery_model : scenery_models) {
             scenery_model.remove();
           }
-          var peonTemplateToSpawn = local_player.getRaceInfo().getUnitTemplate(UnitType.PEON);
+          var peonTemplateToSpawn = local_player.getTribeInfo().getUnitTemplate(UnitType.PEON);
           for (CaptivePlacement p : captivePlacements) {
             if (!local_player.getUnitCountContainer().isSupplyFull()) {
               new Unit(local_player, p.gridX() * 2 + offset, p.gridY() * 2 + offset, null, peonTemplateToSpawn);
@@ -342,25 +343,25 @@ final class NativeIsland1 extends Island {
     enemy.buildBuilding(BuildingType.ARMORY, 97, 50);
 
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     new Unit(
-        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+        enemy, enemy.getStartX(), enemy.getStartY(), null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
 
     insertGuardTower(enemy, UnitType.WARRIOR_IRON, 97, 39);
     insertGuardTower(enemy, UnitType.WARRIOR_IRON, 90, 52);

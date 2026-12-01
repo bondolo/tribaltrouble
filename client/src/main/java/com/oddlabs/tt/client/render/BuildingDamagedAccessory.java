@@ -1,6 +1,7 @@
 package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.audio.AudioImplementation;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.client.resource.AudioRegistry;
 import com.oddlabs.tt.effects.particle.ColorSpectrum;
 import com.oddlabs.tt.effects.particle.Emitter;
@@ -10,7 +11,6 @@ import com.oddlabs.tt.effects.render.EmitterAccessory;
 import com.oddlabs.tt.engine.render.*;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.util.Color;
 import java.util.ArrayDeque;
 import java.util.Collection;
@@ -157,7 +157,7 @@ final class BuildingDamagedAccessory implements EmitterAccessory {
         building.getPositionZ() + hitOffsetZ,
         AudioRegistry.BUILDING_COLLAPSE);
     final Terrain terrain = building.getOwner().getWorld().getTerrainType();
-    final Color.Linear dustColor = terrain.getDustColor().desaturate(0.5f);
+    final Color.Linear dustColor = TerrainDustColors.forTerrain(terrain).desaturate(0.5f);
 
     ColorSpectrum spectrumCallback =
         (spectrum, baseColor) -> {

@@ -2,7 +2,7 @@ package com.oddlabs.tt.simulation.player;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.oddlabs.tt.simulation.model.Race;
+import com.oddlabs.tt.base.model.Tribe;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -14,8 +14,8 @@ final class PlayerInfoTest {
 
   @Test
   void testSerializationRoundTrip() throws Exception {
-    PlayerInfo original = new PlayerInfo(1, Race.VIKINGS, "Olaf");
-    assertEquals(Race.VIKINGS, original.race());
+    PlayerInfo original = new PlayerInfo(1, Tribe.VIKINGS, "Olaf");
+    assertEquals(Tribe.VIKINGS, original.tribe());
     assertEquals(1, original.team());
     assertEquals("Olaf", original.name());
 
@@ -30,15 +30,15 @@ final class PlayerInfoTest {
     }
 
     assertEquals(original, deserialized);
-    assertEquals(Race.VIKINGS, deserialized.race());
+    assertEquals(Tribe.VIKINGS, deserialized.tribe());
     assertEquals(1, deserialized.team());
     assertEquals("Olaf", deserialized.name());
   }
 
   @Test
   void testNativesSerializationRoundTrip() throws Exception {
-    PlayerInfo original = new PlayerInfo(0, Race.NATIVES, "Maku");
-    assertEquals(Race.NATIVES, original.race());
+    PlayerInfo original = new PlayerInfo(0, Tribe.NATIVES, "Maku");
+    assertEquals(Tribe.NATIVES, original.tribe());
 
     ByteArrayOutputStream baos = new ByteArrayOutputStream();
     try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
@@ -51,7 +51,7 @@ final class PlayerInfoTest {
     }
 
     assertEquals(original, deserialized);
-    assertEquals(Race.NATIVES, deserialized.race());
+    assertEquals(Tribe.NATIVES, deserialized.tribe());
     assertEquals(0, deserialized.team());
     assertEquals("Maku", deserialized.name());
   }

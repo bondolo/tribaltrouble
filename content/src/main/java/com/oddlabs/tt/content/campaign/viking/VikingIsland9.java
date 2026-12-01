@@ -1,5 +1,8 @@
 package com.oddlabs.tt.content.campaign.viking;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.trigger.VictoryTrigger;
 import com.oddlabs.tt.content.campaign.Campaign;
@@ -11,12 +14,9 @@ import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.simulation.model.DeployType;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.SlotType;
@@ -48,7 +48,7 @@ final class VikingIsland9 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Race.VIKINGS, 0, true, AIDifficulty.NONE);
+        .setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -65,12 +65,12 @@ final class VikingIsland9 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Race.NATIVES, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
+        .setPlayerSlot(2, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.PASSIVE_CAMPAIGN);
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, true, 0, false, 0, 0, 0, 0));
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(3, SlotType.AI, Race.NATIVES, PlayerInfo.TEAM_NEUTRAL, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+        .setPlayerSlot(3, SlotType.AI, Tribe.NATIVES, PlayerInfo.TEAM_NEUTRAL, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(3, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network.getClient().getServerInterface().startServer();
   }
@@ -97,7 +97,7 @@ final class VikingIsland9 extends Island {
 
     // Insert native chieftain
     chief_tribe.setActiveChieftain(
-        new Unit(chief_tribe, 56 * 2, 110 * 2, null, chief_tribe.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN)));
+        new Unit(chief_tribe, 56 * 2, 110 * 2, null, chief_tribe.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN)));
 
     // Defeat if netrauls eleminated
     runnable = () -> getCampaign().defeated(getViewer(), i18n("game_over"));

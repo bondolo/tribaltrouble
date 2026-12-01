@@ -1,6 +1,6 @@
 package com.oddlabs.tt.simulation.landscape;
 
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.base.model.Terrain;
 import java.util.List;
 import java.util.stream.IntStream;
 

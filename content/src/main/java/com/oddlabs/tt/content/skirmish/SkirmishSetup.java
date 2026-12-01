@@ -1,9 +1,9 @@
 package com.oddlabs.tt.content.skirmish;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.SlotType;
 import java.util.List;
 
@@ -34,10 +34,10 @@ public record SkirmishSetup(
     for (SkirmishPlayerSlot slot : playerSlots) {
       if (slot.isHuman()) {
         serverInterface.setPlayerSlot(
-            slot.slotIndex(), SlotType.HUMAN, slot.race(), slot.team(), true, AIDifficulty.NONE);
+            slot.slotIndex(), SlotType.HUMAN, slot.tribe(), slot.team(), true, AIDifficulty.NONE);
       } else {
         serverInterface.setPlayerSlot(
-            slot.slotIndex(), SlotType.AI, slot.race(), slot.team(), true, slot.aiDifficulty());
+            slot.slotIndex(), SlotType.AI, slot.tribe(), slot.team(), true, slot.aiDifficulty());
       }
     }
     serverInterface.startServer();

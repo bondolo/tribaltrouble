@@ -3,6 +3,8 @@ package com.oddlabs.tt.content.menu;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.tt.audio.AudioSettings;
 import com.oddlabs.tt.base.animation.AnimationManager;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.ProgressListener;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
@@ -45,8 +47,6 @@ import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
@@ -335,7 +335,7 @@ public abstract class Menu extends CameraDelegate<Camera> {
       ScreenManager screenManager) {
     peer.getFramePacer().freezeTime();
     WorldParameters world_params = new WorldParameters("", 2, Player.DEFAULT_MAX_UNIT_COUNT);
-    var players = List.of(new PlayerInfo(0, Race.NATIVES, ""));
+    var players = List.of(new PlayerInfo(0, Tribe.NATIVES, ""));
     Landscape landscape =
         ProgressListener.subTask(0.40f, () -> generator.generate(players.size(), world_params.initialUnitCount(), 0f));
     WorldInfo<Texture> world_info = ProgressListener.subTask(0.30f, () -> LandscapeBaker.bakeWorld(landscape));

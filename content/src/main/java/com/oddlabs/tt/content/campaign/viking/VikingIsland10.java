@@ -1,5 +1,9 @@
 package com.oddlabs.tt.content.campaign.viking;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.delegate.JumpDelegate;
 import com.oddlabs.tt.content.campaign.Campaign;
@@ -11,13 +15,9 @@ import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.Difficulty;
 import com.oddlabs.tt.simulation.model.MagicType;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -50,12 +50,12 @@ final class VikingIsland10 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Race.VIKINGS, 0, true, AIDifficulty.NONE);
+        .setPlayerSlot(0, SlotType.HUMAN, Tribe.VIKINGS, 0, true, AIDifficulty.NONE);
     game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Race.NATIVES, 1, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+        .setPlayerSlot(2, SlotType.AI, Tribe.NATIVES, 1, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, false, 0, 0, 0, 1));
     game_network.getClient().getServerInterface().startServer();
   }
@@ -103,15 +103,15 @@ final class VikingIsland10 extends Island {
             142 * 2,
             182 * 2,
             null,
-            local_player.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN),
+            local_player.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN),
             Utils.getBundleString(player_bundle, "chieftain_name"),
             false));
     local_player
         .getChieftain()
-        .ifPresent(chieftain -> chieftain.getOwner().getRaceInfo().getMagics().forEach(chieftain::maxMagicEnergy));
+        .ifPresent(chieftain -> chieftain.getOwner().getTribeInfo().getMagics().forEach(chieftain::maxMagicEnergy));
     // 5 peons
     for (int i = 0; i < 5; i++) {
-      new Unit(local_player, 142 * 2, 182 * 2, null, local_player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+      new Unit(local_player, 142 * 2, 182 * 2, null, local_player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     // rest as warriors
     int unit_count =
@@ -123,10 +123,10 @@ final class VikingIsland10 extends Island {
     for (int i = 0; i < unit_count; i++) {
       if (getCampaign().getState().getDifficulty() == Difficulty.EASY)
         new Unit(
-            local_player, 142 * 2, 182 * 2, null, local_player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+            local_player, 142 * 2, 182 * 2, null, local_player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
       else
         new Unit(
-            local_player, 142 * 2, 182 * 2, null, local_player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            local_player, 142 * 2, 182 * 2, null, local_player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     }
 
     // Winning condition
@@ -280,7 +280,7 @@ final class VikingIsland10 extends Island {
           local_player
               .getChieftain()
               .ifPresent(
-                  chieftain -> chieftain.getOwner().getRaceInfo().getMagics().forEach(chieftain::maxMagicEnergy));
+                  chieftain -> chieftain.getOwner().getTribeInfo().getMagics().forEach(chieftain::maxMagicEnergy));
         };
     new NearPointTrigger(173, 153, 3, local_player.getChieftain().orElseThrow(), dialog1);
 
@@ -297,67 +297,67 @@ final class VikingIsland10 extends Island {
     insertGuardTower(enemy, UnitType.WARRIOR_IRON, 199, 169);
 
     // Blocking army
-    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
-    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 173 * 2, 188 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 175 * 2, 190 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 178 * 2, 192 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 185 * 2, 194 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 181 * 2, 195 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+    new Unit(enemy, 164 * 2, 203 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
 
     // Scattered resistance
-    new Unit(enemy, 114 * 2, 163 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 114 * 2, 163 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 118 * 2, 170 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 118 * 2, 170 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 109 * 2, 153 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 109 * 2, 153 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 122 * 2, 151 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 122 * 2, 151 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 98 * 2, 137 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 98 * 2, 137 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 93 * 2, 130 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 93 * 2, 130 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 86 * 2, 132 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 86 * 2, 132 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 72 * 2, 146 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 72 * 2, 146 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 158 * 2, 97 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 158 * 2, 97 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 132 * 2, 118 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 132 * 2, 118 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
-    new Unit(enemy, 157 * 2, 135 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(enemy, 157 * 2, 135 * 2, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 114 * 2, 163 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 114 * 2, 163 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 118 * 2, 170 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 118 * 2, 170 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 109 * 2, 153 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 109 * 2, 153 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 122 * 2, 151 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 122 * 2, 151 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 98 * 2, 137 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 98 * 2, 137 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 93 * 2, 130 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 93 * 2, 130 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 86 * 2, 132 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 86 * 2, 132 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 72 * 2, 146 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 72 * 2, 146 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 158 * 2, 97 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 158 * 2, 97 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 132 * 2, 118 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 132 * 2, 118 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+    new Unit(enemy, 157 * 2, 135 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(enemy, 157 * 2, 135 * 2, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
   }
 
   @Override

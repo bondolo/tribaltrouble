@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.player;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.DeployType;
@@ -10,6 +11,7 @@ import com.oddlabs.tt.simulation.model.WeaponTier;
 import io.micronaut.core.bind.annotation.Bindable;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /// Sealed hierarchy of stateless simulation commands submitted by human or automated player controllers.
 @Serdeable
@@ -90,7 +92,7 @@ public sealed interface PlayerCommand
 
   @Serdeable
   @JsonTypeName("SetPreferredGamespeed")
-  record SetPreferredGamespeed(int speed) implements PlayerCommand {}
+  record SetPreferredGamespeed(@Nullable GameSpeed speed) implements PlayerCommand {}
 
   @Serdeable
   @JsonTypeName("ChangePreferredGamespeed")

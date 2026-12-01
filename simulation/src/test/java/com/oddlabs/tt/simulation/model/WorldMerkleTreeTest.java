@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.Landscape;
@@ -232,7 +234,7 @@ final class WorldMerkleTreeTest {
             .filter(b -> b.getTemplate().getBuildingType() == BuildingType.TOWER)
             .findFirst()
             .orElseThrow();
-    Unit warrior = new Unit(player0, 30f, 30f, null, player0.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    Unit warrior = new Unit(player0, 30f, 30f, null, player0.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     UnitContainer container = tower.getRawUnitContainer();
     assertTrue(container instanceof MountUnitContainer);
     container.enter(warrior);
@@ -345,14 +347,14 @@ final class WorldMerkleTreeTest {
     List<PlayerConfig> configs =
         List.of(
             new PlayerConfig(
-                new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"),
+                new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"),
                 new Color.Linear(1f, 0f, 0f, 1f),
                 null,
                 PlayerControllerType.AI_STANDARD,
                 unitInfo,
                 null),
             new PlayerConfig(
-                new PlayerInfo(1, Race.NATIVES, "NativePlayer"),
+                new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"),
                 new Color.Linear(0f, 0f, 1f, 1f),
                 null,
                 PlayerControllerType.AI_STANDARD,

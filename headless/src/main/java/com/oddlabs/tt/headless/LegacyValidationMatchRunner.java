@@ -1,7 +1,7 @@
 package com.oddlabs.tt.headless;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.ai.AI;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.net.HeadlessSimulationInstance;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.simulation.landscape.Landscape;
@@ -30,7 +30,7 @@ public final class LegacyValidationMatchRunner {
     List<PlayerConfig> playerConfigs = new ArrayList<>(numMatchPlayers);
     for (int i = 0; i < numMatchPlayers; i++) {
       var p = config.players().get(i);
-      var info = new PlayerInfo(p.team(), p.race(), p.name());
+      var info = new PlayerInfo(p.team(), p.tribe(), p.name());
       var color =
           HeadlessSimulationInstance.DEFAULT_PLAYER_COLORS[
               p.team() % HeadlessSimulationInstance.DEFAULT_PLAYER_COLORS.length];
@@ -48,8 +48,7 @@ public final class LegacyValidationMatchRunner {
         world.addTickListener(ai::tick);
       }
 
-      player.initializeStartingArmy(
-          landscape.startingLocations().get(i), pConfig.unitInfo(), Game.GAMESPEED_NORMAL, null);
+      player.initializeStartingArmy(landscape.startingLocations().get(i), pConfig.unitInfo(), GameSpeed.NORMAL, null);
     }
 
     for (Player p : world.getPlayers()) {

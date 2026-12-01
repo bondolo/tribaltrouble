@@ -39,7 +39,7 @@ public final class MatchLauncher {
     worldViewer.getGUIRoot().pushDelegate(worldViewer.getDelegate());
     worldViewer
         .getAudioManager()
-        .setMusic(AudioRegistry.getMusic(worldViewer.getLocalPlayer().getPlayerInfo().race()), 10f);
+        .setMusic(AudioRegistry.getMusic(worldViewer.getLocalPlayer().getPlayerInfo().tribe()), 10f);
   }
 
   /// Default world initialization action attaching standard game-over triggers and setting up presentation.

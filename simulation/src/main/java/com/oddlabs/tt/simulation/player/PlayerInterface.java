@@ -1,5 +1,6 @@
 package com.oddlabs.tt.simulation.player;
 
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.Building;
@@ -86,7 +87,7 @@ public interface PlayerInterface extends PlayerCommandExecutor {
     execute(new PlayerCommand.SetLandscapeTarget(List.of(toId(unit)), gridX, gridY, action, aggressive));
   }
 
-  default void setPreferredGamespeed(int speed) {
+  default void setPreferredGamespeed(@Nullable GameSpeed speed) {
     execute(new PlayerCommand.SetPreferredGamespeed(speed));
   }
 

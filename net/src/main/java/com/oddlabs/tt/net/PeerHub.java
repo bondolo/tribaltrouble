@@ -386,9 +386,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   private void removePeerFromActiveList(Peer peer) {
     logger.log(Level.INFO, "Removing from active list: {0}", peer);
     peer_index_to_peer[peer.getPeerIndex()] = null;
-    peer.getPlayer()
-        .getCommandDispatcher()
-        .execute(new PlayerCommand.SetPreferredGamespeed(SimulationClock.GAMESPEED_DONTCARE));
+    peer.getPlayer().getCommandDispatcher().execute(new PlayerCommand.SetPreferredGamespeed(null));
   }
 
   @Override

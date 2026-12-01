@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
@@ -15,13 +17,11 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingTemplate;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.Plants;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberGroup;
 import com.oddlabs.tt.simulation.model.RubberSupply;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.Target;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
@@ -48,7 +48,7 @@ final class ElementPickerTest {
     int gridSize = 64;
     Landscape landscape = FlatLandscape.create(gridSize);
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Race.VIKINGS, "Player"));
+    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
     Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
     this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
     this.player = world.getPlayers().getFirst();
@@ -84,7 +84,7 @@ final class ElementPickerTest {
     float startUnitX = UnitGrid.coordinateFromGrid(16);
     float unitY = UnitGrid.coordinateFromGrid(16);
     float deltaX = 4f;
-    Unit unit = new Unit(player, startUnitX, unitY, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+    Unit unit = new Unit(player, startUnitX, unitY, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     unit.setPosition(startUnitX + deltaX, unitY);
     unit.reinsert();
     float unitRadius = unit.getSelectionRadius();
@@ -124,7 +124,7 @@ final class ElementPickerTest {
   void unitPickingRespectsFrustumNoDetailAndLeavesClientModelNull() {
     float unitX = UnitGrid.coordinateFromGrid(16);
     float unitY = UnitGrid.coordinateFromGrid(16);
-    Unit unit = new Unit(player, unitX, unitY, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+    Unit unit = new Unit(player, unitX, unitY, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
 
     CameraState insideCamera = createDownwardOrthoCamera(unitX, unitY, 5f);
     assertEquals(List.of(unit), pick(insideCamera));
@@ -139,17 +139,17 @@ final class ElementPickerTest {
 
   @Test
   void disabledAndRemovedUnitsAreNeverPicked() {
-    Building tower = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.TOWER), 20, 20);
+    Building tower = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 20, 20);
     tower.place();
     tower.repair(tower.getTemplate().getMaxHitPoints());
 
     float peonX = UnitGrid.coordinateFromGrid(12);
     float peonY = UnitGrid.coordinateFromGrid(12);
-    Unit mountedUnit = new Unit(player, peonX, peonY, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+    Unit mountedUnit = new Unit(player, peonX, peonY, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     mountedUnit.mount(tower);
     assertFalse(mountedUnit.isEnabled());
 
-    Unit removedUnit = new Unit(player, peonX, peonY, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+    Unit removedUnit = new Unit(player, peonX, peonY, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     removedUnit.removeNow();
     assertFalse(removedUnit.isEnabled());
 
@@ -160,7 +160,7 @@ final class ElementPickerTest {
 
   @Test
   void buildingPickingReflectsBuildStageBounds() {
-    Building quarters = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.QUARTERS), 16, 16);
+    Building quarters = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.QUARTERS), 16, 16);
     quarters.place();
     BuildingTemplate template = quarters.getTemplate();
     float startRadius = template.getStartSelectionRadius();

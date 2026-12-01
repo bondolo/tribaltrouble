@@ -45,8 +45,8 @@ public final class GUIIcons {
   private final IconQuad iron_status_icon;
   private final IconQuad rubber_status_icon;
   private final IconQuad cheat_icon;
-  private final RaceIcons native_icons;
-  private final RaceIcons viking_icons;
+  private final TribeIcons native_icons;
+  private final TribeIcons viking_icons;
   private final IconQuad[] watch;
   private final IconQuad infinite;
   private final NotifyArrowData notify_arrow_data;
@@ -71,8 +71,8 @@ public final class GUIIcons {
     rubber_status_icon = atlas.getNamedIconQuad("rubber_status_icon");
     cheat_icon = atlas.getNamedIconQuad("cheat_icon");
 
-    viking_icons = GUIIcons.parseRaceIcons(atlas, "vikings");
-    native_icons = GUIIcons.parseRaceIcons(atlas, "natives");
+    viking_icons = GUIIcons.parseTribeIcons(atlas, "vikings");
+    native_icons = GUIIcons.parseTribeIcons(atlas, "natives");
     watch = generateWatchIcons();
     infinite = atlas.getNamedIconQuad("infinite");
     notify_arrow_data = GUIIcons.parseNotifyArrowData(atlas);
@@ -100,8 +100,8 @@ public final class GUIIcons {
     };
   }
 
-  private static RaceIcons parseRaceIcons(IconAtlas atlas, String head) {
-    return new RaceIcons(
+  private static TribeIcons parseTribeIcons(IconAtlas atlas, String head) {
+    return new TribeIcons(
         atlas.getNamedIconQuad(head + "_unit_status_icon"),
         atlas.getNamedIconQuad(head + "_weapon_rock_status_icon"),
         atlas.getNamedIconQuad(head + "_weapon_iron_status_icon"),
@@ -263,11 +263,11 @@ public final class GUIIcons {
     return tool_tip_icons.get(key);
   }
 
-  public final RaceIcons getVikingIcons() {
+  public final TribeIcons getVikingIcons() {
     return viking_icons;
   }
 
-  public final RaceIcons getNativeIcons() {
+  public final TribeIcons getNativeIcons() {
     return native_icons;
   }
 

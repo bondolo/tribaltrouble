@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.oddlabs.net.MessageCodecContractTest;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.WireFormat;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.DeployType;
@@ -64,8 +65,9 @@ final class PlayerCommandCodecTest extends MessageCodecContractTest<PlayerComman
         new PlayerCommand.SetLandscapeTarget(List.of(31), 64, 70, Action.ATTACK, true),
         new PlayerCommand.SetLandscapeTarget(List.of(31), 64, 70, Action.GATHER_REPAIR, false),
         new PlayerCommand.SetLandscapeTarget(List.of(31), 64, 70, Action.DEFEND, true),
-        new PlayerCommand.SetPreferredGamespeed(0),
-        new PlayerCommand.SetPreferredGamespeed(2),
+        new PlayerCommand.SetPreferredGamespeed(GameSpeed.PAUSE),
+        new PlayerCommand.SetPreferredGamespeed(GameSpeed.NORMAL),
+        new PlayerCommand.SetPreferredGamespeed(null),
         new PlayerCommand.ChangePreferredGamespeed(1),
         new PlayerCommand.ChangePreferredGamespeed(-1));
   }

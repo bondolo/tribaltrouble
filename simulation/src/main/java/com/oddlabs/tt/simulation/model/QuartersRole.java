@@ -75,7 +75,7 @@ public final class QuartersRole implements BuildingRole {
   public void deployChieftain() {
     chieftainContainer.stopTraining();
     building.getOwner().setTrainingChieftain(false);
-    Unit chieftain = building.spawnUnit(null, building.getOwner().getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+    Unit chieftain = building.spawnUnit(null, building.getOwner().getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     building.getOwner().setActiveChieftain(chieftain);
   }
 

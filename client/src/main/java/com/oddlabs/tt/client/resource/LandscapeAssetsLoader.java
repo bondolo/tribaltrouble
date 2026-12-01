@@ -1,5 +1,6 @@
 package com.oddlabs.tt.client.resource;
 
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.util.ProgressListener;
 import com.oddlabs.tt.client.render.SelectableShadowRenderer;
 import com.oddlabs.tt.engine.procedural.GeneratorHalos;
@@ -9,7 +10,6 @@ import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.resource.SpriteFile;
-import com.oddlabs.tt.simulation.model.Terrain;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;

@@ -3,11 +3,11 @@ package com.oddlabs.tt.headless;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.IOException;
@@ -64,8 +64,8 @@ final class LegacyValidationSimulationTest {
 
     List<HeadlessMatchConfig.PlayerConfig> players =
         List.of(
-            new HeadlessMatchConfig.PlayerConfig(0, Race.NATIVES, AIDifficulty.NORMAL, "Player", battleUnits),
-            new HeadlessMatchConfig.PlayerConfig(1, Race.VIKINGS, AIDifficulty.NORMAL, "Bot-Natives", battleUnits));
+            new HeadlessMatchConfig.PlayerConfig(0, Tribe.NATIVES, AIDifficulty.NORMAL, "Player", battleUnits),
+            new HeadlessMatchConfig.PlayerConfig(1, Tribe.VIKINGS, AIDifficulty.NORMAL, "Bot-Natives", battleUnits));
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 50_000, 50);
 

@@ -3,6 +3,7 @@ package com.oddlabs.tt.client.settings;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.gui.CancelListener;
@@ -73,22 +74,22 @@ public abstract class AbstractOptionsMenu extends Form {
     graphicsPanel.updateScaleLabel();
   }
 
-  private static int preferred_gamespeed = SimulationConfig.DEFAULT_GAME_SPEED;
+  private static GameSpeed preferred_gamespeed = SimulationConfig.DEFAULT_GAME_SPEED;
 
-  public static int getPreferredGamespeed() {
+  public static GameSpeed getPreferredGamespeed() {
     return preferred_gamespeed;
   }
 
-  public static void setPreferredGamespeed(int speed) {
+  public static void setPreferredGamespeed(GameSpeed speed) {
     preferred_gamespeed = speed;
   }
 
-  protected final void chooseGamespeed(int speed) {
+  protected final void chooseGamespeed(GameSpeed speed) {
     generalPanel.chooseGamespeed(speed);
   }
 
-  protected void changeGamespeed(int index) {
-    setPreferredGamespeed(index);
+  protected void changeGamespeed(GameSpeed speed) {
+    setPreferredGamespeed(speed);
   }
 
   @Override

@@ -10,6 +10,8 @@ import static com.oddlabs.tt.gui.Placement.TOP_RIGHT;
 import com.oddlabs.matchmaking.Game;
 import com.oddlabs.matchmaking.GameSession;
 import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
@@ -45,9 +47,7 @@ import com.oddlabs.tt.net.Client;
 import com.oddlabs.tt.net.ConfigurationListener;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.RaceData;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
+import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
@@ -99,7 +99,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
   private static final int RATING_WIDTH = 80;
 
   private final PulldownButton<SlotOption>[] slot_buttons;
-  private final PulldownButton<Race>[] race_buttons;
+  private final PulldownButton<Tribe>[] race_buttons;
   private final PulldownButton<Integer>[] team_buttons;
   private final Label[] ratings;
   private final Label chat_info;
@@ -144,7 +144,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
     Label game_name_label = new Label(i18n("game") + " " + tag + game.getName(), skin.getHeadlineFont());
 
     slot_buttons = (PulldownButton<SlotOption>[]) new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
-    race_buttons = (PulldownButton<Race>[]) new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
+    race_buttons = (PulldownButton<Tribe>[]) new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
     team_buttons = (PulldownButton<Integer>[]) new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
     ready_marks = new Diode[MatchmakingServerInterface.MAX_PLAYERS];
     ratings = new Label[MatchmakingServerInterface.MAX_PLAYERS];
@@ -237,11 +237,11 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
     PlayerSlot player = game_network.getClient().getPlayers().get(player_slot);
     SlotOption option =
         slot_buttons[player_slot].getMenu().getChosenItem().map(PulldownItem::getAttachment).orElse(SlotOption.OPEN);
-    Race race =
-        race_buttons[player_slot].getMenu().getChosenItem().map(PulldownItem::getAttachment).orElse(Race.NATIVES);
+    Tribe tribe =
+        race_buttons[player_slot].getMenu().getChosenItem().map(PulldownItem::getAttachment).orElse(Tribe.NATIVES);
     int team = team_buttons[player_slot].getMenu().getChosenItem().map(PulldownItem::getAttachment).orElse(0);
     PlayerInfo info = player.getInfo();
-    boolean race_changed = info == null || race != info.race();
+    boolean tribe_changed = info == null || tribe != info.tribe();
     boolean team_changed = info == null || team != info.team();
     boolean ready_changed = ready != player.isReady();
     boolean difficulty_changed = info == null || player.getAIDifficulty() != option.getAIDifficulty();
@@ -249,21 +249,21 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
     switch (option) {
       case OPEN -> {
         if ((player.getType() != SlotType.OPEN && player.getType() != SlotType.HUMAN)
-            || race_changed
+            || tribe_changed
             || team_changed
             || ready_changed) {
           if (player_slot == local_player_slot) {
             game_network
                 .getClient()
                 .getServerInterface()
-                .setPlayerSlot(player_slot, SlotType.HUMAN, race, team, ready, AIDifficulty.NONE);
+                .setPlayerSlot(player_slot, SlotType.HUMAN, tribe, team, ready, AIDifficulty.NONE);
           } else {
             game_network.getClient().getServerInterface().resetSlotState(player_slot, true);
           }
         }
       }
       case CLOSED -> {
-        if (player.getType() != SlotType.CLOSED || race_changed || team_changed) {
+        if (player.getType() != SlotType.CLOSED || tribe_changed || team_changed) {
           slot_button.getMenu().getItem(SlotOption.OPEN.ordinal()).ifPresent(pi -> pi.setLabelString(i18n("open")));
           game_network.getClient().getServerInterface().resetSlotState(player_slot, false);
         }
@@ -271,16 +271,16 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
       case COMPUTER_EASY, COMPUTER_NORMAL, COMPUTER_HARD -> {
         assert !rated;
         boolean new_ai = player.getType() != SlotType.AI;
-        if (new_ai || race_changed || team_changed || difficulty_changed) {
+        if (new_ai || tribe_changed || team_changed || difficulty_changed) {
           slot_button.getMenu().getItem(SlotOption.OPEN.ordinal()).ifPresent(pi -> pi.setLabelString(i18n("open")));
           if (new_ai) {
             team = player_slot;
-            race = Race.values()[ThreadLocalRandom.current().nextInt(Race.values().length)];
+            tribe = Tribe.values()[ThreadLocalRandom.current().nextInt(Tribe.values().length)];
           }
           game_network
               .getClient()
               .getServerInterface()
-              .setPlayerSlot(player_slot, SlotType.AI, race, team, true, option.getAIDifficulty());
+              .setPlayerSlot(player_slot, SlotType.AI, tribe, team, true, option.getAIDifficulty());
         }
       }
     }
@@ -321,7 +321,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
       Diode ready_mark = ready_marks[i];
       ready_mark.setLit(player.isReady());
       PlayerInfo info = player.getInfo();
-      race_button.getMenu().chooseItem(info != null ? info.race().getValue() : 0);
+      race_button.getMenu().chooseItem(info != null ? info.tribe().ordinal() : 0);
       team_button.getMenu().chooseItem(info != null ? info.team() : 0);
       if (player.getType() != SlotType.CLOSED) {
         slot_button.getMenu().getItem(SlotOption.OPEN.ordinal()).ifPresent(pi -> pi.setLabelString(i18n("open")));
@@ -434,10 +434,10 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
     });
     pulldown_button.setDisabled(local_player_slot != 0 || index == local_player_slot);
 
-    PulldownMenu<Race> race_pulldown_menu = new PulldownMenu<>(gui_root);
-    for (Race race : Race.values()) {
-      PulldownItem<Race> race_item = new PulldownItem<>(gui_root, RaceData.getRaceName(race), race);
-      race_pulldown_menu.addItem(race_item);
+    PulldownMenu<Tribe> tribe_pulldown_menu = new PulldownMenu<>(gui_root);
+    for (Tribe tribe : Tribe.values()) {
+      PulldownItem<Tribe> race_item = new PulldownItem<>(gui_root, TribeData.getTribeName(tribe), tribe);
+      tribe_pulldown_menu.addItem(race_item);
     }
     PulldownMenu<Integer> team_pulldown_menu = new PulldownMenu<>(gui_root);
     int num_teams = num_players;
@@ -447,16 +447,16 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
       PulldownItem<Integer> team_item = new PulldownItem<>(gui_root, team_str, i);
       team_pulldown_menu.addItem(team_item);
     }
-    PulldownButton<Race> race_pulldown_button = new PulldownButton<>(gui_root, race_pulldown_menu, 0, 115);
+    PulldownButton<Tribe> tribe_pulldown_button = new PulldownButton<>(gui_root, tribe_pulldown_menu, 0, 115);
     PulldownButton<Integer> team_pulldown_button =
         new PulldownButton<>(gui_root, team_pulldown_menu, index % num_teams, 115);
-    race_buttons[index] = race_pulldown_button;
+    race_buttons[index] = tribe_pulldown_button;
     team_buttons[index] = team_pulldown_button;
-    group.addChild(race_pulldown_button);
+    group.addChild(tribe_pulldown_button);
     group.addChild(team_pulldown_button);
-    race_pulldown_button.place(pulldown_button, RIGHT_MID);
-    team_pulldown_button.place(race_pulldown_button, RIGHT_MID);
-    race_pulldown_menu.addItemChosenListener((_, _) -> {
+    tribe_pulldown_button.place(pulldown_button, RIGHT_MID);
+    team_pulldown_button.place(tribe_pulldown_button, RIGHT_MID);
+    tribe_pulldown_menu.addItemChosenListener((_, _) -> {
       setReady(false);
       adjustPlayerSlot(index);
     });
@@ -464,7 +464,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
       setReady(false);
       adjustPlayerSlot(index);
     });
-    race_pulldown_button.setDisabled(!canControlSlot(index));
+    tribe_pulldown_button.setDisabled(!canControlSlot(index));
     team_pulldown_button.setDisabled(!canControlSlot(index));
 
     Diode ready_mark = new Diode(gui_root);

@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -15,9 +18,7 @@ import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.Difficulty;
 import com.oddlabs.tt.simulation.model.MagicType;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
@@ -57,7 +58,7 @@ final class AIDecouplingTest {
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
 
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingAI"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingAI"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
 
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
@@ -104,11 +105,11 @@ final class AIDecouplingTest {
     AdvancedAI ai = new AdvancedAI(player, Difficulty.NORMAL);
 
     // Spawn a tower and an idle warrior for the AI player
-    Building tower = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.TOWER), 10, 10);
+    Building tower = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 10, 10);
     tower.place();
     tower.repair(1000);
 
-    new Unit(player, 10, 10, null, player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(player, 10, 10, null, player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
 
     ai.manTowers(1);
 
@@ -120,7 +121,7 @@ final class AIDecouplingTest {
 
   @Test
   void testAttackLandscapeDispatchesThroughCommandExecutor() {
-    Unit warrior = new Unit(player, 15, 15, null, player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    Unit warrior = new Unit(player, 15, 15, null, player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     Target target = java.util.Objects.requireNonNull(world.getUnitGrid().findGridTarget(15, 15, false));
 
     int ordered = AI.attackLandscape(player, target, 1);
@@ -133,13 +134,13 @@ final class AIDecouplingTest {
 
   @Test
   void testVikingChieftainMagicDispatchesThroughCommandExecutor() {
-    Unit chieftain = new Unit(player, 12, 12, null, player.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+    Unit chieftain = new Unit(player, 12, 12, null, player.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     chieftain.maxMagicEnergy(MagicType.STUN);
 
     // Spawn 5 enemy units close to the chieftain to meet NUM_UNITS_FOR_STUN threshold
     Player enemy = world.getPlayers().get(1);
     for (int i = 0; i < 5; i++) {
-      new Unit(enemy, 12, 12, null, enemy.getRaceInfo().getUnitTemplate(UnitType.PEON));
+      new Unit(enemy, 12, 12, null, enemy.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
 
     ChieftainAI chieftainAI = new VikingChieftainAI();
@@ -155,12 +156,12 @@ final class AIDecouplingTest {
   void testNativeChieftainMagicDispatchesThroughCommandExecutor() {
     Player nativePlayer = world.getPlayers().get(1);
     Unit chieftain =
-        new Unit(nativePlayer, 20, 20, null, nativePlayer.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+        new Unit(nativePlayer, 20, 20, null, nativePlayer.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     chieftain.maxMagicEnergy(MagicType.LIGHTNING_CLOUD);
 
     // Spawn 2 enemy units close to meet NUM_UNITS_FOR_LIGHTNING
     for (int i = 0; i < 2; i++) {
-      new Unit(player, 20, 20, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+      new Unit(player, 20, 20, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
 
     ChieftainAI chieftainAI = new NativeChieftainAI();
@@ -173,17 +174,17 @@ final class AIDecouplingTest {
   }
 
   @Test
-  void testChieftainAiForRace() {
-    assertInstanceOf(VikingChieftainAI.class, ChieftainAI.forRace(Race.VIKINGS));
-    assertInstanceOf(NativeChieftainAI.class, ChieftainAI.forRace(Race.NATIVES));
-    assertSame(ChieftainAI.forRace(Race.VIKINGS), ChieftainAI.forRace(Race.VIKINGS));
-    assertSame(ChieftainAI.forRace(Race.NATIVES), ChieftainAI.forRace(Race.NATIVES));
+  void testChieftainAiForTribe() {
+    assertInstanceOf(VikingChieftainAI.class, ChieftainAI.forTribe(Tribe.VIKINGS));
+    assertInstanceOf(NativeChieftainAI.class, ChieftainAI.forTribe(Tribe.NATIVES));
+    assertSame(ChieftainAI.forTribe(Tribe.VIKINGS), ChieftainAI.forTribe(Tribe.VIKINGS));
+    assertSame(ChieftainAI.forTribe(Tribe.NATIVES), ChieftainAI.forTribe(Tribe.NATIVES));
   }
 
   @Test
   void testPassiveAiWanderDispatchesThroughSetLandscapeTarget() {
     PassiveAI ai = new PassiveAI(player, true);
-    new Unit(player, 10, 10, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+    new Unit(player, 10, 10, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
 
     // Advance ticks until random decision triggers wandering (decision cycle is every ~2-4s with 20% probability)
     for (int i = 0; i < 2000 && recordingExecutor.commands.isEmpty(); i++) {
@@ -205,15 +206,15 @@ final class AIDecouplingTest {
 
     RecordingCommandExecutor bound = new RecordingCommandExecutor();
     defaultPlayer.bindCommandExecutor(bound);
-    defaultPlayer.setPreferredGamespeed(2);
-    assertTrue(bound.commands.contains(new PlayerCommand.SetPreferredGamespeed(2)));
+    defaultPlayer.setPreferredGamespeed(GameSpeed.NORMAL);
+    assertTrue(bound.commands.contains(new PlayerCommand.SetPreferredGamespeed(GameSpeed.NORMAL)));
     assertThrows(IllegalStateException.class, () -> defaultPlayer.bindCommandExecutor(new RecordingCommandExecutor()));
 
     RecordingCommandExecutor custom = new RecordingCommandExecutor();
     Player customPlayer =
         new Player(world, new PlayerConfig(defaultPlayer.getPlayerInfo(), defaultPlayer.getColor(), custom));
-    customPlayer.setPreferredGamespeed(3);
-    assertTrue(custom.commands.contains(new PlayerCommand.SetPreferredGamespeed(3)));
+    customPlayer.setPreferredGamespeed(GameSpeed.FAST);
+    assertTrue(custom.commands.contains(new PlayerCommand.SetPreferredGamespeed(GameSpeed.FAST)));
     assertThrows(IllegalStateException.class, () -> customPlayer.bindCommandExecutor(new RecordingCommandExecutor()));
   }
 
@@ -221,7 +222,7 @@ final class AIDecouplingTest {
   void testReclassifyWithArmoryDispatchesWeaponsThroughCommandExecutor() {
     AdvancedAI ai = new AdvancedAI(player, Difficulty.NORMAL);
 
-    Building armory = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.ARMORY), 10, 10);
+    Building armory = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.ARMORY), 10, 10);
     armory.place();
     armory.repair(1000);
 

@@ -2,14 +2,13 @@ package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.geometry.AnimationInfo.AnimationType;
 import com.oddlabs.tt.base.geom.BoundingBox;
-import org.jspecify.annotations.NonNull;
 
-/// Predefined bounding boxes and animation types for race buildings and units.
-final class RaceGeometry {
+/// Predefined bounding boxes and animation types for tribe buildings and units.
+final class TribeGeometry {
 
-  record BuildingBounds(@NonNull BoundingBox[] built, @NonNull BoundingBox[] halfbuilt, @NonNull BoundingBox[] start) {}
+  record BuildingBounds(BoundingBox[] built, BoundingBox[] halfbuilt, BoundingBox[] start) {}
 
-  record UnitBounds(@NonNull BoundingBox[] bounds, AnimationType @NonNull [] animTypes) {}
+  record UnitBounds(BoundingBox[] bounds, AnimationType[] animTypes) {}
 
   private static final AnimationType[] STANDARD_UNIT_ANIM_TYPES = {
     AnimationType.LOOP, AnimationType.LOOP, AnimationType.PLAIN, AnimationType.PLAIN
@@ -135,5 +134,5 @@ final class RaceGeometry {
           },
           NATIVE_CHIEFTAIN_ANIM_TYPES);
 
-  private RaceGeometry() {}
+  private TribeGeometry() {}
 }

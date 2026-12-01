@@ -50,7 +50,7 @@ public final class UnitActionController implements ActionController {
 
   public void executeMagic(int magicIndex) {
     if (chieftain != null && !chieftain.isDead() && context.getViewer().getLocalPlayer().canDoMagic(magicIndex)) {
-      MagicType magicType = context.getViewer().getLocalPlayer().getRaceInfo().getMagicType(magicIndex);
+      MagicType magicType = context.getViewer().getLocalPlayer().getTribeInfo().getMagicType(magicIndex);
       if (chieftain.canDoMagic(magicType)) {
         context.getViewer().getLocalPlayer().doMagic(chieftain, magicType);
       }

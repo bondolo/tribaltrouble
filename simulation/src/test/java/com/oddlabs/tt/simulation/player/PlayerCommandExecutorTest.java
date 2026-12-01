@@ -2,9 +2,12 @@ package com.oddlabs.tt.simulation.player;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -16,7 +19,6 @@ import com.oddlabs.tt.simulation.model.DeployType;
 import com.oddlabs.tt.simulation.model.DistributableTable;
 import com.oddlabs.tt.simulation.model.EntityActivity;
 import com.oddlabs.tt.simulation.model.MagicType;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
@@ -43,7 +45,7 @@ final class PlayerCommandExecutorTest {
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
 
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
 
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
@@ -66,11 +68,14 @@ final class PlayerCommandExecutorTest {
   @Test
   void testSetPreferredGamespeedCommands() {
     PlayerCommandExecutor executor = dispatcher0;
-    executor.execute(new PlayerCommand.SetPreferredGamespeed(2));
-    assertEquals(2, player0.getPreferredGamespeed());
+    executor.execute(new PlayerCommand.SetPreferredGamespeed(GameSpeed.NORMAL));
+    assertEquals(GameSpeed.NORMAL, player0.getPreferredGamespeed());
 
     dispatcher0.execute(new PlayerCommand.ChangePreferredGamespeed(1));
-    assertEquals(3, player0.getPreferredGamespeed());
+    assertEquals(GameSpeed.FAST, player0.getPreferredGamespeed());
+
+    dispatcher0.execute(new PlayerCommand.SetPreferredGamespeed(null));
+    assertNull(player0.getPreferredGamespeed());
   }
 
   @Test
@@ -175,7 +180,7 @@ final class PlayerCommandExecutorTest {
     rejections.clear();
 
     // Valid placement orders peon to target the new building construction site
-    var towerTemplate = player0.getRaceInfo().getBuildingTemplate(BuildingType.TOWER);
+    var towerTemplate = player0.getTribeInfo().getBuildingTemplate(BuildingType.TOWER);
     int validX = -1;
     int validY = -1;
     for (int dx = 4; dx <= 12 && validX == -1; dx++) {
@@ -231,7 +236,7 @@ final class PlayerCommandExecutorTest {
     dispatcher0.execute(new PlayerCommand.DoMagic(chiefId, MagicType.STUN));
     assertTrue(rejections.isEmpty());
 
-    // Reject magic not belonging to player's race
+    // Reject magic not belonging to player's tribe
     dispatcher0.execute(new PlayerCommand.DoMagic(chiefId, MagicType.LIGHTNING_CLOUD));
     assertEquals(List.of("doMagic:UNSUPPORTED_ACTION"), rejections);
     rejections.clear();
@@ -268,11 +273,11 @@ final class PlayerCommandExecutorTest {
     assertEquals(List.of("deployUnits:ENTITY_NOT_FOUND"), rejections);
     rejections.clear();
 
-    // Gamespeed execution via executor
-    executor.execute(new PlayerCommand.SetPreferredGamespeed(4));
-    assertEquals(4, player0.getPreferredGamespeed());
+    // GameSpeed execution via executor
+    executor.execute(new PlayerCommand.SetPreferredGamespeed(GameSpeed.LUDICROUS));
+    assertEquals(GameSpeed.LUDICROUS, player0.getPreferredGamespeed());
     executor.execute(new PlayerCommand.ChangePreferredGamespeed(-1));
-    assertEquals(3, player0.getPreferredGamespeed());
+    assertEquals(GameSpeed.FAST, player0.getPreferredGamespeed());
 
     // Single-unit landscape command via executor
     Unit peon =

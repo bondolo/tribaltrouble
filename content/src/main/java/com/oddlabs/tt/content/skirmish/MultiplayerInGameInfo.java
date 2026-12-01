@@ -1,6 +1,7 @@
 package com.oddlabs.tt.content.skirmish;
 
 import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.client.delegate.GameStatsDelegate;
 import com.oddlabs.tt.client.viewer.MultiplayerGameInfo;
 import com.oddlabs.tt.client.viewer.WorldViewer;
@@ -14,7 +15,7 @@ public final class MultiplayerInGameInfo extends DefaultInGameInfo implements Mu
   private final Game game;
 
   public MultiplayerInGameInfo(Game game) {
-    super(game.getGamespeed());
+    super(GameSpeed.values()[game.getGamespeed()]);
     this.game = game;
   }
 

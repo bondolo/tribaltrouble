@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Configuration for creating and initializing a player within a simulation world.
 ///
-/// @param info the player identification and race info
+/// @param info the player identification and tribe info
 /// @param color the linear rendering and team color
 /// @param commandExecutor optional custom command executor for domain action dispatch, or null for default local
 ///   execution

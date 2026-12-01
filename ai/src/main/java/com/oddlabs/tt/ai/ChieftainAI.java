@@ -1,7 +1,7 @@
 package com.oddlabs.tt.ai;
 
 import com.oddlabs.tt.base.global.AppConfig;
-import com.oddlabs.tt.simulation.model.Race;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.pathfinder.CountOccupantScanFilter;
@@ -16,8 +16,8 @@ public abstract sealed class ChieftainAI permits NativeChieftainAI, VikingChieft
     private static final ChieftainAI NATIVE_AI = new NativeChieftainAI();
   }
 
-  public static ChieftainAI forRace(Race race) {
-    return switch (race) {
+  public static ChieftainAI forTribe(Tribe tribe) {
+    return switch (tribe) {
       case VIKINGS -> ChieftainAIHolder.VIKING_AI;
       case NATIVES -> ChieftainAIHolder.NATIVE_AI;
     };

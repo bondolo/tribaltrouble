@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -102,7 +103,7 @@ final class BuildingCapabilitiesTest {
   void testUnbuiltBuildingHasNoRoleAndQuartersPriority() {
     World world = createCleanWorld();
     Player viking = world.getPlayers().getFirst();
-    Building armory = new Building(viking, viking.getRaceInfo().getBuildingTemplate(BuildingType.ARMORY), 16, 16);
+    Building armory = new Building(viking, viking.getTribeInfo().getBuildingTemplate(BuildingType.ARMORY), 16, 16);
     armory.place();
 
     assertFalse(armory.isBuilt());
@@ -191,7 +192,7 @@ final class BuildingCapabilitiesTest {
             UnitGrid.coordinateFromGrid(44),
             UnitGrid.coordinateFromGrid(16),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            viking.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     tower.getRawUnitContainer().enter(warrior);
     assertTrue(tower.canExitTower());
     tower.exitTower();
@@ -203,7 +204,7 @@ final class BuildingCapabilitiesTest {
   void testOpenBuildingRoleSupportsStorageAndDeploymentWithoutWorkshop() {
     World world = createCleanWorld();
     Player viking = world.getPlayers().getFirst();
-    BuildingTemplate base = viking.getRaceInfo().getBuildingTemplate(BuildingType.ARMORY);
+    BuildingTemplate base = viking.getTribeInfo().getBuildingTemplate(BuildingType.ARMORY);
     BuildingTemplate customTemplate =
         new BuildingTemplate(
             BuildingType.ARMORY,
@@ -261,7 +262,7 @@ final class BuildingCapabilitiesTest {
   }
 
   private static Building buildComplete(Player owner, BuildingType type, int gridX, int gridY) {
-    Building building = new Building(owner, owner.getRaceInfo().getBuildingTemplate(type), gridX, gridY);
+    Building building = new Building(owner, owner.getTribeInfo().getBuildingTemplate(type), gridX, gridY);
     building.place();
     building.repair(building.getTemplate().getMaxHitPoints());
     return building;
@@ -271,7 +272,7 @@ final class BuildingCapabilitiesTest {
     int gridSize = 64;
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
     return new World(worldParams, FlatLandscape.create(gridSize), PlayerConfig.from(playerInfos, playerColors));

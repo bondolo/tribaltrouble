@@ -7,16 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.net.JitterConfig;
 import com.oddlabs.net.TickTimeManager;
 import com.oddlabs.tt.ai.AdvancedAI;
 import com.oddlabs.tt.ai.PassiveAI;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
@@ -48,14 +48,14 @@ final class HeadlessMultiplayerHarnessTest {
     PlayerSlot slot0 = new PlayerSlot(0);
     slot0.setType(SlotType.AI);
     slot0.setAIDifficulty(difficulty0);
-    slot0.setInfo(new PlayerInfo(0, Race.VIKINGS, name0));
+    slot0.setInfo(new PlayerInfo(0, Tribe.VIKINGS, name0));
     slot0.setNetworkPeer(true);
     slots.add(slot0);
 
     PlayerSlot slot1 = new PlayerSlot(1);
     slot1.setType(SlotType.AI);
     slot1.setAIDifficulty(difficulty1);
-    slot1.setInfo(new PlayerInfo(1, Race.NATIVES, name1));
+    slot1.setInfo(new PlayerInfo(1, Tribe.NATIVES, name1));
     slot1.setNetworkPeer(true);
     slots.add(slot1);
     return slots;
@@ -110,7 +110,7 @@ final class HeadlessMultiplayerHarnessTest {
       harness.verifyChecksums();
 
       // Dispatch an action through standard game networking on Player 0's bound executor
-      instance0.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
+      instance0.getLocalPlayer().setPreferredGamespeed(GameSpeed.NORMAL);
 
       // Continue lockstep ticking and verify that the command propagates deterministically
       harness.runUntilTick(80, Duration.ofSeconds(10));
@@ -181,7 +181,7 @@ final class HeadlessMultiplayerHarnessTest {
       harness.runUntilTick(40, Duration.ofSeconds(10));
       harness.verifyChecksums();
 
-      instance0.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
+      instance0.getLocalPlayer().setPreferredGamespeed(GameSpeed.NORMAL);
 
       harness.runUntilTick(80, Duration.ofSeconds(10));
       harness.verifyChecksums();
@@ -295,7 +295,7 @@ final class HeadlessMultiplayerHarnessTest {
     // Player 0: Scripted Human peer (isNetworkPeer = true)
     PlayerSlot slot0 = new PlayerSlot(0);
     slot0.setType(SlotType.HUMAN);
-    slot0.setInfo(new PlayerInfo(0, Race.VIKINGS, "ScriptedPeer"));
+    slot0.setInfo(new PlayerInfo(0, Tribe.VIKINGS, "ScriptedPeer"));
     playerSlots.add(slot0);
 
     // Player 1: Networked AI peer (isNetworkPeer = true)
@@ -303,7 +303,7 @@ final class HeadlessMultiplayerHarnessTest {
     slot1.setType(SlotType.AI);
     slot1.setAIDifficulty(AIDifficulty.EASY);
     slot1.setNetworkPeer(true);
-    slot1.setInfo(new PlayerInfo(1, Race.NATIVES, "NetworkAiPeer"));
+    slot1.setInfo(new PlayerInfo(1, Tribe.NATIVES, "NetworkAiPeer"));
     playerSlots.add(slot1);
 
     // Player 2: Local Lockstep AI (isNetworkPeer = false)
@@ -311,7 +311,7 @@ final class HeadlessMultiplayerHarnessTest {
     slot2.setType(SlotType.AI);
     slot2.setAIDifficulty(AIDifficulty.PASSIVE_CAMPAIGN);
     slot2.setNetworkPeer(false);
-    slot2.setInfo(new PlayerInfo(2, Race.VIKINGS, "LocalLockstepAi"));
+    slot2.setInfo(new PlayerInfo(2, Tribe.VIKINGS, "LocalLockstepAi"));
     playerSlots.add(slot2);
 
     List<UnitInfo> unitInfos =
@@ -350,7 +350,7 @@ final class HeadlessMultiplayerHarnessTest {
       harness.verifyChecksums();
 
       // Dispatch a command through the scripted human peer's bound executor over the network
-      humanPeer.getLocalPlayer().setPreferredGamespeed(Game.GAMESPEED_NORMAL);
+      humanPeer.getLocalPlayer().setPreferredGamespeed(GameSpeed.NORMAL);
 
       // Continue lockstep ticking past tick 180
       harness.runUntilTick(180, Duration.ofSeconds(15));

@@ -4,6 +4,8 @@ import com.oddlabs.tt.audio.AudioFile;
 import com.oddlabs.tt.audio.AudioManager;
 import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.base.animation.AnimationManager;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.client.render.FullSceneRenderer;
@@ -16,10 +18,8 @@ import com.oddlabs.tt.net.ServerMessageBundler;
 import com.oddlabs.tt.scenery.LandscapeRenderer;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
-import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.SupplyModel;
 import com.oddlabs.tt.simulation.model.SupplyType;
@@ -27,15 +27,14 @@ import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /// Handles simulation notification events for the world viewer, dispatching audio, visual, and UI updates in response
 /// to gameplay events.
 final class WorldNotificationHandler implements NotificationListener {
-  private static final List<String> GAMESPEED_NAMES = List.of("paused", "slow", "normal", "fast", "ludicrous");
-
   private final WorldViewer viewer;
   private final Peer peer;
   private final com.oddlabs.tt.gui.GUIRoot guiRoot;
@@ -68,18 +67,28 @@ final class WorldNotificationHandler implements NotificationListener {
   }
 
   @Override
-  public void gamespeedChanged(int speed) {
-    guiRoot.getInfoPrinter().print(Utils.getBundleString(PeerHub.bundle, "changed_to_" + GAMESPEED_NAMES.get(speed)));
+  public void gamespeedChanged(GameSpeed speed) {
+    String speedName =
+        switch (speed) {
+          case PAUSE -> "paused";
+          case SLOW -> "slow";
+          case NORMAL -> "normal";
+          case FAST -> "fast";
+          case LUDICROUS -> "ludicrous";
+        };
+    guiRoot.getInfoPrinter().print(Utils.getBundleString(PeerHub.bundle, "changed_to_" + speedName));
   }
 
   @Override
   public void playerGamespeedChanged() {
-    String result =
-        viewer.getWorld().getPlayers().stream()
-            .filter(p -> World.isValidGamespeed(p.getPreferredGamespeed()))
-            .map(p ->
-                p.getPlayerInfo().name() + ": " + ServerMessageBundler.getGamespeedString(p.getPreferredGamespeed()))
-            .collect(Collectors.joining(", "));
+    List<String> changes = new ArrayList<>();
+    for (Player player : viewer.getWorld().getPlayers()) {
+      @Nullable GameSpeed preferredSpeed = player.getPreferredGamespeed();
+      if (preferredSpeed != null) {
+        changes.add(player.getPlayerInfo().name() + ": " + ServerMessageBundler.getGamespeedString(preferredSpeed));
+      }
+    }
+    String result = String.join(", ", changes);
     if (!result.isEmpty() && isMultiplayer) {
       guiRoot.getInfoPrinter().print(result);
     }
@@ -106,7 +115,7 @@ final class WorldNotificationHandler implements NotificationListener {
 
   @Override
   public void treeFelled(TreeSupply tree) {
-    float hitOffsetZ = viewer.getLocalPlayer().getRaceInfo().getUnitTemplate(UnitType.PEON).getHitOffsetZ(0);
+    float hitOffsetZ = viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.PEON).getHitOffsetZ(0);
     audioManager.newAudio(
         tree.getPositionX(),
         tree.getPositionY(),
@@ -140,16 +149,16 @@ final class WorldNotificationHandler implements NotificationListener {
   @Override
   public void onUnitDeath(Unit unit) {
     UnitType unitType = unit.getTemplate().getUnitType();
-    Race race = unit.getOwner().getRaceInfo().getRaceType();
+    Tribe tribe = unit.getOwner().getTribeInfo().getTribe();
     AudioFile deathSound =
         switch (unitType) {
           case PEON -> AudioRegistry.SFX_DEATH_PEON;
           case WARRIOR_ROCK ->
-              (race == Race.VIKINGS)
+              (tribe == Tribe.VIKINGS)
                   ? AudioRegistry.SFX_DEATH_VIKING_WARRIORS[0]
                   : AudioRegistry.SFX_DEATH_NATIVE_WARRIORS[0];
           case WARRIOR_IRON, WARRIOR_RUBBER, CHIEFTAIN ->
-              (race == Race.VIKINGS)
+              (tribe == Tribe.VIKINGS)
                   ? AudioRegistry.SFX_DEATH_VIKING_WARRIORS[1]
                   : AudioRegistry.SFX_DEATH_NATIVE_WARRIORS[1];
         };
@@ -166,11 +175,12 @@ final class WorldNotificationHandler implements NotificationListener {
   @Override
   public void onUnitAttack(Unit attacker, Unit target) {
     UnitType unitType = target.getTemplate().getUnitType();
-    Race race = target.getOwner().getRaceInfo().getRaceType();
     AudioFile sound;
     if (unitType == UnitType.CHIEFTAIN) {
-      AudioFile[] hits =
-          (race == Race.VIKINGS) ? AudioRegistry.SFX_VIKING_CHIEFTAIN_HITS : AudioRegistry.SFX_NATIVE_CHIEFTAIN_HITS;
+      AudioFile[] hits = switch (target.getOwner().getTribeInfo().getTribe()) {
+        case NATIVES -> AudioRegistry.SFX_NATIVE_CHIEFTAIN_HITS;
+        case VIKINGS -> AudioRegistry.SFX_VIKING_CHIEFTAIN_HITS;
+      };
       sound = hits[ThreadLocalRandom.current().nextInt(hits.length)];
     } else {
       sound =

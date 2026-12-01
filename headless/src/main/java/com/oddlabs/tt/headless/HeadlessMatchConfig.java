@@ -2,10 +2,10 @@ package com.oddlabs.tt.headless;
 
 import com.oddlabs.net.TickTimeManager;
 import com.oddlabs.net.TimeManager;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.time.Duration;
 import java.util.List;
@@ -65,12 +65,12 @@ public record HeadlessMatchConfig(
    * Configuration for an individual player slot in a headless match.
    *
    * @param team team identifier (players on the same team share victory)
-   * @param race playable faction race
+   * @param tribe playable faction tribe
    * @param aiDifficulty AI difficulty tier
    * @param name display name for the player
    * @param unitInfo starting army and structure configuration
    */
-  public record PlayerConfig(int team, Race race, AIDifficulty aiDifficulty, String name, UnitInfo unitInfo) {}
+  public record PlayerConfig(int team, Tribe tribe, AIDifficulty aiDifficulty, String name, UnitInfo unitInfo) {}
 
   public HeadlessMatchConfig {
     if (checksumIntervalTicks < 0) {

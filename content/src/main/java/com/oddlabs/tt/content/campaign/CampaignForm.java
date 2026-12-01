@@ -3,6 +3,7 @@ package com.oddlabs.tt.content.campaign;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.content.campaign.natives.NativeCampaign;
 import com.oddlabs.tt.content.campaign.viking.VikingCampaign;
@@ -18,7 +19,6 @@ import com.oddlabs.tt.gui.MouseButton;
 import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.gui.QuestionForm;
 import com.oddlabs.tt.gui.event.RowListener;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.util.DeterministicSerializerLoopbackInterface;
 import java.io.FileNotFoundException;
 import java.io.InvalidClassException;
@@ -123,7 +123,7 @@ public final class CampaignForm extends Form implements DeterministicSerializerL
 
   public void load(CampaignState campaign_state) {
     Campaign campaign =
-        campaign_state.getRace() == Race.VIKINGS
+        campaign_state.getTribe() == Tribe.VIKINGS
             ? new VikingCampaign(campaign_state, main_menu)
             : new NativeCampaign(campaign_state, main_menu);
     setDisabled(true);

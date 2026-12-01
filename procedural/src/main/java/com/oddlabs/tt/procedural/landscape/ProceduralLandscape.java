@@ -3,6 +3,7 @@ package com.oddlabs.tt.procedural.landscape;
 import com.oddlabs.procedural.Channel;
 import com.oddlabs.procedural.Tools;
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.util.ProgressListener;
 import com.oddlabs.tt.procedural.noise.Midpoint;
 import com.oddlabs.tt.procedural.noise.Voronoi;
@@ -16,8 +17,7 @@ import com.oddlabs.tt.simulation.landscape.PlantLocation;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
 import com.oddlabs.tt.simulation.landscape.SupplyPlacement;
 import com.oddlabs.tt.simulation.landscape.TreePlacement;
-import com.oddlabs.tt.simulation.model.RaceData;
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.util.Utils;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -400,7 +400,7 @@ public final class ProceduralLandscape implements Landscape {
       }
     }
     byte[][] byte_grid = new byte[build_grid.length][build_grid[0].length];
-    byte max = (byte) RaceData.MAX_BUILDING_SIZE;
+    byte max = (byte) TribeData.MAX_BUILDING_SIZE;
     for (byte i = 0; i < max; i++) {
       for (int y = 1; y < build_grid.length - 1; y++) {
         for (int x = 1; x < build_grid[y].length - 1; x++) {
@@ -691,7 +691,7 @@ public final class ProceduralLandscape implements Landscape {
     Channel buildmap_debug = DEBUG ? new Channel(access.width, access.height) : null;
     for (int y = 0; y < access.height; y++) {
       for (int x = 0; x < access.width; x++) {
-        if (build[y][x] == RaceData.QUARTERS_SIZE) {
+        if (build[y][x] == TribeData.QUARTERS_SIZE) {
           buildmap.putPixel(x, y, 1f);
         }
         if (DEBUG && buildmap_debug != null) buildmap_debug.putPixel(x, y, .2f * build[y][x]);
@@ -714,15 +714,15 @@ public final class ProceduralLandscape implements Landscape {
       int y = (int) (radius * (float) Math.sin(angle) + (ctx.unitGridsPerWorld >> 1) + 0.5f);
       angle += angle_step;
       location_quarters = buildmap.findNoWrap((ctx.unitGridsPerWorld >> 1), x, y, 1f);
-      for (int k = -RaceData.QUARTERS_SIZE; k <= RaceData.QUARTERS_SIZE; k++) {
-        for (int l = -RaceData.QUARTERS_SIZE; l <= RaceData.QUARTERS_SIZE; l++) {
+      for (int k = -TribeData.QUARTERS_SIZE; k <= TribeData.QUARTERS_SIZE; k++) {
+        for (int l = -TribeData.QUARTERS_SIZE; l <= TribeData.QUARTERS_SIZE; l++) {
           access.putPixelWrap(location_quarters[0] + k, location_quarters[1] + l, 0f);
           buildmap.putPixelWrap(location_quarters[0] + k, location_quarters[1] + l, 0f);
         }
       }
       location_armory = buildmap.find((ctx.unitGridsPerWorld >> 1), location_quarters[0], location_quarters[1], 1f);
-      for (int k = -RaceData.ARMORY_SIZE; k <= RaceData.ARMORY_SIZE; k++) {
-        for (int l = -RaceData.ARMORY_SIZE; l <= RaceData.ARMORY_SIZE; l++) {
+      for (int k = -TribeData.ARMORY_SIZE; k <= TribeData.ARMORY_SIZE; k++) {
+        for (int l = -TribeData.ARMORY_SIZE; l <= TribeData.ARMORY_SIZE; l++) {
           access.putPixelWrap(location_armory[0] + k, location_armory[1] + l, 0f);
           buildmap.putPixelWrap(location_armory[0] + k, location_armory[1] + l, 0f);
         }

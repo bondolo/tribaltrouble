@@ -1,12 +1,12 @@
 package com.oddlabs.tt.client.render;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.ModelState;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.SpriteList;
 import com.oddlabs.tt.engine.render.StaticAccessory;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.WeaponTier;
@@ -108,8 +108,8 @@ final class WeaponAccessory implements StaticAccessory {
     this.unit = unit;
     this.visualModel = visualModel;
     this.weaponSprite = weaponSprite;
-    Race race = unit.getOwner().getPlayerInfo().race();
-    this.isViking = (race == Race.VIKINGS);
+    Tribe tribe = unit.getOwner().getPlayerInfo().tribe();
+    this.isViking = (tribe == Tribe.VIKINGS);
     this.localTransform = isViking ? VIKING_AXE_LOCAL : NATIVE_SPEAR_LOCAL;
     this.handLocalTransform = isViking ? VIKING_AXE_HAND_LOCAL : null;
   }

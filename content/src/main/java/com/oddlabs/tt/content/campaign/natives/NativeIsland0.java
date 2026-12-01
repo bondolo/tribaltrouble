@@ -1,5 +1,9 @@
 package com.oddlabs.tt.content.campaign.natives;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.camera.Camera;
 import com.oddlabs.tt.client.camera.FirstPersonCamera;
@@ -16,14 +20,10 @@ import com.oddlabs.tt.content.campaign.Island;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.Difficulty;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.StatueScenery;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.SlotType;
@@ -56,12 +56,12 @@ final class NativeIsland0 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.NONE);
+        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(1, SlotType.AI, Race.NATIVES, PlayerInfo.TEAM_NEUTRAL, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+        .setPlayerSlot(1, SlotType.AI, Tribe.NATIVES, PlayerInfo.TEAM_NEUTRAL, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     switch (getCampaign().getState().getDifficulty()) {
       case Difficulty.EASY, Difficulty.NORMAL, Difficulty.HARD -> {}
@@ -71,12 +71,12 @@ final class NativeIsland0 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.HARD);
+        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(2, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(3, SlotType.AI, Race.NATIVES, 0, true, AIDifficulty.NEUTRAL_CAMPAIGN);
+        .setPlayerSlot(3, SlotType.AI, Tribe.NATIVES, 0, true, AIDifficulty.NEUTRAL_CAMPAIGN);
     game_network.getClient().setUnitInfo(3, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
     game_network.getClient().getServerInterface().startServer();
   }
@@ -137,7 +137,7 @@ final class NativeIsland0 extends Island {
             chief_start_x,
             chief_start_y,
             null,
-            local_player.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN),
+            local_player.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN),
             Utils.getBundleString(player_bundle, "native_chieftain_name"),
             false));
     //		local_player.getChieftain().increaseMagicEnergy(0, 1000);
@@ -145,10 +145,10 @@ final class NativeIsland0 extends Island {
 
     natives.buildBuilding(BuildingType.QUARTERS, 135, 128);
     natives.buildBuilding(BuildingType.ARMORY, 143, 124);
-    new Unit(natives, 145 * 2, 127 * 2, null, natives.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(natives, 149 * 2, 122 * 2, null, natives.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(natives, 145 * 2, 119 * 2, null, natives.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
-    new Unit(natives, 150 * 2, 125 * 2, null, natives.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(natives, 145 * 2, 127 * 2, null, natives.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(natives, 149 * 2, 122 * 2, null, natives.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(natives, 145 * 2, 119 * 2, null, natives.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+    new Unit(natives, 150 * 2, 125 * 2, null, natives.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
 
     // Insert reinforcements
     int num_reinforcements =
@@ -161,39 +161,48 @@ final class NativeIsland0 extends Island {
     final Unit[] reinforcement_peons = new Unit[num_reinforcements];
 
     reinforcement_peons[0] =
-        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     reinforcement_peons[1] =
-        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     reinforcement_peons[2] =
-        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     reinforcement_peons[3] =
-        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     reinforcement_peons[4] =
-        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     reinforcement_peons[5] =
-        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+        new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     if (getCampaign().getState().getDifficulty() == Difficulty.EASY
         || getCampaign().getState().getDifficulty() == Difficulty.NORMAL) {
       reinforcement_peons[6] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
       reinforcement_peons[7] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
       reinforcement_peons[8] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
       reinforcement_peons[9] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     if (getCampaign().getState().getDifficulty() == Difficulty.EASY) {
       reinforcement_peons[10] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
       reinforcement_peons[11] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
       reinforcement_peons[12] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
       reinforcement_peons[13] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
       reinforcement_peons[14] =
-          new Unit(reinforcements, 230 * 2, 108 * 2, null, reinforcements.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          new Unit(
+              reinforcements, 230 * 2, 108 * 2, null, reinforcements.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
 
     // Insert viking men
@@ -203,21 +212,22 @@ final class NativeIsland0 extends Island {
             viking_start_x,
             viking_start_y,
             null,
-            enemy.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN),
+            enemy.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN),
             Utils.getBundleString(player_bundle, "chieftain_name"),
             false));
     enemy
         .getChieftain()
-        .ifPresent(chieftain -> chieftain.getOwner().getRaceInfo().getMagics().forEach(chieftain::maxMagicEnergy));
+        .ifPresent(chieftain -> chieftain.getOwner().getTribeInfo().getMagics().forEach(chieftain::maxMagicEnergy));
 
     int num_iron = 45;
     for (int i = 0; i < num_iron; i++) {
-      new Unit(enemy, viking_start_x, viking_start_y, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+      new Unit(
+          enemy, viking_start_x, viking_start_y, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
     }
     int num_rubber = 15;
     for (int i = 0; i < num_rubber; i++) {
       new Unit(
-          enemy, viking_start_x, viking_start_y, null, enemy.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+          enemy, viking_start_x, viking_start_y, null, enemy.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
     }
     // Initiate attack
     natives.getArmory().ifPresent(armory -> attack(enemy, armory, num_iron + num_rubber + 1));
@@ -323,7 +333,7 @@ final class NativeIsland0 extends Island {
                 case Difficulty.NORMAL -> 10;
                 case Difficulty.HARD -> 15;
               };
-          var peonTemplate = enemy.getRaceInfo().getUnitTemplate(UnitType.PEON);
+          var peonTemplate = enemy.getTribeInfo().getUnitTemplate(UnitType.PEON);
           for (int i = 0; i < num_peons; i++) {
             new Unit(enemy, new_viking_start_x, new_viking_start_y, null, peonTemplate);
           }

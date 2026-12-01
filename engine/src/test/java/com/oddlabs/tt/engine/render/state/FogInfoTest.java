@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.util.Color;
 import org.junit.jupiter.api.Test;
 

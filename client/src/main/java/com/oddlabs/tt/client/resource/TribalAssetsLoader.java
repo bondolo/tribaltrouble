@@ -1,5 +1,6 @@
 package com.oddlabs.tt.client.resource;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.ProgressListener;
 import com.oddlabs.tt.client.render.SelectableShadowRenderer;
 import com.oddlabs.tt.engine.font.ColorGraphemeGenerator;
@@ -18,9 +19,8 @@ import com.oddlabs.tt.engine.render.TextureKey;
 import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.tt.engine.resource.TextureFile;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.RaceData;
 import com.oddlabs.tt.simulation.model.SupplyType;
+import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
 import java.util.ArrayList;
@@ -30,11 +30,11 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
-/// Loader that registers client-side race, effect, and emoji graphics assets and returns immutable asset bundles.
-public final class RacesAssetsLoader {
-  private static final Logger logger = Logger.getLogger(RacesAssetsLoader.class.getSimpleName());
+/// Loader that registers client-side tribe, effect, and emoji graphics assets and returns immutable asset bundles.
+public final class TribalAssetsLoader {
+  private static final Logger logger = Logger.getLogger(TribalAssetsLoader.class.getSimpleName());
 
-  private RacesAssetsLoader() {}
+  private TribalAssetsLoader() {}
 
   private static AssetRegistry.BuildingVisuals registerBuildingVisuals(
       RenderQueues queues,
@@ -45,7 +45,7 @@ public final class RacesAssetsLoader {
       float no_detail_size) {
     final float ring_mid = 0.445f;
     final float fadeout = 0.002f;
-    final float ring_thickness = RaceData.BUILDING_RING_PHYSICAL_THICKNESS / shadow_diameter;
+    final float ring_thickness = TribeData.BUILDING_RING_PHYSICAL_THICKNESS / shadow_diameter;
     Supplier<Texture[]> building_shadow_desc =
         new GeneratorHalos(
             DecalRenderer.HALO_LUT_RESOLUTION,
@@ -330,14 +330,14 @@ public final class RacesAssetsLoader {
     emojisMap.put(EmojiType.REPAIR_SAW, sawEmojiSprite);
     emojisMap.put(EmojiType.REPAIR_HAMMER, hammerEmojiSprite);
 
-    EnumMap<Race, AssetRegistry.RaceVisuals> races = new EnumMap<>(Race.class);
-    races.put(
-        Race.VIKINGS,
-        new AssetRegistry.RaceVisuals(
+    EnumMap<Tribe, AssetRegistry.TribalVisuals> tribes = new EnumMap<>(Tribe.class);
+    tribes.put(
+        Tribe.VIKINGS,
+        new AssetRegistry.TribalVisuals(
             vikingUnits, vikingBuildings, vikingWeapons, vikingCarriedSupplies, vikingRallyPoint));
-    races.put(
-        Race.NATIVES,
-        new AssetRegistry.RaceVisuals(
+    tribes.put(
+        Tribe.NATIVES,
+        new AssetRegistry.TribalVisuals(
             nativeUnits, nativeBuildings, nativeWeapons, nativeCarriedSupplies, nativeRallyPoint));
 
     var effects =
@@ -353,6 +353,6 @@ public final class RacesAssetsLoader {
 
     ProgressListener.progress(1f / num_progress);
     ProgressListener.progress(1f / num_progress);
-    return new AssetRegistry.GameAssets(races, effects, treasures, emojis);
+    return new AssetRegistry.GameAssets(tribes, effects, treasures, emojis);
   }
 }

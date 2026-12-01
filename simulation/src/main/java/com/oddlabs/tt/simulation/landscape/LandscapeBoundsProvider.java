@@ -1,7 +1,7 @@
 package com.oddlabs.tt.simulation.landscape;
 
 import com.oddlabs.tt.base.geom.BoundsProvider;
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.base.model.Terrain;
 
 /// Provides access to physical bounds of landscape elements (rocks, iron, plants, chickens, trees) for collision and
 /// bounding box calculations in the simulation.

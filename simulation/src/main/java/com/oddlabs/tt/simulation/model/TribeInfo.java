@@ -1,21 +1,22 @@
 package com.oddlabs.tt.simulation.model;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.model.weapon.MagicFactory;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/// Info for a playable race in the game (e.g., Natives or Vikings). Defines the templates for buildings, units, and
-/// magical abilities available to the race.
-public final class RaceInfo {
-  private final Race race;
+/// Info for a playable tribe in the game (e.g., Natives or Vikings). Defines the templates for buildings, units, and
+/// magical abilities available to the tribe.
+public final class TribeInfo {
+  private final Tribe tribe;
   private final EnumMap<BuildingType, BuildingTemplate> buildings = new EnumMap<>(BuildingType.class);
   private final EnumMap<UnitType, UnitTemplate> units = new EnumMap<>(UnitType.class);
   private final List<MagicType> magics;
   private final Map<MagicType, MagicFactory> magicFactories;
 
-  public RaceInfo(
-      Race race,
+  public TribeInfo(
+      Tribe tribe,
       BuildingTemplate quarters,
       BuildingTemplate armory,
       BuildingTemplate tower,
@@ -25,7 +26,7 @@ public final class RaceInfo {
       UnitTemplate peon,
       UnitTemplate chieftain,
       Map<MagicType, MagicFactory> magicFactories) {
-    this.race = race;
+    this.tribe = tribe;
     buildings.put(BuildingType.QUARTERS, quarters);
     buildings.put(BuildingType.ARMORY, armory);
     buildings.put(BuildingType.TOWER, tower);
@@ -35,15 +36,15 @@ public final class RaceInfo {
     units.put(UnitType.PEON, peon);
     units.put(UnitType.CHIEFTAIN, chieftain);
     this.magics =
-        switch (race) {
-          case Race.NATIVES -> List.of(MagicType.POISON_FOG, MagicType.LIGHTNING_CLOUD);
-          case Race.VIKINGS -> List.of(MagicType.STUN, MagicType.SONIC_BLAST);
+        switch (tribe) {
+          case Tribe.NATIVES -> List.of(MagicType.POISON_FOG, MagicType.LIGHTNING_CLOUD);
+          case Tribe.VIKINGS -> List.of(MagicType.STUN, MagicType.SONIC_BLAST);
         };
     this.magicFactories = new EnumMap<>(magicFactories);
   }
 
-  public Race getRaceType() {
-    return race;
+  public Tribe getTribe() {
+    return tribe;
   }
 
   public BuildingTemplate getBuildingTemplate(BuildingType type) {

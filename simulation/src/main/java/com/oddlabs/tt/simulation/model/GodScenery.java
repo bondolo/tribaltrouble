@@ -1,12 +1,13 @@
 package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.World;
 import org.jspecify.annotations.Nullable;
 
 /// World entity that represents a deity statue scenery item.
 public final class GodScenery extends SceneryModel {
-  private final Race race;
+  private final Tribe tribe;
 
   public GodScenery(
       World world,
@@ -14,7 +15,7 @@ public final class GodScenery extends SceneryModel {
       float y,
       float dir_x,
       float dir_y,
-      Race race,
+      Tribe tribe,
       BoundingBox[] bounds,
       float shadow_diameter,
       boolean occupy,
@@ -35,10 +36,10 @@ public final class GodScenery extends SceneryModel {
         animation,
         seconds_per_animation_cycle,
         anim_offset);
-    this.race = race;
+    this.tribe = tribe;
   }
 
-  public Race getRace() {
-    return race;
+  public Tribe getTribe() {
+    return tribe;
   }
 }

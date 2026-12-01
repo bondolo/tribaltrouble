@@ -35,7 +35,7 @@ public final class HeadlessMatchRunner {
       slot.setType(SlotType.AI);
       slot.setAIDifficulty(playerConfig.aiDifficulty());
       slot.setReady(true);
-      slot.setInfo(new PlayerInfo(playerConfig.team(), playerConfig.race(), playerConfig.name()));
+      slot.setInfo(new PlayerInfo(playerConfig.team(), playerConfig.tribe(), playerConfig.name()));
       slot.setNetworkPeer(true);
       playerSlots.add(slot);
       unitInfos.add(playerConfig.unitInfo());

@@ -3,6 +3,9 @@ package com.oddlabs.tt.content.tutorial;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.client.match.MatchLauncher;
@@ -28,11 +31,8 @@ import com.oddlabs.tt.gui.event.MouseClickListener;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -166,7 +166,7 @@ public final class TutorialForm extends Form {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.NONE);
+        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network.getClient().getServerInterface().startServer();
   }
 
@@ -239,19 +239,19 @@ public final class TutorialForm extends Form {
                   player.getStartX(),
                   player.getStartY(),
                   null,
-                  player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+                  player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
               new Tutorial(viewer, ingame_info, new SelectTowerTrigger(viewer.getLocalPlayer()));
             };
         var game_network = doStartNewGame(peer, gui_root, screenManager, ingame_info, action, 10, 4);
         game_network
             .getClient()
             .getServerInterface()
-            .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.TOWER_TUTORIAL);
+            .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.TOWER_TUTORIAL);
         game_network.getClient().setUnitInfo(0, new UnitInfo(false, false, 0, false, 10, 0, 0, 0));
         game_network
             .getClient()
             .getServerInterface()
-            .setPlayerSlot(1, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.TOWER_TUTORIAL);
+            .setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.TOWER_TUTORIAL);
         game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
         game_network.getClient().getServerInterface().startServer();
       }
@@ -270,11 +270,11 @@ public final class TutorialForm extends Form {
         game_network
             .getClient()
             .getServerInterface()
-            .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.NONE);
+            .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
         game_network
             .getClient()
             .getServerInterface()
-            .setPlayerSlot(1, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.CHIEFTAIN_TUTORIAL);
+            .setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.CHIEFTAIN_TUTORIAL);
         game_network.getClient().setUnitInfo(1, new UnitInfo(false, false, 0, false, 0, 0, 0, 0));
         game_network.getClient().getServerInterface().startServer();
       }
@@ -292,11 +292,11 @@ public final class TutorialForm extends Form {
         game_network
             .getClient()
             .getServerInterface()
-            .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.NONE);
+            .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
         game_network
             .getClient()
             .getServerInterface()
-            .setPlayerSlot(1, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.BATTLE_TUTORIAL);
+            .setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.BATTLE_TUTORIAL);
         game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 0, false, 0, 15, 0, 0));
         game_network.getClient().getServerInterface().startServer();
       }

@@ -1,19 +1,19 @@
 package com.oddlabs.tt.simulation.landscape;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.animation.SimulationClock;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.simulation.TickListener;
 import com.oddlabs.tt.simulation.model.AbstractElementNode;
 import com.oddlabs.tt.simulation.model.Distributable;
 import com.oddlabs.tt.simulation.model.DistributableTable;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.RaceData;
 import com.oddlabs.tt.simulation.model.SupplyManager;
 import com.oddlabs.tt.simulation.model.SupplyManagers;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.pathfinder.RegionBuilder;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
@@ -26,19 +26,11 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
 
 /// Represents the game world, orchestrating the height map, resources, dynamic entities, and players within a
 /// simulation environment.
 public final class World implements SimulationClock {
-  private static final float[] GAMESPEEDS =
-      new float[] {
-        0f,
-        AnimationManager.ANIMATION_SECONDS_PER_TICK / 2,
-        AnimationManager.ANIMATION_SECONDS_PER_TICK,
-        AnimationManager.ANIMATION_SECONDS_PER_TICK * 1.75f,
-        AnimationManager.ANIMATION_SECONDS_PER_TICK * 4
-      };
-
   private final HeightMap world;
   private final LegacyTTSimulationRandom random;
   private final AnimationManager animation_manager_game_time;
@@ -54,14 +46,14 @@ public final class World implements SimulationClock {
   private final AbstractTreeGroup tree_root;
   private final AbstractElementNode<Model> element_root;
   private final WorldParameters worldParameters;
-  private final RaceData races_resources = new RaceData();
+  private final TribeData tribe_resources = new TribeData();
   private final LandscapeBoundsProvider landscape_resources = new LandscapeGeometry();
   private final Terrain terrain;
   private final DistributableTable distributable_table = new DistributableTable();
   private final List<TickListener> tickListeners = new ArrayList<>();
 
   private int global_checksum;
-  private int gamespeed;
+  private GameSpeed gamespeed;
   private long lastTickNanos = System.nanoTime();
 
   public Terrain getTerrainType() {
@@ -72,8 +64,8 @@ public final class World implements SimulationClock {
     return landscape_resources;
   }
 
-  public RaceData getRaceData() {
-    return races_resources;
+  public TribeData getTribeData() {
+    return tribe_resources;
   }
 
   public int getChecksum() {
@@ -84,33 +76,31 @@ public final class World implements SimulationClock {
     global_checksum += value;
   }
 
-  public int getGamespeed() {
+  public GameSpeed getGamespeed() {
     return gamespeed;
   }
 
   @Override
   public float getSecondsPerTick() {
-    return GAMESPEEDS[gamespeed];
-  }
-
-  public static boolean isValidPreferredGamespeed(int speed) {
-    return speed == GAMESPEED_DONTCARE || isValidGamespeed(speed);
-  }
-
-  public static boolean isValidGamespeed(int speed) {
-    return speed >= 0 && speed < GAMESPEEDS.length;
+    return switch (gamespeed) {
+      case PAUSE -> 0f;
+      case SLOW -> AnimationManager.ANIMATION_SECONDS_PER_TICK / 2;
+      case NORMAL -> AnimationManager.ANIMATION_SECONDS_PER_TICK;
+      case FAST -> AnimationManager.ANIMATION_SECONDS_PER_TICK * 1.75f;
+      case LUDICROUS -> AnimationManager.ANIMATION_SECONDS_PER_TICK * 4;
+    };
   }
 
   public void gamespeedChanged() {
-    int new_gamespeed = GAMESPEED_DONTCARE;
+    @Nullable GameSpeed new_gamespeed = null;
     for (Player player : players) {
-      int gamespeed = player.getPreferredGamespeed();
-      if (gamespeed != GAMESPEED_DONTCARE) {
-        if (new_gamespeed != GAMESPEED_DONTCARE && gamespeed != new_gamespeed) return;
-        new_gamespeed = gamespeed;
+      @Nullable GameSpeed preferredGamespeed = player.getPreferredGamespeed();
+      if (preferredGamespeed != null) {
+        if (new_gamespeed != null && preferredGamespeed != new_gamespeed) return;
+        new_gamespeed = preferredGamespeed;
       }
     }
-    if (new_gamespeed != GAMESPEED_DONTCARE && new_gamespeed != gamespeed) {
+    if (new_gamespeed != null && new_gamespeed != gamespeed) {
       gamespeed = new_gamespeed;
       getNotificationListener().gamespeedChanged(gamespeed);
     }
@@ -159,11 +149,11 @@ public final class World implements SimulationClock {
   }
 
   public World(WorldParameters worldParams, Landscape landscape, List<PlayerConfig> playerConfigs) {
-    this(worldParams, landscape, playerConfigs, NotificationListener.EMPTY, Game.GAMESPEED_NORMAL);
+    this(worldParams, landscape, playerConfigs, NotificationListener.EMPTY, GameSpeed.NORMAL);
   }
 
   public World(
-      WorldParameters worldParams, Landscape landscape, List<PlayerConfig> playerConfigs, int initialGameSpeed) {
+      WorldParameters worldParams, Landscape landscape, List<PlayerConfig> playerConfigs, GameSpeed initialGameSpeed) {
     this(worldParams, landscape, playerConfigs, NotificationListener.EMPTY, initialGameSpeed);
   }
 
@@ -172,7 +162,7 @@ public final class World implements SimulationClock {
       Landscape landscape,
       List<PlayerConfig> playerConfigs,
       NotificationListener notification_listener) {
-    this(world_params, landscape, playerConfigs, notification_listener, Game.GAMESPEED_NORMAL);
+    this(world_params, landscape, playerConfigs, notification_listener, GameSpeed.NORMAL);
   }
 
   public World(
@@ -180,10 +170,7 @@ public final class World implements SimulationClock {
       Landscape landscape,
       List<PlayerConfig> playerConfigs,
       NotificationListener notification_listener,
-      int initialGameSpeed) {
-    if (!isValidGamespeed(initialGameSpeed)) {
-      throw new IllegalArgumentException("Invalid initial game speed: " + initialGameSpeed);
-    }
+      GameSpeed initialGameSpeed) {
     IO.println("****************** Generating landscape ********************");
     this.terrain = landscape.terrain();
     this.max_unit_count = world_params.maxUnitCount();

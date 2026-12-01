@@ -52,7 +52,7 @@ public abstract class InGameDelegate<C extends Camera> extends CameraDelegate<C>
             location.x(),
             location.y(),
             null,
-            viewer.getLocalPlayer().getRaceInfo().getUnitTemplate(UnitType.PEON));
+            viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.PEON));
         return true;
       }
     }
@@ -67,7 +67,7 @@ public abstract class InGameDelegate<C extends Camera> extends CameraDelegate<C>
             location.x(),
             location.y(),
             null,
-            viewer.getLocalPlayer().getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
         return true;
       }
     }
@@ -82,7 +82,7 @@ public abstract class InGameDelegate<C extends Camera> extends CameraDelegate<C>
             location.x(),
             location.y(),
             null,
-            viewer.getLocalPlayer().getRaceInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
+            viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.WARRIOR_IRON));
         return true;
       }
     }
@@ -97,7 +97,7 @@ public abstract class InGameDelegate<C extends Camera> extends CameraDelegate<C>
             location.x(),
             location.y(),
             null,
-            viewer.getLocalPlayer().getRaceInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
+            viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.WARRIOR_RUBBER));
         return true;
       }
     }
@@ -113,7 +113,7 @@ public abstract class InGameDelegate<C extends Camera> extends CameraDelegate<C>
                 location.x(),
                 location.y(),
                 null,
-                viewer.getLocalPlayer().getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+                viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
         viewer.getLocalPlayer().setActiveChieftain(chieftain);
         return true;
       }

@@ -1,6 +1,8 @@
 package com.oddlabs.tt.net;
 
 import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.MapSize;
 import com.oddlabs.tt.base.util.Utils;
 import java.util.ResourceBundle;
 
@@ -11,14 +13,20 @@ public final class ServerMessageBundler {
     return Utils.getBundleString(bundle, key, args);
   }
 
-  public static String getSizeString(int index) {
+  public static String getSizeString(MapSize size) {
     return i18n(
-        switch (index) {
-          case Game.SIZE_SMALL -> "size_small";
-          case Game.SIZE_MEDIUM -> "size_medium";
-          case Game.SIZE_LARGE -> "size_large";
-          default -> throw new IllegalArgumentException("unexpected size: " + index);
+        switch (size) {
+          case SMALL -> "size_small";
+          case MEDIUM -> "size_medium";
+          case LARGE -> "size_large";
         });
+  }
+
+  public static String getSizeString(int index) {
+    if (index < 0 || index >= MapSize.values().length) {
+      throw new IllegalArgumentException("unexpected size: " + index);
+    }
+    return getSizeString(MapSize.values()[index]);
   }
 
   public static String getTerrainTypeString(int index) {
@@ -34,16 +42,22 @@ public final class ServerMessageBundler {
     return i18n(rated ? "rated_yes" : "rated_no");
   }
 
-  public static String getGamespeedString(int index) {
+  public static String getGamespeedString(GameSpeed gamespeed) {
     return i18n(
-        switch (index) {
-          case Game.GAMESPEED_PAUSE -> "gamespeed_pause";
-          case Game.GAMESPEED_SLOW -> "gamespeed_slow";
-          case Game.GAMESPEED_NORMAL -> "gamespeed_normal";
-          case Game.GAMESPEED_FAST -> "gamespeed_fast";
-          case Game.GAMESPEED_LUDICROUS -> "gamespeed_ludicrous";
-          default -> throw new IllegalArgumentException("unexpected gamespeed: " + index);
+        switch (gamespeed) {
+          case PAUSE -> "gamespeed_pause";
+          case SLOW -> "gamespeed_slow";
+          case NORMAL -> "gamespeed_normal";
+          case FAST -> "gamespeed_fast";
+          case LUDICROUS -> "gamespeed_ludicrous";
         });
+  }
+
+  public static String getGamespeedString(int index) {
+    if (index < 0 || index >= GameSpeed.values().length) {
+      throw new IllegalArgumentException("unexpected gamespeed: " + index);
+    }
+    return getGamespeedString(GameSpeed.values()[index]);
   }
 
   public static String getHillsString(int index) {

@@ -3,8 +3,8 @@ package com.oddlabs.tt.client.settings;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.base.global.Settings;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.client.GameplaySettings;
 import com.oddlabs.tt.client.camera.CameraSettings;
 import com.oddlabs.tt.gui.CheckBox;
@@ -18,17 +18,16 @@ import com.oddlabs.tt.gui.PulldownItem;
 import com.oddlabs.tt.gui.PulldownMenu;
 import com.oddlabs.tt.gui.Slider;
 import com.oddlabs.tt.net.ServerMessageBundler;
-import com.oddlabs.tt.simulation.model.Gamespeed;
-import java.util.function.IntConsumer;
+import java.util.function.Consumer;
 
 /// UI panel for general settings, such as camera behavior, unit aggression, and delays.
 public class GeneralPanel extends Panel {
   private static final int SLIDER_WIDTH = 270;
   private static final int MAX_VALUE = 20;
 
-  private final PulldownMenu<Gamespeed> pm_gamespeed;
+  private final PulldownMenu<GameSpeed> pm_gamespeed;
 
-  public GeneralPanel(GUIRoot gui_root, IntConsumer onGamespeedChange) {
+  public GeneralPanel(GUIRoot gui_root, Consumer<GameSpeed> onGamespeedChange) {
     super(gui_root, AbstractOptionsMenu.i18n("general_settings_caption"));
     this.pm_gamespeed = new PulldownMenu<>(gui_root);
     var font = skin.getEditFont();
@@ -106,32 +105,28 @@ public class GeneralPanel extends Panel {
     label_tooltip_high.place(slider_tooltip, RIGHT_MID);
     group_tooltip.compileCanvas();
 
-    // Gamespeed
+    // GameSpeed
     Group group_gamespeed = new Group(gui_root);
     addChild(group_gamespeed);
     Label label_gamespeed = new Label(AbstractOptionsMenu.i18n("gamespeed"), font);
     group_gamespeed.addChild(label_gamespeed);
 
     pm_gamespeed.addItem(
-        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(Game.GAMESPEED_PAUSE), Gamespeed.PAUSE));
+        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(GameSpeed.PAUSE), GameSpeed.PAUSE));
     pm_gamespeed.addItem(
-        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(Game.GAMESPEED_SLOW), Gamespeed.SLOW));
+        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(GameSpeed.SLOW), GameSpeed.SLOW));
     pm_gamespeed.addItem(
-        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(Game.GAMESPEED_NORMAL), Gamespeed.NORMAL));
+        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(GameSpeed.NORMAL), GameSpeed.NORMAL));
     pm_gamespeed.addItem(
-        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(Game.GAMESPEED_FAST), Gamespeed.FAST));
+        new PulldownItem<>(gui_root, ServerMessageBundler.getGamespeedString(GameSpeed.FAST), GameSpeed.FAST));
     pm_gamespeed.addItem(
         new PulldownItem<>(
-            gui_root, ServerMessageBundler.getGamespeedString(Game.GAMESPEED_LUDICROUS), Gamespeed.LUDICROUS));
+            gui_root, ServerMessageBundler.getGamespeedString(GameSpeed.LUDICROUS), GameSpeed.LUDICROUS));
 
-    PulldownButton<Gamespeed> pb_gamespeed = new PulldownButton<>(gui_root, pm_gamespeed, 150);
+    PulldownButton<GameSpeed> pb_gamespeed = new PulldownButton<>(gui_root, pm_gamespeed, 150);
     pm_gamespeed.addItemChosenListener((_, _) ->
         onGamespeedChange.accept(
-            pm_gamespeed
-                .getChosenItem()
-                .map(PulldownItem::getAttachment)
-                .map(Gamespeed::getValue)
-                .orElse(Game.GAMESPEED_NORMAL)));
+            pm_gamespeed.getChosenItem().map(PulldownItem::getAttachment).orElse(GameSpeed.NORMAL)));
     group_gamespeed.addChild(pb_gamespeed);
     label_gamespeed.place();
     pb_gamespeed.place(label_gamespeed, RIGHT_MID);
@@ -146,7 +141,13 @@ public class GeneralPanel extends Panel {
     compileCanvas();
   }
 
-  public void chooseGamespeed(int speed) {
-    pm_gamespeed.chooseItem(speed);
+  public void chooseGamespeed(GameSpeed speed) {
+    for (int index = 0; index < pm_gamespeed.getSize(); index++) {
+      var item = pm_gamespeed.getItem(index).orElseThrow();
+      if (item.getAttachment() == speed) {
+        pm_gamespeed.chooseItem(item);
+        return;
+      }
+    }
   }
 }

@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.audio.AudioImplementation;
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
@@ -21,12 +23,10 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberGroup;
 import com.oddlabs.tt.simulation.model.RubberSupply;
 import com.oddlabs.tt.simulation.model.SupplyType;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
@@ -63,7 +63,7 @@ final class VisualModelFactoryTest {
     int gridSize = 32;
     Landscape landscape = FlatLandscape.create(gridSize);
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Race.VIKINGS, "Player"));
+    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
     Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
     this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
     this.rockSprite = new SpriteKey(1, new BoundingBox[0], new AnimationInfo.AnimationType[0]);
@@ -92,7 +92,7 @@ final class VisualModelFactoryTest {
     return new ShadowListKey<>(nextKeyId.getAndIncrement(), SelectableShadowRenderer.class);
   }
 
-  private AssetRegistry.RaceVisuals createRaceVisuals() {
+  private AssetRegistry.TribalVisuals createTribalVisuals() {
     EnumMap<UnitType, SpriteKey> units = new EnumMap<>(UnitType.class);
     for (UnitType type : UnitType.values()) {
       units.put(type, newSpriteKey());
@@ -111,13 +111,13 @@ final class VisualModelFactoryTest {
     for (SupplyType supply : SupplyType.values()) {
       carriedSupplies.put(supply, newSpriteKey());
     }
-    return new AssetRegistry.RaceVisuals(units, buildings, weapons, carriedSupplies, newSpriteKey());
+    return new AssetRegistry.TribalVisuals(units, buildings, weapons, carriedSupplies, newSpriteKey());
   }
 
   private AssetRegistry.GameAssets createGameAssets() {
-    EnumMap<Race, AssetRegistry.RaceVisuals> races = new EnumMap<>(Race.class);
-    for (Race race : Race.values()) {
-      races.put(race, createRaceVisuals());
+    EnumMap<Tribe, AssetRegistry.TribalVisuals> tribes = new EnumMap<>(Tribe.class);
+    for (Tribe tribe : Tribe.values()) {
+      tribes.put(tribe, createTribalVisuals());
     }
     AssetRegistry.EffectAssets effects =
         new AssetRegistry.EffectAssets(
@@ -129,7 +129,7 @@ final class VisualModelFactoryTest {
             List.of(newTextureKey()),
             List.of(newSpriteKey(), newSpriteKey()));
     return new AssetRegistry.GameAssets(
-        races, effects, List.of(newSpriteKey()), new AssetRegistry.EmojiAssets(Map.of(), List.of()));
+        tribes, effects, List.of(newSpriteKey()), new AssetRegistry.EmojiAssets(Map.of(), List.of()));
   }
 
   private static AudioImplementation createDummyAudio() {
@@ -203,7 +203,7 @@ final class VisualModelFactoryTest {
             UnitGrid.coordinateFromGrid(10),
             UnitGrid.coordinateFromGrid(10),
             null,
-            player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+            player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     UnitVisualModel peonVm = assertInstanceOf(UnitVisualModel.class, gameFactory.create(peon));
     assertTrue(peonVm.getAccessories().stream().anyMatch(CarriedResourceAccessory.class::isInstance));
 
@@ -213,11 +213,11 @@ final class VisualModelFactoryTest {
             UnitGrid.coordinateFromGrid(12),
             UnitGrid.coordinateFromGrid(12),
             null,
-            player.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            player.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     UnitVisualModel warriorVm = assertInstanceOf(UnitVisualModel.class, gameFactory.create(warrior));
     assertTrue(warriorVm.getAccessories().stream().anyMatch(WeaponAccessory.class::isInstance));
 
-    Building building = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.QUARTERS), 20, 20);
+    Building building = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.QUARTERS), 20, 20);
     assertInstanceOf(BuildingVisualModel.class, gameFactory.create(building));
 
     Stun stun = new Stun(0f, 0f, 0f, 4f, 5f, 1f, peon);

@@ -7,18 +7,18 @@ import static com.oddlabs.tt.simulation.model.Ability.THROW;
 
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Difficulty;
 import com.oddlabs.tt.simulation.SimulationConfig;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.BuildProductionContainer;
 import com.oddlabs.tt.simulation.model.Building;
-import com.oddlabs.tt.simulation.model.Difficulty;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
@@ -53,10 +53,6 @@ public abstract class AI {
       case NEUTRAL_CAMPAIGN -> new PassiveAI(player, false);
       case TOWER_TUTORIAL, CHIEFTAIN_TUTORIAL, NONE -> null;
     };
-  }
-
-  public static @Nullable AI create(Player player, int slotDifficulty) {
-    return create(player, AIDifficulty.fromValue(slotDifficulty));
   }
 
   /// Creates and registers AI tick listeners for the local player (if AI) and all local lockstep AI slots.

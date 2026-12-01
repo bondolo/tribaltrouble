@@ -4,6 +4,8 @@ import static com.oddlabs.tt.gui.Placement.BOTTOM_MID;
 
 import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.audio.AudioManager;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.screen.ScreenManager;
@@ -17,8 +19,6 @@ import com.oddlabs.tt.net.Client;
 import com.oddlabs.tt.net.ConfigurationListener;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import java.util.List;
@@ -69,10 +69,10 @@ public final class ConnectingForm extends Form implements ConfigurationListener 
 
   @Override
   public void connected(Client client, Game game, WorldGenerator<?> generator, int player_slot) {
-    Race race = Race.values()[ThreadLocalRandom.current().nextInt(Race.values().length)];
+    Tribe tribe = Tribe.values()[ThreadLocalRandom.current().nextInt(Tribe.values().length)];
     int team = player_slot;
     if (game.isRated()) team = player_slot % 2;
-    client.getServerInterface().setPlayerSlot(player_slot, SlotType.HUMAN, race, team, false, AIDifficulty.NONE);
+    client.getServerInterface().setPlayerSlot(player_slot, SlotType.HUMAN, tribe, team, false, AIDifficulty.NONE);
     remove();
     owner.createGameMenu(game_network, game, generator, player_slot);
   }

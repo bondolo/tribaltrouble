@@ -2,6 +2,7 @@ package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.animation.AnimationManager;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.client.viewer.Selection;
 import com.oddlabs.tt.effects.particle.Emitter;
@@ -31,7 +32,6 @@ import com.oddlabs.tt.simulation.model.AbstractElementNode;
 import com.oddlabs.tt.simulation.model.ElementNode;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.Plants;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.RubberSupply;
 import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.Selectable;
@@ -542,8 +542,8 @@ public final class RenderState implements SceneContext, AutoCloseable {
         @Override
         public SpriteKey getSpriteKey(ElementSceneContext<ThrowingWeapon> render_state) {
           ThrowingWeapon model = render_state.getModel();
-          Race race = model.getSrc().getOwner().getRaceInfo().getRaceType();
-          return assets.getWeaponSprite(race, model.getWeaponTier());
+          Tribe tribe = model.getSrc().getOwner().getTribeInfo().getTribe();
+          return assets.getWeaponSprite(tribe, model.getWeaponTier());
         }
 
         @Override

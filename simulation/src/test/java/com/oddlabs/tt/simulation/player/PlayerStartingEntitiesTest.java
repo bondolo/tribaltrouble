@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
@@ -11,7 +14,6 @@ import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
@@ -33,7 +35,7 @@ class PlayerStartingEntitiesTest {
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
 
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
 
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
@@ -85,9 +87,9 @@ class PlayerStartingEntitiesTest {
             new SpawnLocation(9f, 9f),
             new SpawnLocation(11f, 11f));
 
-    player.initializeStartingArmy(locations, unitInfo, 2, "TestChief");
+    player.initializeStartingArmy(locations, unitInfo, GameSpeed.NORMAL, "TestChief");
 
-    assertEquals(2, player.getPreferredGamespeed());
+    assertEquals(GameSpeed.NORMAL, player.getPreferredGamespeed());
     assertTrue(player.getChieftain().isPresent());
     assertEquals("TestChief", player.getChieftain().get().getName());
 
@@ -113,7 +115,7 @@ class PlayerStartingEntitiesTest {
             world,
             new PlayerConfig(player.getPlayerInfo(), player.getColor(), PlayerControllerType.AI_STANDARD, unitInfo),
             new SpawnLocation(10f, 10f));
-    player.initializeStartingEntities(List.of(), 2);
+    player.initializeStartingEntities(List.of(), GameSpeed.NORMAL);
 
     assertEquals(1, player.getBuildingCountContainer().getNumSupplies());
     assertEquals(3, player.getUnits().getSet().stream().filter(u -> u instanceof Unit).count());
@@ -129,7 +131,7 @@ class PlayerStartingEntitiesTest {
             new PlayerConfig(
                 player.getPlayerInfo(), player.getColor(), PlayerControllerType.AI_TOWER_TUTORIAL, unitInfo),
             new SpawnLocation(10f, 10f));
-    player.initializeStartingEntities(List.of(), 2);
+    player.initializeStartingEntities(List.of(), GameSpeed.NORMAL);
 
     assertEquals(0, player.getBuildingCountContainer().getNumSupplies());
     assertEquals(0, player.getUnits().size());
@@ -145,7 +147,7 @@ class PlayerStartingEntitiesTest {
             new PlayerConfig(
                 player.getPlayerInfo(), player.getColor(), PlayerControllerType.AI_CHIEFTAIN_TUTORIAL, unitInfo),
             new SpawnLocation(10f, 10f));
-    player.initializeStartingEntities(List.of(), 2);
+    player.initializeStartingEntities(List.of(), GameSpeed.NORMAL);
 
     assertEquals(0, player.getBuildingCountContainer().getNumSupplies());
     assertEquals(3, player.getUnits().getSet().stream().filter(u -> u instanceof Unit).count());
@@ -164,9 +166,9 @@ class PlayerStartingEntitiesTest {
             world,
             new PlayerConfig(player.getPlayerInfo(), player.getColor(), PlayerControllerType.HUMAN, unitInfo),
             new SpawnLocation(10f, 10f));
-    player.initializeStartingEntities(locations, 2);
+    player.initializeStartingEntities(locations, GameSpeed.NORMAL);
 
-    assertEquals(2, player.getPreferredGamespeed());
+    assertEquals(GameSpeed.NORMAL, player.getPreferredGamespeed());
     assertEquals(2, player.getUnits().getSet().stream().filter(u -> u instanceof Unit).count());
   }
 
@@ -175,7 +177,9 @@ class PlayerStartingEntitiesTest {
     UnitInfo unitInfo = new UnitInfo(false, false, 0, true, 2, 0, 0, 0);
     List<SpawnLocation> locations = List.of(new SpawnLocation(5f, 5f), new SpawnLocation(7f, 7f));
 
-    assertThrows(IndexOutOfBoundsException.class, () -> player.initializeStartingArmy(locations, unitInfo, 2, null));
+    assertThrows(
+        IndexOutOfBoundsException.class,
+        () -> player.initializeStartingArmy(locations, unitInfo, GameSpeed.NORMAL, null));
   }
 
   @Test
@@ -188,7 +192,7 @@ class PlayerStartingEntitiesTest {
     List<PlayerConfig> configs =
         List.of(
             new PlayerConfig(
-                new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"),
+                new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"),
                 new Color.Linear(1f, 0f, 0f, 1f),
                 null,
                 PlayerControllerType.AI_STANDARD,

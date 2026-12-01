@@ -47,7 +47,7 @@ public final class PlacingDelegate extends ControllableCameraDelegate<GameCamera
   }
 
   private BuildingTemplate getTemplate() {
-    return getViewer().getLocalPlayer().getRaceInfo().getBuildingTemplate(building_type);
+    return getViewer().getLocalPlayer().getTribeInfo().getBuildingTemplate(building_type);
   }
 
   @Override
@@ -139,8 +139,7 @@ public final class PlacingDelegate extends ControllableCameraDelegate<GameCamera
     SpriteKey built_key =
         getViewer()
             .getAssets()
-            .getBuildingVisuals(
-                getViewer().getLocalPlayer().getRaceInfo().getRaceType(), getTemplate().getBuildingType())
+            .getBuildingVisuals(getViewer().getLocalPlayer().getTribeInfo().getTribe(), getTemplate().getBuildingType())
             .built();
     SpriteRenderer built_renderer = queues.getRenderer(built_key);
     Sprite sprite = built_renderer.getSpriteList().getSprite();

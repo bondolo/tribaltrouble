@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
@@ -21,7 +22,6 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.EntityActivity;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.Supply;
 import com.oddlabs.tt.simulation.model.SupplyType;
@@ -63,7 +63,7 @@ final class UnitStatesTest {
     Landscape landscape = FlatLandscape.create(64);
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
     world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
@@ -77,11 +77,11 @@ final class UnitStatesTest {
         UnitGrid.coordinateFromGrid(gridX),
         UnitGrid.coordinateFromGrid(gridY),
         null,
-        owner.getRaceInfo().getUnitTemplate(unitType));
+        owner.getTribeInfo().getUnitTemplate(unitType));
   }
 
   private Building placeBuiltBuilding(Player owner, BuildingType type, int gridX, int gridY) {
-    Building building = new Building(owner, owner.getRaceInfo().getBuildingTemplate(type), gridX, gridY);
+    Building building = new Building(owner, owner.getTribeInfo().getBuildingTemplate(type), gridX, gridY);
     building.place();
     building.repair(building.getTemplate().getMaxHitPoints());
     return building;
@@ -247,7 +247,7 @@ final class UnitStatesTest {
 
     // Verify non-null Magic registration path in a second cast
     Unit chieftain =
-        new Unit(vikingPlayer, 10f, 10f, null, vikingPlayer.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+        new Unit(vikingPlayer, 10f, 10f, null, vikingPlayer.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     AtomicBoolean removedOnInterrupt = new AtomicBoolean(false);
     world.setNotificationListener(
         new NotificationListener() {
@@ -919,7 +919,7 @@ final class UnitStatesTest {
       tree.hit();
     }
     Building tower =
-        new Building(vikingPlayer, vikingPlayer.getRaceInfo().getBuildingTemplate(BuildingType.TOWER), 16, 16);
+        new Building(vikingPlayer, vikingPlayer.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 16, 16);
     assertFalse(tower.isPlaced());
 
     Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
@@ -960,7 +960,7 @@ final class UnitStatesTest {
   @Test
   void testPlacingBuildingWalksAndHandlesIllegalOrDeadSites() {
     Building tower =
-        new Building(vikingPlayer, vikingPlayer.getRaceInfo().getBuildingTemplate(BuildingType.TOWER), 20, 20);
+        new Building(vikingPlayer, vikingPlayer.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 20, 20);
     Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
     PlacingBuilding placing = new PlacingBuilding(tower, idle);
 
@@ -986,7 +986,7 @@ final class UnitStatesTest {
   void testRepairingStateFiveSwingsPerWoodAndPostRepairBranching() {
     // 1. Armory repair: consumes 1 wood upfront, performs 5 repair points, and enters Armory when repaired
     Building armory =
-        new Building(vikingPlayer, vikingPlayer.getRaceInfo().getBuildingTemplate(BuildingType.ARMORY), 20, 20);
+        new Building(vikingPlayer, vikingPlayer.getTribeInfo().getBuildingTemplate(BuildingType.ARMORY), 20, 20);
     armory.place();
     int maxHp = armory.getTemplate().getMaxHitPoints();
     armory.repair(maxHp - 8); // 7 HP remaining to full
@@ -1043,7 +1043,7 @@ final class UnitStatesTest {
 
     // 2. Tower (non-supply-container) repair: pops directly to fallbackState without entering
     Building tower =
-        new Building(vikingPlayer, vikingPlayer.getRaceInfo().getBuildingTemplate(BuildingType.TOWER), 35, 35);
+        new Building(vikingPlayer, vikingPlayer.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 35, 35);
     tower.place();
     tower.repair(tower.getTemplate().getMaxHitPoints() - 2);
 

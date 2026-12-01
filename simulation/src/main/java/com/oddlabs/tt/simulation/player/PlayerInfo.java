@@ -1,24 +1,24 @@
 package com.oddlabs.tt.simulation.player;
 
-import com.oddlabs.tt.simulation.model.Race;
+import com.oddlabs.tt.base.model.Tribe;
 import java.io.Serial;
 import java.io.Serializable;
 import org.jspecify.annotations.Nullable;
 
 /// Player identification and configuration data.
-public record PlayerInfo(int team, Race race, String name) implements Serializable {
+public record PlayerInfo(int team, Tribe tribe, String name) implements Serializable {
   @Serial private static final long serialVersionUID = 3;
 
   public static final int TEAM_NEUTRAL = -1;
 
   @Override
   public boolean equals(@Nullable Object other) {
-    return other instanceof PlayerInfo player && team == player.team && race == player.race;
+    return other instanceof PlayerInfo player && team == player.team && tribe == player.tribe;
   }
 
   @Override
   public int hashCode() {
-    return 31 * team + race.hashCode();
+    return 31 * team + tribe.hashCode();
   }
 
   @Override
@@ -28,7 +28,7 @@ public record PlayerInfo(int team, Race race, String name) implements Serializab
 
   @Serial
   private Object writeReplace() {
-    return new SerializationProxy(team, race.getValue(), name);
+    return new SerializationProxy(team, tribe.ordinal(), name);
   }
 
   private static final class SerializationProxy implements Serializable {
@@ -46,7 +46,7 @@ public record PlayerInfo(int team, Race race, String name) implements Serializab
 
     @Serial
     private Object readResolve() {
-      return new PlayerInfo(team, Race.fromValue(race), name);
+      return new PlayerInfo(team, Tribe.values()[race], name);
     }
   }
 }

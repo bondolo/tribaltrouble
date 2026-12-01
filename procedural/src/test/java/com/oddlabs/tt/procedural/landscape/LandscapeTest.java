@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
-import com.oddlabs.tt.simulation.model.Terrain;
 import org.junit.jupiter.api.Test;
 
 /// Tests procedural landscape generation, resource distribution, and terrain blending.
@@ -37,8 +37,6 @@ final class LandscapeTest {
     assertNotNull(landscape.palmTrees());
     assertNotNull(landscape.rocks());
     assertNotNull(landscape.iron());
-    assertNotNull(Terrain.VIKING.getDustColor());
-    assertNotNull(Terrain.NATIVE.getDustColor());
     assertNotNull(landscape.startingLocations());
     assertEquals(2, landscape.startingLocations().size());
   }

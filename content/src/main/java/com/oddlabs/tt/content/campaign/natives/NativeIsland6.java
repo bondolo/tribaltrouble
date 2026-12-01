@@ -1,5 +1,9 @@
 package com.oddlabs.tt.content.campaign.natives;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.trigger.VictoryTrigger;
 import com.oddlabs.tt.content.campaign.Campaign;
@@ -10,10 +14,6 @@ import com.oddlabs.tt.content.campaign.Island;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.net.GameNetwork;
-import com.oddlabs.tt.simulation.model.Difficulty;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -43,7 +43,7 @@ final class NativeIsland6 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(0, SlotType.HUMAN, Race.NATIVES, 0, true, AIDifficulty.NONE);
+        .setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network
         .getClient()
         .setUnitInfo(
@@ -60,7 +60,7 @@ final class NativeIsland6 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(1, SlotType.AI, Race.NATIVES, 0, true, AIDifficulty.HARD);
+        .setPlayerSlot(1, SlotType.AI, Tribe.NATIVES, 0, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(1, new UnitInfo(true, true, 2, false, 1, 0, 2, 0));
 
     int ai_peons =
@@ -73,12 +73,12 @@ final class NativeIsland6 extends Island {
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(2, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.HARD);
+        .setPlayerSlot(2, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(2, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
     game_network
         .getClient()
         .getServerInterface()
-        .setPlayerSlot(3, SlotType.AI, Race.VIKINGS, 1, true, AIDifficulty.HARD);
+        .setPlayerSlot(3, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.HARD);
     game_network.getClient().setUnitInfo(3, new UnitInfo(true, false, 1, false, ai_peons, 0, 0, 1));
     game_network.getClient().getServerInterface().startServer();
   }

@@ -71,7 +71,7 @@ public final class NotificationManager implements BeaconListener {
 
   private void newNotification(
       AnimationManager manager, Player local_player, float x, float y, Color color, boolean show_always) {
-    var params = AudioRegistry.getBuildingNotificationAudio(local_player.getPlayerInfo().race());
+    var params = AudioRegistry.getBuildingNotificationAudio(local_player.getPlayerInfo().tribe());
     var notification =
         new Notification(
             local_player.getWorld().getHeightMap(), audio, gui_root, x, y, this, color, params, show_always, manager);

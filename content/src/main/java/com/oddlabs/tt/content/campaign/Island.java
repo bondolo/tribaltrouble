@@ -2,6 +2,8 @@ package com.oddlabs.tt.content.campaign;
 
 import com.oddlabs.tt.ai.AI;
 import com.oddlabs.tt.base.event.StateChecksum;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.client.match.MatchLauncher;
 import com.oddlabs.tt.client.viewer.InGameInfo;
 import com.oddlabs.tt.client.viewer.WorldInitAction;
@@ -15,10 +17,8 @@ import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.DeployType;
-import com.oddlabs.tt.simulation.model.Difficulty;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.Target;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitTemplate;
 import com.oddlabs.tt.simulation.model.UnitType;
@@ -75,10 +75,10 @@ public abstract class Island {
             viewer.getLocalPlayer().enableRubber(false);
           }
           if (!campaign.getState().hasMagic0()) {
-            viewer.getLocalPlayer().enableMagic(viewer.getLocalPlayer().getRaceInfo().getMagicType(0), false);
+            viewer.getLocalPlayer().enableMagic(viewer.getLocalPlayer().getTribeInfo().getMagicType(0), false);
           }
           if (!campaign.getState().hasMagic1()) {
-            viewer.getLocalPlayer().enableMagic(viewer.getLocalPlayer().getRaceInfo().getMagicType(1), false);
+            viewer.getLocalPlayer().enableMagic(viewer.getLocalPlayer().getTribeInfo().getMagicType(1), false);
           }
           List<Player> players = viewer.getWorld().getPlayers();
           switch (campaign.getState().getDifficulty()) {
@@ -153,7 +153,7 @@ public abstract class Island {
                   UnitGrid.coordinateFromGrid(grid_x),
                   UnitGrid.coordinateFromGrid(grid_y),
                   null,
-                  owner.getRaceInfo().getUnitTemplate(warrior_type));
+                  owner.getTribeInfo().getUnitTemplate(warrior_type));
           unit.setTarget(tower, Action.DEFAULT, false);
         });
   }
@@ -180,7 +180,7 @@ public abstract class Island {
           UnitGrid.coordinateFromGrid(tx),
           UnitGrid.coordinateFromGrid(ty),
           null,
-          captive.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          captive.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     for (int i = 0; i < rock_warriors; i++) {
       new Unit(
@@ -188,7 +188,7 @@ public abstract class Island {
           UnitGrid.coordinateFromGrid(tx),
           UnitGrid.coordinateFromGrid(ty),
           null,
-          captive.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          captive.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     for (int i = 0; i < iron_warriors; i++) {
       new Unit(
@@ -196,7 +196,7 @@ public abstract class Island {
           UnitGrid.coordinateFromGrid(tx),
           UnitGrid.coordinateFromGrid(ty),
           null,
-          captive.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          captive.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     for (int i = 0; i < rubber_warriors; i++) {
       new Unit(
@@ -204,7 +204,7 @@ public abstract class Island {
           UnitGrid.coordinateFromGrid(tx),
           UnitGrid.coordinateFromGrid(ty),
           null,
-          captive.getRaceInfo().getUnitTemplate(UnitType.PEON));
+          captive.getTribeInfo().getUnitTemplate(UnitType.PEON));
     }
     if (chieftain) {
       captive.setActiveChieftain(
@@ -213,7 +213,7 @@ public abstract class Island {
               UnitGrid.coordinateFromGrid(tx),
               UnitGrid.coordinateFromGrid(ty),
               null,
-              captive.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN)));
+              captive.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN)));
     }
   }
 

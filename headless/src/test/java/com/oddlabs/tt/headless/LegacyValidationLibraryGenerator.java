@@ -4,11 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Race;
-import com.oddlabs.tt.simulation.model.Terrain;
-import com.oddlabs.tt.simulation.player.AIDifficulty;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.BufferedReader;
@@ -149,7 +149,7 @@ final class LegacyValidationLibraryGenerator {
     for (int i = 0; i < playerTokens.length; i++) {
       String[] parts = playerTokens[i].split(":");
       int team = Integer.parseInt(parts[0]);
-      Race race = "VIKING".equalsIgnoreCase(parts[1]) ? Race.VIKINGS : Race.NATIVES;
+      Tribe tribe = "VIKING".equalsIgnoreCase(parts[1]) ? Tribe.VIKINGS : Tribe.NATIVES;
       AIDifficulty aiDifficulty =
           switch (parts[2].toUpperCase()) {
             case "EASY" -> AIDifficulty.EASY;
@@ -157,7 +157,7 @@ final class LegacyValidationLibraryGenerator {
             default -> AIDifficulty.NORMAL;
           };
 
-      players.add(new HeadlessMatchConfig.PlayerConfig(team, race, aiDifficulty, "AI-" + i, unitInfo));
+      players.add(new HeadlessMatchConfig.PlayerConfig(team, tribe, aiDifficulty, "AI-" + i, unitInfo));
     }
 
     return new HeadlessMatchConfig(islandConfig, worldParameters, players, input.maxTicks(), 50);

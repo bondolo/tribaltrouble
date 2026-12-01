@@ -2,7 +2,7 @@ package com.oddlabs.tt.client.resource;
 
 import com.oddlabs.tt.audio.AudioFile;
 import com.oddlabs.tt.audio.AudioParameters;
-import com.oddlabs.tt.simulation.model.Race;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import java.util.Arrays;
 import java.util.Collections;
@@ -397,22 +397,22 @@ public final class AudioRegistry {
           false,
           true);
 
-  public static AudioParameters getAttackNotificationAudio(Race race) {
-    return switch (race) {
+  public static AudioParameters getAttackNotificationAudio(Tribe tribe) {
+    return switch (tribe) {
       case NATIVES -> ATTACK_NOTIFY_NATIVE;
       case VIKINGS -> ATTACK_NOTIFY_VIKING;
     };
   }
 
-  public static AudioParameters getBuildingNotificationAudio(Race race) {
-    return switch (race) {
+  public static AudioParameters getBuildingNotificationAudio(Tribe tribe) {
+    return switch (tribe) {
       case NATIVES -> BUILDING_NOTIFY_NATIVE;
       case VIKINGS -> BUILDING_NOTIFY_VIKING;
     };
   }
 
-  public static AudioParameters getMusic(Race race) {
-    return switch (race) {
+  public static AudioParameters getMusic(Tribe tribe) {
+    return switch (tribe) {
       case NATIVES -> MUSIC_NATIVE;
       case VIKINGS -> MUSIC_VIKING;
     };

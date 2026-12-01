@@ -21,7 +21,7 @@ final class MagicTrigger extends TutorialTrigger {
   public void run(Tutorial tutorial) {
     MagicType last = chieftain.getLastMagicType();
     if (last != null) magic_used.add(last);
-    for (MagicType type : chieftain.getOwner().getRaceInfo().getMagics()) {
+    for (MagicType type : chieftain.getOwner().getTribeInfo().getMagics()) {
       if (!magic_used.contains(type)) return;
     }
     tutorial.done(TutorialForm.TUTORIAL_CHIEFTAIN);

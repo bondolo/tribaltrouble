@@ -363,7 +363,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
     getOwner().getWorld().updateGlobalChecksum(animation.ordinal());
 
     if (magicCapability != null) {
-      magicCapability.rechargeAll(getOwner().getRaceInfo().getMagics(), t);
+      magicCapability.rechargeAll(getOwner().getTribeInfo().getMagics(), t);
     }
   }
 
@@ -636,7 +636,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
     IO.println("Primary State = " + getStateMachine().getActiveOrPendingState());
     if (magicCapability != null) {
       IO.println("Hit Points = " + hit_points);
-      for (MagicType type : getOwner().getRaceInfo().getMagics()) {
+      for (MagicType type : getOwner().getTribeInfo().getMagics()) {
         IO.println("Magic Energy " + type.name() + " = " + magicCapability.getEnergy(type));
       }
       IO.println("State = " + getStateMachine().getActiveOrPendingState());
@@ -648,13 +648,13 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   }
 
   public boolean canDoMagic(int slotIndex) {
-    return canDoMagic(getOwner().getRaceInfo().getMagicType(slotIndex));
+    return canDoMagic(getOwner().getTribeInfo().getMagicType(slotIndex));
   }
 
   public void doMagic(MagicType type, boolean clear_stack) {
     if (canDoMagic(type) && magicCapability != null) {
       UnitState fallback = clear_stack ? getDefaultState() : getStateMachine().getActiveOrPendingState();
-      CastingMagic magicState = new CastingMagic(getOwner().getRaceInfo().getMagicFactory(type), fallback);
+      CastingMagic magicState = new CastingMagic(getOwner().getTribeInfo().getMagicFactory(type), fallback);
       if (clear_stack) {
         requestOrder(magicState);
       } else {

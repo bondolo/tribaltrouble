@@ -1,6 +1,7 @@
 package com.oddlabs.tt.content.campaign;
 
 import com.oddlabs.tt.base.animation.Animated;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.client.camera.StaticCamera;
@@ -18,7 +19,6 @@ import com.oddlabs.tt.gui.Origin;
 import com.oddlabs.tt.input.GameAction;
 import com.oddlabs.tt.input.InputEvent;
 import com.oddlabs.tt.input.InputPhase;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,8 +52,8 @@ public final class CampaignMapForm extends CameraDelegate<StaticCamera> implemen
     this.scale_x = gui_root.getWidth() / BASE_WIDTH;
     this.scale_y = gui_root.getHeight() / BASE_HEIGHT;
 
-    switch (campaign.getState().getRace()) {
-      case Race.VIKINGS -> {
+    switch (campaign.getState().getTribe()) {
+      case Tribe.VIKINGS -> {
         if (campaign.getState().getIslandState(10) != CampaignState.ISLAND_HIDDEN) {
           addChild(campaign.getIcons().getHiddenRoutes()[0]);
           addChild(campaign.getIcons().getHiddenRoutes()[1]);
@@ -87,7 +87,7 @@ public final class CampaignMapForm extends CameraDelegate<StaticCamera> implemen
         }
       }
 
-      case Race.NATIVES -> {
+      case Tribe.NATIVES -> {
         if (campaign.getState().getIslandState(7) != CampaignState.ISLAND_HIDDEN) {
           addChild(campaign.getIcons().getHiddenRoutes()[0]);
         }

@@ -239,7 +239,7 @@ final class IronSupplyVisualModel extends AbstractSupplyVisualModel<IronSupply> 
                   smokeTextures.get());
 
           puff.setSpectrumRange(0.0f, 0.9f);
-          puff.setBaseColor(world.getTerrainType().getDustColor());
+          puff.setBaseColor(TerrainDustColors.forTerrain(world.getTerrainType()));
           puff.setColorSpectrum((spectrum, baseColor) -> baseColor.lerp(Color.Linear.BLACK, spectrum * 0.5f));
           puff.setTransition(0.1f, 0.1f, 0.0f, 0.5f);
           puff.setJitterIntensity(0.15f);
@@ -266,7 +266,7 @@ final class IronSupplyVisualModel extends AbstractSupplyVisualModel<IronSupply> 
                   GL11.GL_SRC_ALPHA,
                   GL11.GL_ONE_MINUS_SRC_ALPHA,
                   smokeTextures.get());
-          debris.setBaseColor(world.getTerrainType().getDustColor());
+          debris.setBaseColor(TerrainDustColors.forTerrain(world.getTerrainType()));
           debris.setColorSpectrum((spectrum, baseColor) -> baseColor.lerp(Color.Linear.BLACK, spectrum * 0.4f));
           debris.setSpectrumRange(0.1f, 0.9f);
           debris.setJitterIntensity(0.20f);

@@ -2,6 +2,7 @@ package com.oddlabs.tt.client.landscape;
 
 import com.oddlabs.procedural.Channel;
 import com.oddlabs.procedural.Layer;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.util.ProgressListener;
 import com.oddlabs.tt.engine.render.state.SceneLighting;
 import com.oddlabs.tt.procedural.noise.Midpoint;
@@ -10,7 +11,6 @@ import com.oddlabs.tt.simulation.SimulationConfig;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.util.Color;
 import java.util.EnumMap;
 import java.util.Map;

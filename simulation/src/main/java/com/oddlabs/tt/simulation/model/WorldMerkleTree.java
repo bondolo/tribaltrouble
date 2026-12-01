@@ -1,5 +1,6 @@
 package com.oddlabs.tt.simulation.model;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.RandomState;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -161,12 +162,12 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
     }
   }
 
-  /// Player-level counters, team/race metadata, and chieftain status snapshot.
+  /// Player-level counters, team/tribe metadata, and chieftain status snapshot.
   public record PlayerHeaderNode(
       int playerIndex,
       long hash,
       int team,
-      Race race,
+      Tribe tribe,
       boolean alive,
       int unitCount,
       int buildingCount,
@@ -299,7 +300,7 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
 
   private static ClockNode captureClock(World world, Murmur3Hasher hasher) {
     int tick = world.getTick();
-    int gamespeed = world.getGamespeed();
+    int gamespeed = world.getGamespeed().ordinal();
     float secondsPerTick = world.getSecondsPerTick();
     int globalChecksum = world.getChecksum();
     RandomState randomState = world.getRandomState();
@@ -438,7 +439,7 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
 
   private static PlayerHeaderNode capturePlayerHeader(Player player, int playerIndex, Murmur3Hasher hasher) {
     int team = player.getPlayerInfo().team();
-    Race race = player.getPlayerInfo().race();
+    Tribe tribe = player.getPlayerInfo().tribe();
     boolean alive = player.isAlive();
     int unitCount = player.getUnitCountContainer().getNumSupplies();
     int buildingCount = player.getBuildingCountContainer().getNumSupplies();
@@ -460,7 +461,7 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
     hasher.reset(0L);
     hasher.putInt(playerIndex);
     hasher.putInt(team);
-    hasher.putEnum(race);
+    hasher.putEnum(tribe);
     hasher.putBoolean(alive);
     hasher.putInt(unitCount);
     hasher.putInt(buildingCount);
@@ -483,7 +484,7 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
         playerIndex,
         hash,
         team,
-        race,
+        tribe,
         alive,
         unitCount,
         buildingCount,
@@ -533,7 +534,7 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
     float magicProgress1 = 0f;
     MagicType lastMagicType = magicCapability != null ? magicCapability.getLastMagicType() : null;
     if (magicCapability != null) {
-      List<MagicType> magics = unit.getOwner().getRaceInfo().getMagics();
+      List<MagicType> magics = unit.getOwner().getTribeInfo().getMagics();
       if (!magics.isEmpty()) {
         magicProgress0 = magicCapability.getProgress(magics.getFirst());
       }
@@ -820,7 +821,7 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
     long eh = exp.hash();
     long ah = act.hash();
     diffInt(diffs, prefix, "team", eh, ah, exp.team(), act.team());
-    diffValue(diffs, prefix, "race", eh, ah, exp.race(), act.race());
+    diffValue(diffs, prefix, "tribe", eh, ah, exp.tribe(), act.tribe());
     diffBoolean(diffs, prefix, "alive", eh, ah, exp.alive(), act.alive());
     diffInt(diffs, prefix, "unitCount", eh, ah, exp.unitCount(), act.unitCount());
     diffInt(diffs, prefix, "buildingCount", eh, ah, exp.buildingCount(), act.buildingCount());

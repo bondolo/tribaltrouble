@@ -3,6 +3,7 @@ package com.oddlabs.tt.client.gui;
 import static com.oddlabs.tt.simulation.model.Ability.ATTACK;
 
 import com.oddlabs.tt.base.animation.Animated;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.camera.GameCamera;
 import com.oddlabs.tt.client.controller.ActionContext;
@@ -33,7 +34,6 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.DeployType;
 import com.oddlabs.tt.simulation.model.MagicType;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.SupplyCounter;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Unit;
@@ -128,10 +128,10 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     controllerStack.addListener(this::onControllerChanged);
     GUIIcons icons = viewer.getIcons();
 
-    var race_icons =
-        switch (viewer.getLocalPlayer().getRaceInfo().getRaceType()) {
-          case Race.VIKINGS -> icons.getVikingIcons();
-          case Race.NATIVES -> icons.getNativeIcons();
+    var tribeIcons =
+        switch (viewer.getLocalPlayer().getTribeInfo().getTribe()) {
+          case Tribe.VIKINGS -> icons.getVikingIcons();
+          case Tribe.NATIVES -> icons.getNativeIcons();
         };
     GUIRoot guiRoot = viewer.getGUIRoot();
     this.unit_group = new NonFocusGroup(guiRoot);
@@ -155,7 +155,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     move_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.moveIcon(),
+            tribeIcons.moveIcon(),
             GameAction.UNIT_MOVE,
             () -> i18n("move_tip", getBinding(GameAction.UNIT_MOVE)));
     move_button.setIconDisabler(() -> !viewer.getLocalPlayer().canMove());
@@ -165,7 +165,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     attack_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.attackIcon(),
+            tribeIcons.attackIcon(),
             GameAction.UNIT_ATTACK,
             () -> i18n("attack_tip", getBinding(GameAction.UNIT_ATTACK)));
     attack_button.setIconDisabler(() -> !viewer.getLocalPlayer().canAttack());
@@ -179,7 +179,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     gather_repair_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.gatherRepairIcon(),
+            tribeIcons.gatherRepairIcon(),
             GameAction.UNIT_GATHER,
             () -> i18n("gather_repair_tip", getBinding(GameAction.UNIT_GATHER)));
     peon_group.addChild(gather_repair_button);
@@ -188,7 +188,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     quarters_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.quartersIcon(),
+            tribeIcons.quartersIcon(),
             GameAction.UNIT_BUILD_QUARTERS,
             () -> i18n("quarters_tip", getBinding(GameAction.UNIT_BUILD_QUARTERS)));
     peon_group.addChild(quarters_button);
@@ -197,7 +197,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     armory_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.armoryIcon(),
+            tribeIcons.armoryIcon(),
             GameAction.UNIT_BUILD_ARMORY,
             () -> i18n("armory_tip", getBinding(GameAction.UNIT_BUILD_ARMORY)));
     peon_group.addChild(armory_button);
@@ -206,7 +206,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     tower_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.towerIcon(),
+            tribeIcons.towerIcon(),
             GameAction.UNIT_BUILD_TOWER,
             () -> i18n("tower_tip", getBinding(GameAction.UNIT_BUILD_TOWER)));
     peon_group.addChild(tower_button);
@@ -219,16 +219,16 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     peon_group.compileCanvas(GROUP_LEFT_OFFSET, GROUP_BOTTOM_OFFSET, GROUP_RIGHT_OFFSET, 0);
 
     PlayerInterface player_interface = viewer.getLocalPlayer();
-    MagicType magic1Type = viewer.getLocalPlayer().getRaceInfo().getMagicType(0);
+    MagicType magic1Type = viewer.getLocalPlayer().getTribeInfo().getMagicType(0);
     magic1_button =
         new RechargeButton(
-            guiRoot, race_icons.magic1Icon(), GameAction.MAGIC_1, () -> getMagicTooltip(magic1Type), magic1Type, icons);
+            guiRoot, tribeIcons.magic1Icon(), GameAction.MAGIC_1, () -> getMagicTooltip(magic1Type), magic1Type, icons);
     chieftain_group.addChild(magic1_button);
     bindAction(magic1_button, UnitActionController.class, u -> u.executeMagic(0));
-    MagicType magic2Type = viewer.getLocalPlayer().getRaceInfo().getMagicType(1);
+    MagicType magic2Type = viewer.getLocalPlayer().getTribeInfo().getMagicType(1);
     magic2_button =
         new RechargeButton(
-            guiRoot, race_icons.magic2Icon(), GameAction.MAGIC_2, () -> getMagicTooltip(magic2Type), magic2Type, icons);
+            guiRoot, tribeIcons.magic2Icon(), GameAction.MAGIC_2, () -> getMagicTooltip(magic2Type), magic2Type, icons);
     chieftain_group.addChild(magic2_button);
     bindAction(magic2_button, UnitActionController.class, u -> u.executeMagic(1));
     magic1_button.place();
@@ -238,7 +238,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     tower_attack_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.attackIcon(),
+            tribeIcons.attackIcon(),
             GameAction.UNIT_ATTACK,
             () -> i18n("attack_tip", getBinding(GameAction.UNIT_ATTACK)));
     tower_group.addChild(tower_attack_button);
@@ -246,7 +246,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     tower_exit_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.towerExitIcon(),
+            tribeIcons.towerExitIcon(),
             GameAction.UNIT_EXIT_TOWER,
             () -> i18n("exit_tip", getBinding(GameAction.UNIT_EXIT_TOWER)));
     tower_group.addChild(tower_exit_button);
@@ -255,14 +255,14 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     tower_exit_button.place(tower_attack_button, Placement.BOTTOM_MID);
     tower_group.compileCanvas();
 
-    unit_status = new StatusIcon(font, label_width, race_icons.unitStatusIcon(), i18n("units_tip"));
+    unit_status = new StatusIcon(font, label_width, tribeIcons.unitStatusIcon(), i18n("units_tip"));
     status_group.addChild(unit_status);
-    weapon_rock_status = new StatusIcon(font, label_width, race_icons.weaponRockStatusIcon(), i18n("rock_weapons_tip"));
+    weapon_rock_status = new StatusIcon(font, label_width, tribeIcons.weaponRockStatusIcon(), i18n("rock_weapons_tip"));
     status_group.addChild(weapon_rock_status);
-    weapon_iron_status = new StatusIcon(font, label_width, race_icons.weaponIronStatusIcon(), i18n("iron_weapons_tip"));
+    weapon_iron_status = new StatusIcon(font, label_width, tribeIcons.weaponIronStatusIcon(), i18n("iron_weapons_tip"));
     status_group.addChild(weapon_iron_status);
     weapon_rubber_status =
-        new StatusIcon(font, label_width, race_icons.weaponRubberStatusIcon(), i18n("chicken_weapons_tip"));
+        new StatusIcon(font, label_width, tribeIcons.weaponRubberStatusIcon(), i18n("chicken_weapons_tip"));
     status_group.addChild(weapon_rubber_status);
     tree_status = new StatusIcon(font, label_width, icons.getTreeStatusIcon(), i18n("tree_resources_tip"));
     status_group.addChild(tree_status);
@@ -283,7 +283,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     status_group.compileCanvas(5, 5, 5, 5);
 
     quarters_unit_status =
-        new WatchStatusIcon(font, label_width, race_icons.unitStatusIcon(), i18n("units_tip"), icons);
+        new WatchStatusIcon(font, label_width, tribeIcons.unitStatusIcon(), i18n("units_tip"), icons);
     quarters_status_group.addChild(quarters_unit_status);
     quarters_unit_status.place();
     quarters_status_group.compileCanvas(5, 5, 5, 5);
@@ -292,21 +292,21 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new DeploySpinner(
             viewer,
             player_interface,
-            race_icons.peonIcon(),
+            tribeIcons.peonIcon(),
             i18n("deploy_peon_tip"),
-            List.of(race_icons.unitStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon()),
             GameAction.TRAIN_PEON,
             GameAction.TRAIN_PEON_DEC,
             DeployType.PEON);
     quarters_group.addChild(quarters_peon_button);
-    quarters_chieftain_button = new ChieftainButton(viewer, race_icons.chieftainIcon(), icons);
+    quarters_chieftain_button = new ChieftainButton(viewer, tribeIcons.chieftainIcon(), icons);
     quarters_group.addChild(quarters_chieftain_button);
     bindAction(
         quarters_chieftain_button, QuartersActionController.class, QuartersActionController::executeTrainChieftain);
     var quarters_rally_point_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.rallyPointIcon(),
+            tribeIcons.rallyPointIcon(),
             GameAction.UNIT_SET_RALLY,
             () -> i18n("rally_point_tip", getBinding(GameAction.UNIT_SET_RALLY)));
     quarters_group.addChild(quarters_rally_point_button);
@@ -329,7 +329,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     build_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.buildWeaponsIcon(),
+            tribeIcons.buildWeaponsIcon(),
             GameAction.PROD_WEAPONS,
             () -> i18n("produce_weapons_tip", getBinding(GameAction.PROD_WEAPONS)));
     build_button.setIconDisabler(() -> !viewer.getLocalPlayer().canBuildWeapons());
@@ -338,7 +338,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     army_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.armyIcon(),
+            tribeIcons.armyIcon(),
             GameAction.PROD_ARMY,
             () -> i18n("deploy_army_tip", getBinding(GameAction.PROD_ARMY)));
     army_button.setIconDisabler(() -> !viewer.getLocalPlayer().canBuildArmies());
@@ -347,7 +347,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     NonFocusIconButton transport_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.transportIcon(),
+            tribeIcons.transportIcon(),
             GameAction.PROD_TRANSPORT,
             () -> i18n("transport_resources_tip", getBinding(GameAction.PROD_TRANSPORT)));
     armory_group.addChild(transport_button);
@@ -355,7 +355,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     var rally_point_button =
         new NonFocusIconButton(
             guiRoot,
-            race_icons.rallyPointIcon(),
+            tribeIcons.rallyPointIcon(),
             GameAction.UNIT_SET_RALLY,
             () -> i18n("rally_point_tip", getBinding(GameAction.UNIT_SET_RALLY)));
     rally_point_button.setIconDisabler(() -> !viewer.getLocalPlayer().canSetRallyPoints());
@@ -374,7 +374,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getTreeIcon(),
             i18n("harvest_tree_tip"),
-            List.of(race_icons.unitStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon()),
             GameAction.RES_TREE,
             GameAction.RES_TREE_DEC,
             DeployType.PEON_HARVEST_TREE);
@@ -385,7 +385,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getRockIcon(),
             i18n("harvest_rock_tip"),
-            List.of(race_icons.unitStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon()),
             GameAction.RES_ROCK,
             GameAction.RES_ROCK_DEC,
             DeployType.PEON_HARVEST_ROCK);
@@ -396,7 +396,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getIronIcon(),
             i18n("harvest_iron_tip"),
-            List.of(race_icons.unitStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon()),
             GameAction.RES_IRON,
             GameAction.RES_IRON_DEC,
             DeployType.PEON_HARVEST_IRON);
@@ -407,7 +407,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getRubberIcon(),
             i18n("harvest_chicken_tip"),
-            List.of(race_icons.unitStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon()),
             GameAction.RES_CHICKEN,
             GameAction.RES_CHICKEN_DEC,
             DeployType.PEON_HARVEST_RUBBER);
@@ -431,7 +431,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new BuildSpinner(
             viewer,
             player_interface,
-            race_icons.buildWeaponRockIcon(),
+            tribeIcons.buildWeaponRockIcon(),
             i18n("build_rock_tip"),
             icons.toIconList(WeaponTier.ROCK.getCost()),
             GameAction.RES_ROCK,
@@ -442,7 +442,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new BuildSpinner(
             viewer,
             player_interface,
-            race_icons.buildWeaponIronIcon(),
+            tribeIcons.buildWeaponIronIcon(),
             i18n("build_iron_tip"),
             icons.toIconList(WeaponTier.IRON.getCost()),
             GameAction.RES_IRON,
@@ -453,7 +453,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new BuildSpinner(
             viewer,
             player_interface,
-            race_icons.buildWeaponRubberIcon(),
+            tribeIcons.buildWeaponRubberIcon(),
             i18n("build_chicken_tip"),
             icons.toIconList(WeaponTier.RUBBER.getCost()),
             GameAction.RES_CHICKEN,
@@ -478,9 +478,9 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new DeploySpinner(
             viewer,
             player_interface,
-            race_icons.peonIcon(),
+            tribeIcons.peonIcon(),
             i18n("deploy_peon_tip"),
-            List.of(race_icons.unitStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon()),
             GameAction.TRAIN_PEON,
             GameAction.TRAIN_PEON_DEC,
             DeployType.PEON);
@@ -489,9 +489,9 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new DeploySpinner(
             viewer,
             player_interface,
-            race_icons.warriorRockIcon(),
+            tribeIcons.warriorRockIcon(),
             i18n("deploy_rock_tip"),
-            List.of(race_icons.unitStatusIcon(), race_icons.weaponRockStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon(), tribeIcons.weaponRockStatusIcon()),
             GameAction.RES_ROCK,
             GameAction.RES_ROCK_DEC,
             DeployType.ROCK_WARRIOR);
@@ -501,9 +501,9 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new DeploySpinner(
             viewer,
             player_interface,
-            race_icons.warriorIronIcon(),
+            tribeIcons.warriorIronIcon(),
             i18n("deploy_iron_tip"),
-            List.of(race_icons.unitStatusIcon(), race_icons.weaponIronStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon(), tribeIcons.weaponIronStatusIcon()),
             GameAction.RES_IRON,
             GameAction.RES_IRON_DEC,
             DeployType.IRON_WARRIOR);
@@ -513,9 +513,9 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
         new DeploySpinner(
             viewer,
             player_interface,
-            race_icons.warriorRubberIcon(),
+            tribeIcons.warriorRubberIcon(),
             i18n("deploy_chicken_tip"),
-            List.of(race_icons.unitStatusIcon(), race_icons.weaponRubberStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon(), tribeIcons.weaponRubberStatusIcon()),
             GameAction.RES_CHICKEN,
             GameAction.RES_CHICKEN_DEC,
             DeployType.RUBBER_WARRIOR);
@@ -542,7 +542,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getTreeIcon(),
             i18n("transport_tree_tip"),
-            List.of(race_icons.unitStatusIcon(), icons.getTreeStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon(), icons.getTreeStatusIcon()),
             GameAction.RES_TREE,
             GameAction.RES_TREE_DEC,
             DeployType.PEON_TRANSPORT_TREE);
@@ -553,7 +553,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getRockIcon(),
             i18n("transport_rock_tip"),
-            List.of(race_icons.unitStatusIcon(), icons.getRockStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon(), icons.getRockStatusIcon()),
             GameAction.RES_ROCK,
             GameAction.RES_ROCK_DEC,
             DeployType.PEON_TRANSPORT_ROCK);
@@ -564,7 +564,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getIronIcon(),
             i18n("transport_iron_tip"),
-            List.of(race_icons.unitStatusIcon(), icons.getIronStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon(), icons.getIronStatusIcon()),
             GameAction.RES_IRON,
             GameAction.RES_IRON_DEC,
             DeployType.PEON_TRANSPORT_IRON);
@@ -575,7 +575,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             icons.getRubberIcon(),
             i18n("transport_chicken_tip"),
-            List.of(race_icons.unitStatusIcon(), icons.getRubberStatusIcon()),
+            List.of(tribeIcons.unitStatusIcon(), icons.getRubberStatusIcon()),
             GameAction.RES_CHICKEN,
             GameAction.RES_CHICKEN_DEC,
             DeployType.PEON_TRANSPORT_RUBBER);

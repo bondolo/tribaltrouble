@@ -1,7 +1,7 @@
 package com.oddlabs.tt.simulation.landscape;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
-import com.oddlabs.tt.simulation.model.Terrain;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import java.util.List;
 import org.joml.Matrix4f;

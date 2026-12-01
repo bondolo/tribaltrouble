@@ -22,7 +22,7 @@ final class AttackTowerTrigger extends TutorialTrigger {
     super(.1f, 0f, "attack_tower");
     this.ai = tower.getOwner().getWorld().getPlayers().get(1);
     this.tower = tower;
-    var rockWarriorTemplate = ai.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK);
+    var rockWarriorTemplate = ai.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK);
     List<Selectable<?>> units =
         IntStream.range(0, NUM_UNITS)
             .<Selectable<?>>mapToObj(

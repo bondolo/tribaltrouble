@@ -35,7 +35,7 @@ public final class NativeChieftainAI extends ChieftainAI {
       return;
     }
 
-    float hit_radius = chieftain.getOwner().getRaceInfo().getMagicFactory(MagicType.POISON_FOG).getHitRadius();
+    float hit_radius = chieftain.getOwner().getTribeInfo().getMagicFactory(MagicType.POISON_FOG).getHitRadius();
     int num_enemy_units = numEnemyUnits(chieftain.getOwner());
     int num_enemy_units_close = getNumEnemyUnitsClose(chieftain, hit_radius);
     int num_friendly_units_close = getNumFriendlyUnitsClose(chieftain, hit_radius);

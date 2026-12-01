@@ -1,6 +1,8 @@
 package com.oddlabs.tt.content.campaign;
 
 import com.oddlabs.event.Deterministic;
+import com.oddlabs.tt.base.model.Difficulty;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.gui.Box;
@@ -14,8 +16,6 @@ import com.oddlabs.tt.gui.MessageForm;
 import com.oddlabs.tt.gui.MultiColumnComboBox;
 import com.oddlabs.tt.gui.Row;
 import com.oddlabs.tt.gui.event.RowListener;
-import com.oddlabs.tt.simulation.model.Difficulty;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.util.DeterministicSerializer;
 import com.oddlabs.util.DeterministicSerializerLoopbackInterface;
 import java.io.FileNotFoundException;
@@ -46,7 +46,7 @@ final class LoadCampaignBox extends GUIObject implements DeterministicSerializer
           "com.oddlabs.tt.simulation.campaign.CampaignState", CampaignState.class.getName());
 
   private static final int WIDTH_NAME = 210;
-  private static final int WIDTH_RACE = 70;
+  private static final int WIDTH_TRIBE = 70;
   private static final int WIDTH_DIFFICULTY = 130;
   private static final int WIDTH_DATE = 170;
 
@@ -64,7 +64,7 @@ final class LoadCampaignBox extends GUIObject implements DeterministicSerializer
             gui_root,
             262,
             new ColumnInfo(i18n("name"), WIDTH_NAME),
-            new ColumnInfo(i18n("race"), WIDTH_RACE),
+            new ColumnInfo(i18n("race"), WIDTH_TRIBE),
             new ColumnInfo(i18n("difficulty"), WIDTH_DIFFICULTY),
             new ColumnInfo(i18n("date"), WIDTH_DATE));
     list_box.addRowListener(listener);
@@ -129,25 +129,23 @@ final class LoadCampaignBox extends GUIObject implements DeterministicSerializer
     Box box = comboData.box();
     var font = comboData.font();
     for (CampaignState campaign_state : campaign_states) {
-      String race =
-          switch (campaign_state.getRace()) {
-            case Race.VIKINGS -> i18n("vikings");
-            case Race.NATIVES -> i18n("natives");
-            default -> throw new IllegalArgumentException("invalid race");
+      String tribe =
+          switch (campaign_state.getTribe()) {
+            case Tribe.VIKINGS -> i18n("vikings");
+            case Tribe.NATIVES -> i18n("natives");
           };
       String difficulty =
           switch (campaign_state.getDifficulty()) {
             case Difficulty.EASY -> i18n("easy");
             case Difficulty.NORMAL -> i18n("normal");
             case Difficulty.HARD -> i18n("hard");
-            default -> throw new IllegalArgumentException("invalid difficulty");
           };
       Row<CampaignState, Label> row =
           new Row<>(
               gui_root,
               List.of(
                   new Label(campaign_state.getName(), font, WIDTH_NAME - box.getLeftOffset() - 1),
-                  new Label(race, font, WIDTH_RACE),
+                  new Label(tribe, font, WIDTH_TRIBE),
                   new Label(difficulty, font, WIDTH_DIFFICULTY),
                   new DateLabel(campaign_state.getDate(), font, WIDTH_DATE - box.getRightOffset() + 1)),
               campaign_state);

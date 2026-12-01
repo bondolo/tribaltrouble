@@ -1,5 +1,9 @@
 package com.oddlabs.tt.base.map;
 
+import com.oddlabs.tt.base.model.AIDifficulty;
+import com.oddlabs.tt.base.model.MapSize;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import java.math.BigInteger;
 import org.jspecify.annotations.NullMarked;
 
@@ -15,7 +19,7 @@ public final class MapCode {
   public static final int TERRAIN_TYPE_CARDINALITY = 2;
   public static final int SIZE_CARDINALITY = 3;
   public static final int DIFFICULTY_CARDINALITY = 4;
-  public static final int RACE_CARDINALITY = 2;
+  public static final int TRIBE_CARDINALITY = 2;
   public static final int TEAM_CARDINALITY = 6;
   public static final BigInteger MAX_VALUE;
 
@@ -27,11 +31,11 @@ public final class MapCode {
     max = max.multiply(new BigInteger(new byte[] {SLIDER_CARDINALITY}));
     max = max.multiply(new BigInteger(new byte[] {TERRAIN_TYPE_CARDINALITY}));
     max = max.multiply(new BigInteger(new byte[] {SIZE_CARDINALITY}));
-    max = max.multiply(new BigInteger(new byte[] {RACE_CARDINALITY}));
+    max = max.multiply(new BigInteger(new byte[] {TRIBE_CARDINALITY}));
     max = max.multiply(new BigInteger(new byte[] {TEAM_CARDINALITY}));
     for (int i = 1; i < MAX_PLAYERS; i++) {
       max = max.multiply(new BigInteger(new byte[] {DIFFICULTY_CARDINALITY}));
-      max = max.multiply(new BigInteger(new byte[] {RACE_CARDINALITY}));
+      max = max.multiply(new BigInteger(new byte[] {TRIBE_CARDINALITY}));
       max = max.multiply(new BigInteger(new byte[] {TEAM_CARDINALITY}));
     }
     MAX_VALUE = max;
@@ -87,27 +91,33 @@ public final class MapCode {
     result = result.add((new BigInteger(new byte[] {(byte) params.supplies()})).multiply(max_val));
     max_val = max_val.multiply(new BigInteger(new byte[] {SLIDER_CARDINALITY}));
 
-    result = result.add((new BigInteger(new byte[] {(byte) params.terrainType()})).multiply(max_val));
+    result = result.add((new BigInteger(new byte[] {(byte) params.terrainType().ordinal()})).multiply(max_val));
     max_val = max_val.multiply(new BigInteger(new byte[] {TERRAIN_TYPE_CARDINALITY}));
 
-    result = result.add((new BigInteger(new byte[] {(byte) params.size()})).multiply(max_val));
+    result = result.add((new BigInteger(new byte[] {(byte) params.size().ordinal()})).multiply(max_val));
     max_val = max_val.multiply(new BigInteger(new byte[] {SIZE_CARDINALITY}));
 
-    result = result.add((new BigInteger(new byte[] {(byte) params.player0Race()})).multiply(max_val));
-    max_val = max_val.multiply(new BigInteger(new byte[] {RACE_CARDINALITY}));
+    result = result.add((new BigInteger(new byte[] {(byte) params.player0Tribe().ordinal()})).multiply(max_val));
+    max_val = max_val.multiply(new BigInteger(new byte[] {TRIBE_CARDINALITY}));
 
     result = result.add((new BigInteger(new byte[] {(byte) params.player0Team()})).multiply(max_val));
     max_val = max_val.multiply(new BigInteger(new byte[] {TEAM_CARDINALITY}));
 
     for (int i = 0; i < MAX_PLAYERS - 1; i++) {
       MapParameters.SlotSetting setting =
-          (i < params.otherSlots().size()) ? params.otherSlots().get(i) : new MapParameters.SlotSetting(0, 0, 0);
+          (i < params.otherSlots().size())
+              ? params.otherSlots().get(i)
+              : new MapParameters.SlotSetting(AIDifficulty.NONE, Tribe.NATIVES, 0);
+      int difficultyOrdinal = setting.difficulty().ordinal();
+      if (difficultyOrdinal >= DIFFICULTY_CARDINALITY) {
+        throw new IllegalArgumentException("Unsupported map code difficulty: " + setting.difficulty());
+      }
 
-      result = result.add((new BigInteger(new byte[] {(byte) setting.difficulty()})).multiply(max_val));
+      result = result.add((new BigInteger(new byte[] {(byte) difficultyOrdinal})).multiply(max_val));
       max_val = max_val.multiply(new BigInteger(new byte[] {DIFFICULTY_CARDINALITY}));
 
-      result = result.add((new BigInteger(new byte[] {(byte) setting.race()})).multiply(max_val));
-      max_val = max_val.multiply(new BigInteger(new byte[] {RACE_CARDINALITY}));
+      result = result.add((new BigInteger(new byte[] {(byte) setting.tribe().ordinal()})).multiply(max_val));
+      max_val = max_val.multiply(new BigInteger(new byte[] {TRIBE_CARDINALITY}));
 
       result = result.add((new BigInteger(new byte[] {(byte) setting.team()})).multiply(max_val));
       max_val = max_val.multiply(new BigInteger(new byte[] {TEAM_CARDINALITY}));
@@ -132,14 +142,14 @@ public final class MapCode {
       int team = result.divide(max_val).intValue();
 
       result = result.mod(max_val);
-      max_val = max_val.divide(new BigInteger(new byte[] {RACE_CARDINALITY}));
-      int race = result.divide(max_val).intValue();
+      max_val = max_val.divide(new BigInteger(new byte[] {TRIBE_CARDINALITY}));
+      Tribe tribe = Tribe.values()[result.divide(max_val).intValue()];
 
       result = result.mod(max_val);
       max_val = max_val.divide(new BigInteger(new byte[] {DIFFICULTY_CARDINALITY}));
-      int difficulty = result.divide(max_val).intValue();
+      AIDifficulty difficulty = AIDifficulty.values()[result.divide(max_val).intValue()];
 
-      otherSlots[i - 1] = new MapParameters.SlotSetting(difficulty, race, team);
+      otherSlots[i - 1] = new MapParameters.SlotSetting(difficulty, tribe, team);
     }
 
     result = result.mod(max_val);
@@ -147,16 +157,16 @@ public final class MapCode {
     int player0Team = result.divide(max_val).intValue();
 
     result = result.mod(max_val);
-    max_val = max_val.divide(new BigInteger(new byte[] {RACE_CARDINALITY}));
-    int player0Race = result.divide(max_val).intValue();
+    max_val = max_val.divide(new BigInteger(new byte[] {TRIBE_CARDINALITY}));
+    Tribe player0Tribe = Tribe.values()[result.divide(max_val).intValue()];
 
     result = result.mod(max_val);
     max_val = max_val.divide(new BigInteger(new byte[] {SIZE_CARDINALITY}));
-    int size = result.divide(max_val).intValue();
+    MapSize size = MapSize.values()[result.divide(max_val).intValue()];
 
     result = result.mod(max_val);
     max_val = max_val.divide(new BigInteger(new byte[] {TERRAIN_TYPE_CARDINALITY}));
-    int terrainType = result.divide(max_val).intValue();
+    Terrain terrainType = Terrain.values()[result.divide(max_val).intValue()];
 
     result = result.mod(max_val);
     max_val = max_val.divide(new BigInteger(new byte[] {SLIDER_CARDINALITY}));
@@ -175,6 +185,6 @@ public final class MapCode {
     int seed = result.divide(max_val).intValue();
 
     return new MapParameters(
-        seed, hills, vegetation, supplies, terrainType, size, player0Race, player0Team, java.util.List.of(otherSlots));
+        seed, hills, vegetation, supplies, terrainType, size, player0Tribe, player0Team, java.util.List.of(otherSlots));
   }
 }

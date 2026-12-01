@@ -4,7 +4,7 @@ import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 import static com.oddlabs.tt.gui.Placement.RIGHT_TOP;
 
-import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.camera.Camera;
 import com.oddlabs.tt.client.camera.StaticCamera;
@@ -18,7 +18,7 @@ import com.oddlabs.tt.gui.GUIObject;
 import com.oddlabs.tt.gui.Group;
 import com.oddlabs.tt.gui.HorizButton;
 import com.oddlabs.tt.gui.Label;
-import com.oddlabs.tt.simulation.model.RaceData;
+import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import java.util.List;
@@ -28,19 +28,19 @@ import java.util.ResourceBundle;
 /// skirmish/single-player.
 public class DefaultInGameInfo implements InGameInfo, InGameMenuHook {
   private static final ResourceBundle terrain_menu_bundle = ResourceBundle.getBundle(TerrainMenu.class.getName());
-  private final int initialGameSpeed;
+  private final GameSpeed initialGameSpeed;
   private boolean replay_island_flag;
 
   public DefaultInGameInfo() {
-    this(Game.GAMESPEED_NORMAL);
+    this(GameSpeed.NORMAL);
   }
 
-  public DefaultInGameInfo(int initialGameSpeed) {
+  public DefaultInGameInfo(GameSpeed initialGameSpeed) {
     this.initialGameSpeed = initialGameSpeed;
   }
 
   @Override
-  public int getInitialGameSpeed() {
+  public GameSpeed getInitialGameSpeed() {
     return initialGameSpeed;
   }
 
@@ -115,18 +115,18 @@ public class DefaultInGameInfo implements InGameInfo, InGameMenuHook {
           viewer.getPeerHub().isAlive(player) ? player_color : player_color.desaturate(0.3f).alpha(0.8f);
       var headlineFont = viewer.getGUIRoot().getSkin().getHeadlineFont();
       Label name = new Label(player_info.name(), headlineFont).setColor(display_color);
-      String race_str = RaceData.getRaceName(player_info.race());
-      Label race = new Label(race_str, headlineFont).setColor(display_color);
+      String tribe_str = TribeData.getTribeName(player_info.tribe());
+      Label tribe = new Label(tribe_str, headlineFont).setColor(display_color);
       String team_str = Utils.getBundleString(terrain_menu_bundle, "team", Integer.toString(player_info.team() + 1));
       Label team = new Label(team_str, headlineFont).setColor(display_color);
       names.addChild(name);
       if (last_name != null) name.place(last_name, BOTTOM_LEFT);
       else name.place();
       last_name = name;
-      races.addChild(race);
-      if (last_race != null) race.place(last_race, BOTTOM_LEFT);
-      else race.place();
-      last_race = race;
+      races.addChild(tribe);
+      if (last_race != null) tribe.place(last_race, BOTTOM_LEFT);
+      else tribe.place();
+      last_race = tribe;
       teams.addChild(team);
       if (last_team != null) team.place(last_team, BOTTOM_LEFT);
       else team.place();

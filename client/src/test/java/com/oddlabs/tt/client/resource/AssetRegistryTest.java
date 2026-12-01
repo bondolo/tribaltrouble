@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.render.SelectableShadowRenderer;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
@@ -23,14 +25,12 @@ import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Plants;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberGroup;
 import com.oddlabs.tt.simulation.model.RubberSupply;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.SupplyType;
-import com.oddlabs.tt.simulation.model.Terrain;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
@@ -71,7 +71,7 @@ final class AssetRegistryTest {
     return new AssetRegistry.LandscapeAssets(rocks, irons, plants, chicken, newShadowKey());
   }
 
-  private AssetRegistry.RaceVisuals createRaceVisuals() {
+  private AssetRegistry.TribalVisuals createTribalVisuals() {
     EnumMap<UnitType, SpriteKey> units = new EnumMap<>(UnitType.class);
     for (UnitType type : UnitType.values()) {
       units.put(type, newSpriteKey());
@@ -90,7 +90,7 @@ final class AssetRegistryTest {
     for (SupplyType supply : SupplyType.values()) {
       carriedSupplies.put(supply, newSpriteKey());
     }
-    return new AssetRegistry.RaceVisuals(units, buildings, weapons, carriedSupplies, newSpriteKey());
+    return new AssetRegistry.TribalVisuals(units, buildings, weapons, carriedSupplies, newSpriteKey());
   }
 
   private AssetRegistry.EffectAssets createEffectAssets() {
@@ -106,12 +106,12 @@ final class AssetRegistryTest {
 
   private AssetRegistry.GameAssets createGameAssets(
       Map<EmojiType, SpriteKey> emojiSprites, List<SpriteKey> cluckSprites) {
-    EnumMap<Race, AssetRegistry.RaceVisuals> races = new EnumMap<>(Race.class);
-    for (Race race : Race.values()) {
-      races.put(race, createRaceVisuals());
+    EnumMap<Tribe, AssetRegistry.TribalVisuals> tribes = new EnumMap<>(Tribe.class);
+    for (Tribe tribe : Tribe.values()) {
+      tribes.put(tribe, createTribalVisuals());
     }
     return new AssetRegistry.GameAssets(
-        races,
+        tribes,
         createEffectAssets(),
         List.of(newSpriteKey(), newSpriteKey()),
         new AssetRegistry.EmojiAssets(emojiSprites, cluckSprites));
@@ -120,7 +120,7 @@ final class AssetRegistryTest {
   private static World createTestWorld() {
     Landscape landscape = FlatLandscape.create(32);
     WorldParameters params = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> players = List.of(new PlayerInfo(0, Race.VIKINGS, "Player"));
+    List<PlayerInfo> players = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
     Color.Linear[] colors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
     return new World(params, landscape, PlayerConfig.from(players, colors));
   }
@@ -151,12 +151,12 @@ final class AssetRegistryTest {
     RockSupply rock = new RockSupply(world, 5, 5, 10f, 10f, false);
     assertSame(registry.getRockFragmentSprite(rock.getFragmentIndex()), registry.getSupplySprite(rock));
 
-    assertThrows(IllegalStateException.class, () -> registry.getUnitSprite(Race.VIKINGS, UnitType.PEON));
-    assertThrows(IllegalStateException.class, () -> registry.getBuildingVisuals(Race.NATIVES, BuildingType.TOWER));
-    assertThrows(IllegalStateException.class, () -> registry.getWeaponSprite(Race.VIKINGS, WeaponTier.ROCK));
-    assertThrows(IllegalStateException.class, () -> registry.getRallyPoint(Race.NATIVES));
-    assertThrows(IllegalStateException.class, () -> registry.getCarriedSupplySprite(Race.VIKINGS, SupplyType.WOOD));
-    assertThrows(IllegalStateException.class, () -> registry.getCarriedSupplySprites(Race.VIKINGS));
+    assertThrows(IllegalStateException.class, () -> registry.getUnitSprite(Tribe.VIKINGS, UnitType.PEON));
+    assertThrows(IllegalStateException.class, () -> registry.getBuildingVisuals(Tribe.NATIVES, BuildingType.TOWER));
+    assertThrows(IllegalStateException.class, () -> registry.getWeaponSprite(Tribe.VIKINGS, WeaponTier.ROCK));
+    assertThrows(IllegalStateException.class, () -> registry.getRallyPoint(Tribe.NATIVES));
+    assertThrows(IllegalStateException.class, () -> registry.getCarriedSupplySprite(Tribe.VIKINGS, SupplyType.WOOD));
+    assertThrows(IllegalStateException.class, () -> registry.getCarriedSupplySprites(Tribe.VIKINGS));
     assertThrows(IllegalStateException.class, registry::getSmokeTextures);
     assertThrows(IllegalStateException.class, registry::getDamageSmokeTextures);
     assertThrows(IllegalStateException.class, registry::getPoisonTextures);
@@ -166,8 +166,8 @@ final class AssetRegistryTest {
     assertThrows(IllegalStateException.class, registry::getWoodFragments);
     assertThrows(IllegalStateException.class, registry::getTreasures);
 
-    Unit unit = new Unit(player, 16f, 16f, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
-    Building building = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.QUARTERS), 10, 10);
+    Unit unit = new Unit(player, 16f, 16f, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
+    Building building = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.QUARTERS), 10, 10);
     assertSame(landscape.defaultShadow(), registry.getSelectableShadow(unit));
     assertThrows(IllegalStateException.class, () -> registry.getSelectableShadow(building));
   }
@@ -182,25 +182,25 @@ final class AssetRegistryTest {
     AssetRegistry.GameAssets game = createGameAssets(Map.of(EmojiType.GRAVESTONE, gravestone), cluckSprites);
     AssetRegistry registry = AssetRegistry.forGame(landscape, game);
 
-    for (Race race : Race.values()) {
-      AssetRegistry.RaceVisuals raceVisuals = game.races().get(race);
+    for (Tribe tribe : Tribe.values()) {
+      AssetRegistry.TribalVisuals tribalVisuals = game.tribes().get(tribe);
       for (UnitType unitType : UnitType.values()) {
-        assertSame(raceVisuals.units().get(unitType), registry.getUnitSprite(race, unitType));
+        assertSame(tribalVisuals.units().get(unitType), registry.getUnitSprite(tribe, unitType));
       }
       for (BuildingType buildingType : BuildingType.values()) {
-        assertSame(raceVisuals.buildings().get(buildingType), registry.getBuildingVisuals(race, buildingType));
+        assertSame(tribalVisuals.buildings().get(buildingType), registry.getBuildingVisuals(tribe, buildingType));
       }
       for (WeaponTier tier : WeaponTier.values()) {
-        assertSame(raceVisuals.weapons().get(tier), registry.getWeaponSprite(race, tier));
+        assertSame(tribalVisuals.weapons().get(tier), registry.getWeaponSprite(tribe, tier));
       }
       for (SupplyType supply : SupplyType.values()) {
-        assertSame(raceVisuals.carriedSupplies().get(supply), registry.getCarriedSupplySprite(race, supply));
+        assertSame(tribalVisuals.carriedSupplies().get(supply), registry.getCarriedSupplySprite(tribe, supply));
       }
-      assertEquals(raceVisuals.carriedSupplies(), registry.getCarriedSupplySprites(race));
+      assertEquals(tribalVisuals.carriedSupplies(), registry.getCarriedSupplySprites(tribe));
       assertThrows(
           UnsupportedOperationException.class,
-          () -> registry.getCarriedSupplySprites(race).put(SupplyType.WOOD, newSpriteKey()));
-      assertSame(raceVisuals.rallyPoint(), registry.getRallyPoint(race));
+          () -> registry.getCarriedSupplySprites(tribe).put(SupplyType.WOOD, newSpriteKey()));
+      assertSame(tribalVisuals.rallyPoint(), registry.getRallyPoint(tribe));
     }
 
     assertSame(landscape.defaultShadow(), registry.getDefaultShadow());
@@ -208,11 +208,11 @@ final class AssetRegistryTest {
 
     World world = createTestWorld();
     Player player = world.getPlayers().getFirst();
-    Unit unit = new Unit(player, 16f, 16f, null, player.getRaceInfo().getUnitTemplate(UnitType.PEON));
-    Building building = new Building(player, player.getRaceInfo().getBuildingTemplate(BuildingType.QUARTERS), 10, 10);
+    Unit unit = new Unit(player, 16f, 16f, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
+    Building building = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.QUARTERS), 10, 10);
     assertSame(landscape.defaultShadow(), registry.getSelectableShadow(unit));
     assertSame(
-        game.races().get(Race.VIKINGS).buildings().get(BuildingType.QUARTERS).shadow(),
+        game.tribes().get(Tribe.VIKINGS).buildings().get(BuildingType.QUARTERS).shadow(),
         registry.getSelectableShadow(building));
 
     RockSupply rock = new RockSupply(world, 5, 5, 10f, 10f, false);
@@ -225,15 +225,15 @@ final class AssetRegistryTest {
     BoundingBox[] bounds = new BoundingBox[] {new BoundingBox()};
     StatueScenery statue = new StatueScenery(world, 8f, 8f, 1f, 0f, 1, bounds, 2f, false, "statue");
     CaptiveScenery captive =
-        new CaptiveScenery(world, 8f, 8f, 1f, 0f, Race.NATIVES, UnitType.PEON, bounds, 0f, false, null, 0, 1f, 0f);
-    GodScenery god = new GodScenery(world, 8f, 8f, 1f, 0f, Race.VIKINGS, bounds, 0f, false, null, 0, 1f, 0f);
-    RallyPointScenery rally = new RallyPointScenery(world, 8f, 8f, 1f, 0f, Race.NATIVES, bounds);
+        new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, 0f, false, null, 0, 1f, 0f);
+    GodScenery god = new GodScenery(world, 8f, 8f, 1f, 0f, Tribe.VIKINGS, bounds, 0f, false, null, 0, 1f, 0f);
+    RallyPointScenery rally = new RallyPointScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, bounds);
     Plants plants = new Plants(world, 8f, 8f, 1f, 0f, Terrain.NATIVE, 0);
 
     assertSame(game.treasures().get(1), registry.getScenerySprite(statue));
-    assertSame(game.races().get(Race.NATIVES).units().get(UnitType.PEON), registry.getScenerySprite(captive));
-    assertSame(game.races().get(Race.VIKINGS).units().get(UnitType.CHIEFTAIN), registry.getScenerySprite(god));
-    assertSame(game.races().get(Race.NATIVES).rallyPoint(), registry.getScenerySprite(rally));
+    assertSame(game.tribes().get(Tribe.NATIVES).units().get(UnitType.PEON), registry.getScenerySprite(captive));
+    assertSame(game.tribes().get(Tribe.VIKINGS).units().get(UnitType.CHIEFTAIN), registry.getScenerySprite(god));
+    assertSame(game.tribes().get(Tribe.NATIVES).rallyPoint(), registry.getScenerySprite(rally));
     assertSame(landscape.plantSprites().get(Terrain.NATIVE).get(0), registry.getScenerySprite(plants));
 
     TextureKey[] smokeCopy = registry.getSmokeTextures();
@@ -320,54 +320,54 @@ final class AssetRegistryTest {
                 validLandscape.chickenSprite(),
                 validLandscape.defaultShadow()));
 
-    AssetRegistry.RaceVisuals validRace = createRaceVisuals();
-    EnumMap<UnitType, SpriteKey> incompleteUnits = new EnumMap<>(validRace.units());
+    AssetRegistry.TribalVisuals validTribe = createTribalVisuals();
+    EnumMap<UnitType, SpriteKey> incompleteUnits = new EnumMap<>(validTribe.units());
     incompleteUnits.remove(UnitType.PEON);
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new AssetRegistry.RaceVisuals(
+            new AssetRegistry.TribalVisuals(
                 incompleteUnits,
-                validRace.buildings(),
-                validRace.weapons(),
-                validRace.carriedSupplies(),
-                validRace.rallyPoint()));
+                validTribe.buildings(),
+                validTribe.weapons(),
+                validTribe.carriedSupplies(),
+                validTribe.rallyPoint()));
 
-    EnumMap<BuildingType, AssetRegistry.BuildingVisuals> incompleteBuildings = new EnumMap<>(validRace.buildings());
+    EnumMap<BuildingType, AssetRegistry.BuildingVisuals> incompleteBuildings = new EnumMap<>(validTribe.buildings());
     incompleteBuildings.remove(BuildingType.TOWER);
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new AssetRegistry.RaceVisuals(
-                validRace.units(),
+            new AssetRegistry.TribalVisuals(
+                validTribe.units(),
                 incompleteBuildings,
-                validRace.weapons(),
-                validRace.carriedSupplies(),
-                validRace.rallyPoint()));
+                validTribe.weapons(),
+                validTribe.carriedSupplies(),
+                validTribe.rallyPoint()));
 
-    EnumMap<WeaponTier, SpriteKey> incompleteWeapons = new EnumMap<>(validRace.weapons());
+    EnumMap<WeaponTier, SpriteKey> incompleteWeapons = new EnumMap<>(validTribe.weapons());
     incompleteWeapons.remove(WeaponTier.IRON);
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new AssetRegistry.RaceVisuals(
-                validRace.units(),
-                validRace.buildings(),
+            new AssetRegistry.TribalVisuals(
+                validTribe.units(),
+                validTribe.buildings(),
                 incompleteWeapons,
-                validRace.carriedSupplies(),
-                validRace.rallyPoint()));
+                validTribe.carriedSupplies(),
+                validTribe.rallyPoint()));
 
-    EnumMap<SupplyType, SpriteKey> incompleteSupplies = new EnumMap<>(validRace.carriedSupplies());
+    EnumMap<SupplyType, SpriteKey> incompleteSupplies = new EnumMap<>(validTribe.carriedSupplies());
     incompleteSupplies.remove(SupplyType.RUBBER);
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new AssetRegistry.RaceVisuals(
-                validRace.units(),
-                validRace.buildings(),
-                validRace.weapons(),
+            new AssetRegistry.TribalVisuals(
+                validTribe.units(),
+                validTribe.buildings(),
+                validTribe.weapons(),
                 incompleteSupplies,
-                validRace.rallyPoint()));
+                validTribe.rallyPoint()));
 
     AssetRegistry.EffectAssets validEffects = createEffectAssets();
     assertThrows(
@@ -441,7 +441,7 @@ final class AssetRegistryTest {
         IllegalArgumentException.class,
         () ->
             new AssetRegistry.GameAssets(
-                Map.of(Race.VIKINGS, validRace),
+                Map.of(Tribe.VIKINGS, validTribe),
                 validEffects,
                 List.of(newSpriteKey()),
                 new AssetRegistry.EmojiAssets(Map.of(), List.of())));
@@ -449,24 +449,24 @@ final class AssetRegistryTest {
         IllegalArgumentException.class,
         () ->
             new AssetRegistry.GameAssets(
-                Map.of(Race.VIKINGS, validRace, Race.NATIVES, validRace),
+                Map.of(Tribe.VIKINGS, validTribe, Tribe.NATIVES, validTribe),
                 validEffects,
                 List.of(),
                 new AssetRegistry.EmojiAssets(Map.of(), List.of())));
   }
 
   @Test
-  void audioRegistryReturnsStaticRaceAudioForAllRaces() {
-    for (Race race : Race.values()) {
-      assertNotNull(AudioRegistry.getAttackNotificationAudio(race));
-      assertNotNull(AudioRegistry.getBuildingNotificationAudio(race));
-      assertNotNull(AudioRegistry.getMusic(race));
+  void audioRegistryReturnsStaticTribeAudioForAllTribes() {
+    for (Tribe tribe : Tribe.values()) {
+      assertNotNull(AudioRegistry.getAttackNotificationAudio(tribe));
+      assertNotNull(AudioRegistry.getBuildingNotificationAudio(tribe));
+      assertNotNull(AudioRegistry.getMusic(tribe));
     }
-    assertSame(AudioRegistry.ATTACK_NOTIFY_NATIVE, AudioRegistry.getAttackNotificationAudio(Race.NATIVES));
-    assertSame(AudioRegistry.BUILDING_NOTIFY_NATIVE, AudioRegistry.getBuildingNotificationAudio(Race.NATIVES));
-    assertSame(AudioRegistry.MUSIC_NATIVE, AudioRegistry.getMusic(Race.NATIVES));
-    assertSame(AudioRegistry.ATTACK_NOTIFY_VIKING, AudioRegistry.getAttackNotificationAudio(Race.VIKINGS));
-    assertSame(AudioRegistry.BUILDING_NOTIFY_VIKING, AudioRegistry.getBuildingNotificationAudio(Race.VIKINGS));
-    assertSame(AudioRegistry.MUSIC_VIKING, AudioRegistry.getMusic(Race.VIKINGS));
+    assertSame(AudioRegistry.ATTACK_NOTIFY_NATIVE, AudioRegistry.getAttackNotificationAudio(Tribe.NATIVES));
+    assertSame(AudioRegistry.BUILDING_NOTIFY_NATIVE, AudioRegistry.getBuildingNotificationAudio(Tribe.NATIVES));
+    assertSame(AudioRegistry.MUSIC_NATIVE, AudioRegistry.getMusic(Tribe.NATIVES));
+    assertSame(AudioRegistry.ATTACK_NOTIFY_VIKING, AudioRegistry.getAttackNotificationAudio(Tribe.VIKINGS));
+    assertSame(AudioRegistry.BUILDING_NOTIFY_VIKING, AudioRegistry.getBuildingNotificationAudio(Tribe.VIKINGS));
+    assertSame(AudioRegistry.MUSIC_VIKING, AudioRegistry.getMusic(Tribe.VIKINGS));
   }
 }

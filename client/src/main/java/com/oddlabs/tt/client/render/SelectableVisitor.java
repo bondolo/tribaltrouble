@@ -1,12 +1,12 @@
 package com.oddlabs.tt.client.render;
 
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.engine.render.ElementSceneContext;
 import com.oddlabs.tt.engine.render.ModelVisitor;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.VisualPattern;
 import com.oddlabs.tt.simulation.model.Building;
-import com.oddlabs.tt.simulation.model.Race;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.player.Player;
@@ -26,11 +26,11 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
   @Override
   public @Nullable SpriteKey getSpriteKey(ElementSceneContext<S> render_state) {
     Selectable<?> selectable = render_state.getModel();
-    Race race = selectable.getOwnerNoCheck().getRaceInfo().getRaceType();
+    Tribe tribe = selectable.getOwnerNoCheck().getTribeInfo().getTribe();
     return switch (selectable) {
-      case Unit unit -> assets.getUnitSprite(race, unit.getTemplate().getUnitType());
+      case Unit unit -> assets.getUnitSprite(tribe, unit.getTemplate().getUnitType());
       case Building building -> {
-        var visuals = assets.getBuildingVisuals(race, building.getTemplate().getBuildingType());
+        var visuals = assets.getBuildingVisuals(tribe, building.getTemplate().getBuildingType());
         yield switch (building.getBuildStage()) {
           case UNPLACED -> null;
           case START -> visuals.start();
@@ -107,8 +107,8 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
     return switch (selectable) {
       case Unit _ -> 1.0f;
       case Building building -> {
-        Race race = selectable.getOwnerNoCheck().getRaceInfo().getRaceType();
-        yield assets.getBuildingVisuals(race, building.getTemplate().getBuildingType()).noDetailSize();
+        Tribe tribe = selectable.getOwnerNoCheck().getTribeInfo().getTribe();
+        yield assets.getBuildingVisuals(tribe, building.getTemplate().getBuildingType()).noDetailSize();
       }
     };
   }

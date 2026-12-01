@@ -32,7 +32,7 @@ final class AttackNotification extends Notification {
         center.getPositionY(),
         manager,
         Color.Standard.RED,
-        AudioRegistry.getAttackNotificationAudio(local_player.getPlayerInfo().race()),
+        AudioRegistry.getAttackNotificationAudio(local_player.getPlayerInfo().tribe()),
         false,
         animation_manager);
   }

@@ -1,5 +1,7 @@
 module com.oddlabs.tt.base {
   requires transitive com.oddlabs.common;
+  requires io.micronaut.serde.micronaut_serde_api;
+  requires static java.compiler;
   requires static org.jspecify;
   requires java.logging;
 
@@ -8,6 +10,7 @@ module com.oddlabs.tt.base {
   exports com.oddlabs.tt.base.global;
   exports com.oddlabs.tt.base.geom;
   exports com.oddlabs.tt.base.map;
+  exports com.oddlabs.tt.base.model;
   exports com.oddlabs.tt.base.resource;
   exports com.oddlabs.tt.base.util;
 

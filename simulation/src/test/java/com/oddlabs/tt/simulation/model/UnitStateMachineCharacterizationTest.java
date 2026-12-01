@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
@@ -60,10 +61,10 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(siteGridX + 2),
             UnitGrid.coordinateFromGrid(siteGridY),
             null,
-            player.getRaceInfo().getUnitTemplate(UnitType.PEON));
+            player.getTribeInfo().getUnitTemplate(UnitType.PEON));
     assertEquals(0, peon.getSupplyContainer().getNumSupplies());
 
-    BuildingTemplate towerTemplate = player.getRaceInfo().getBuildingTemplate(BuildingType.TOWER);
+    BuildingTemplate towerTemplate = player.getTribeInfo().getBuildingTemplate(BuildingType.TOWER);
     Building building = new Building(player, towerTemplate, siteGridX, siteGridY);
     assertFalse(building.isPlaced());
 
@@ -109,7 +110,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(16),
             UnitGrid.coordinateFromGrid(16),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            viking.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     walker.initTarget(new LandscapeTarget(26, 16), Action.MOVE, false);
 
     world.tick();
@@ -150,7 +151,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(30),
             UnitGrid.coordinateFromGrid(30),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            viking.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     victim.initTarget(new LandscapeTarget(40, 30), Action.MOVE, false);
     world.tick();
     assertEquals("UNINTERRUPTIBLE", victim.getLastBehaviourStateName());
@@ -173,7 +174,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(16),
             UnitGrid.coordinateFromGrid(16),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            viking.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     // Distance 8 is within UNIT_RANGE (8) for scanVicinity, but outside throw range (~7.9).
     // Stun the enemy peon so it remains stationary at (24, 16) while warrior initiates pursuit.
     Unit enemyPeon =
@@ -182,7 +183,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(24),
             UnitGrid.coordinateFromGrid(16),
             null,
-            enemy.getRaceInfo().getUnitTemplate(UnitType.PEON));
+            enemy.getTribeInfo().getUnitTemplate(UnitType.PEON));
     enemyPeon.stun(5.0f);
 
     assertEquals(EntityActivity.IDLE, warrior.getActivity());
@@ -223,7 +224,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(16),
             UnitGrid.coordinateFromGrid(16),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            viking.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
 
     unit.stun(1.0f);
     assertEquals(EntityActivity.STUNNED, unit.getActivity());
@@ -260,7 +261,7 @@ final class UnitStateMachineCharacterizationTest {
     Player enemy = world.getPlayers().get(1);
 
     // 1. Warrior entering friendly Tower -> mount() transitions cleanly to tower IdleController
-    Building tower = new Building(viking, viking.getRaceInfo().getBuildingTemplate(BuildingType.TOWER), 16, 16);
+    Building tower = new Building(viking, viking.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 16, 16);
     tower.place();
     tower.repair(tower.getTemplate().getMaxHitPoints());
     assertTrue(tower.isBuilt());
@@ -271,7 +272,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(18),
             UnitGrid.coordinateFromGrid(16),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
+            viking.getTribeInfo().getUnitTemplate(UnitType.WARRIOR_ROCK));
     warrior.initTarget(tower, Action.DEFAULT, false);
 
     assertTrue(warrior.isMounted());
@@ -283,7 +284,7 @@ final class UnitStateMachineCharacterizationTest {
     assertTrue(warrior.isMounted());
 
     // 2. Peon entering friendly Quarters -> removeNow() & ReproduceUnitContainer count increments
-    Building quarters = new Building(viking, viking.getRaceInfo().getBuildingTemplate(BuildingType.QUARTERS), 32, 32);
+    Building quarters = new Building(viking, viking.getTribeInfo().getBuildingTemplate(BuildingType.QUARTERS), 32, 32);
     quarters.place();
     quarters.repair(quarters.getTemplate().getMaxHitPoints());
     assertTrue(quarters.isBuilt());
@@ -295,7 +296,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(36),
             UnitGrid.coordinateFromGrid(32),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.PEON));
+            viking.getTribeInfo().getUnitTemplate(UnitType.PEON));
     peon.initTarget(quarters, Action.DEFAULT, false);
 
     assertTrue(peon.isDead());
@@ -309,7 +310,7 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(46),
             UnitGrid.coordinateFromGrid(46),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+            viking.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     chieftainA.maxMagicEnergy(MagicType.STUN);
     chieftainA.doMagic(MagicType.STUN, false);
     assertEquals(CastingMagic.class, chieftainA.getCurrentState().getClass());
@@ -330,14 +331,14 @@ final class UnitStateMachineCharacterizationTest {
             UnitGrid.coordinateFromGrid(52),
             UnitGrid.coordinateFromGrid(52),
             null,
-            viking.getRaceInfo().getUnitTemplate(UnitType.CHIEFTAIN));
+            viking.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
     Unit enemyObserver =
         new Unit(
             enemy,
             UnitGrid.coordinateFromGrid(53),
             UnitGrid.coordinateFromGrid(52),
             null,
-            enemy.getRaceInfo().getUnitTemplate(UnitType.PEON));
+            enemy.getTribeInfo().getUnitTemplate(UnitType.PEON));
     chieftainB.maxMagicEnergy(MagicType.STUN);
     chieftainB.doMagic(MagicType.STUN, true);
 
@@ -365,7 +366,7 @@ final class UnitStateMachineCharacterizationTest {
     Landscape landscape = FlatLandscape.create(gridSize);
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
     List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Race.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Race.NATIVES, "NativePlayer"));
+        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
     Color.Linear[] playerColors =
         new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
     return new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
