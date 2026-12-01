@@ -10,6 +10,7 @@ module com.oddlabs.tt.base {
   exports com.oddlabs.tt.base.global;
   exports com.oddlabs.tt.base.geom;
   exports com.oddlabs.tt.base.map;
+  exports com.oddlabs.tt.base.matchmaking;
   exports com.oddlabs.tt.base.model;
   exports com.oddlabs.tt.base.resource;
   exports com.oddlabs.tt.base.util;

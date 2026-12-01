@@ -177,10 +177,11 @@ final class WorldNotificationHandler implements NotificationListener {
     UnitType unitType = target.getTemplate().getUnitType();
     AudioFile sound;
     if (unitType == UnitType.CHIEFTAIN) {
-      AudioFile[] hits = switch (target.getOwner().getTribeInfo().getTribe()) {
-        case NATIVES -> AudioRegistry.SFX_NATIVE_CHIEFTAIN_HITS;
-        case VIKINGS -> AudioRegistry.SFX_VIKING_CHIEFTAIN_HITS;
-      };
+      AudioFile[] hits =
+          switch (target.getOwner().getTribeInfo().getTribe()) {
+            case NATIVES -> AudioRegistry.SFX_NATIVE_CHIEFTAIN_HITS;
+            case VIKINGS -> AudioRegistry.SFX_VIKING_CHIEFTAIN_HITS;
+          };
       sound = hits[ThreadLocalRandom.current().nextInt(hits.length)];
     } else {
       sound =

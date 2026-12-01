@@ -96,7 +96,7 @@ public final class TerrainMenu extends Group {
   private final PulldownMenu<GameSpeed> pm_gamespeed;
   private final GUIRoot gui_root;
   private final ScreenManager screen_manager;
-    private int seed;
+  private int seed;
 
   public TerrainMenu(Menu main_menu, boolean multiplayer, @Nullable TerrainMenuListener owner) {
     this(main_menu.getGUIRoot(), main_menu.getPeer(), main_menu.getScreenManager(), main_menu, multiplayer, owner);
@@ -306,8 +306,8 @@ public final class TerrainMenu extends Group {
       group_race_team.addChild(difficulty_pulldown_buttons[i]);
 
       Arrays.stream(Tribe.values())
-              .map(tribe -> new PulldownItem<>(gui_root, TribeData.getTribeName(tribe), tribe))
-              .forEach(tribe_pulldown_menus[i]::addItem);
+          .map(tribe -> new PulldownItem<>(gui_root, TribeData.getTribeName(tribe), tribe))
+          .forEach(tribe_pulldown_menus[i]::addItem);
 
       race_pulldown_buttons[i] = new PulldownButton<>(gui_root, tribe_pulldown_menus[i], 0, 115);
       group_race_team.addChild(race_pulldown_buttons[i]);
@@ -567,7 +567,7 @@ public final class TerrainMenu extends Group {
         AIDifficulty difficulty =
             difficulty_pulldown_menus[i].getChosenItem().map(PulldownItem::getAttachment).orElse(AIDifficulty.NONE);
         Tribe current_race =
-                tribe_pulldown_menus[i].getChosenItem().map(PulldownItem::getAttachment).orElse(Tribe.NATIVES);
+            tribe_pulldown_menus[i].getChosenItem().map(PulldownItem::getAttachment).orElse(Tribe.NATIVES);
         int current_team = team_pulldown_menus[i].getChosenItem().map(PulldownItem::getAttachment).orElse(0);
         slots.add(new SkirmishPlayerSlot(i, false, current_race, current_team, difficulty));
       }
