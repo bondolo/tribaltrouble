@@ -6,6 +6,7 @@ import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.player.SlotType;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 
 /// Sealed hierarchy of pre-game lobby commands sent from a client to the lobby server.
 @Serdeable
@@ -20,7 +21,13 @@ sealed interface LobbyCommand
   @Serdeable
   @JsonTypeName("SetPlayerSlot")
   record SetPlayerSlot(int slot, SlotType slotType, Tribe tribe, int team, boolean ready, AIDifficulty aiDifficulty)
-      implements LobbyCommand {}
+      implements LobbyCommand {
+    public SetPlayerSlot {
+      Objects.requireNonNull(slotType, "slotType");
+      Objects.requireNonNull(tribe, "tribe");
+      Objects.requireNonNull(aiDifficulty, "aiDifficulty");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("StartServer")
@@ -28,5 +35,9 @@ sealed interface LobbyCommand
 
   @Serdeable
   @JsonTypeName("Chat")
-  record Chat(String text) implements LobbyCommand {}
+  record Chat(String text) implements LobbyCommand {
+    public Chat {
+      Objects.requireNonNull(text, "text");
+    }
+  }
 }

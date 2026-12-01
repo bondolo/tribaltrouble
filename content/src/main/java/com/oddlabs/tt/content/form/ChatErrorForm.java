@@ -1,6 +1,6 @@
 package com.oddlabs.tt.content.form;
 
-import com.oddlabs.matchmaking.MatchmakingClientInterface;
+import com.oddlabs.matchmaking.MatchmakingError;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.MessageForm;
@@ -14,17 +14,17 @@ public final class ChatErrorForm extends MessageForm {
     return Utils.getBundleString(bundle, key, args);
   }
 
-  private static String getErrorFromCode(int error_code) {
+  private static String getErrorMessage(MatchmakingError error) {
     return i18n(
-        switch (error_code) {
-          case MatchmakingClientInterface.CHAT_ERROR_TOO_MANY_USERS -> "chat_error_too_many_users";
-          case MatchmakingClientInterface.CHAT_ERROR_INVALID_NAME -> "chat_error_invalid_name";
-          case MatchmakingClientInterface.CHAT_ERROR_NO_SUCH_NICK -> "chat_error_no_such_nick";
-          default -> throw new IllegalArgumentException("Unknown error code: " + error_code);
+        switch (error) {
+          case CHAT_TOO_MANY_USERS -> "chat_error_too_many_users";
+          case CHAT_INVALID_NAME -> "chat_error_invalid_name";
+          case CHAT_NO_SUCH_NICK -> "chat_error_no_such_nick";
+          default -> throw new IllegalArgumentException("Unexpected chat error: " + error);
         });
   }
 
-  public ChatErrorForm(GUIRoot guiRoot, int error_code) {
-    super(guiRoot, getErrorFromCode(error_code));
+  public ChatErrorForm(GUIRoot guiRoot, MatchmakingError error) {
+    super(guiRoot, getErrorMessage(error));
   }
 }

@@ -1,26 +1,14 @@
 package com.oddlabs.matchmaking;
 
-import java.io.Serial;
-import java.io.Serializable;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-public final class ChatRoomUser implements Serializable {
-  @Serial private static final long serialVersionUID = 1;
-
-  private final String nick;
-  private final boolean playing;
-
-  public ChatRoomUser(String nick, boolean playing) {
-    this.nick = nick;
-    this.playing = playing;
-  }
-
-  public String getNick() {
-    return nick;
-  }
-
-  public boolean isPlaying() {
-    return playing;
+/// Presence descriptor for a player inside a matchmaking chat room.
+@Serdeable
+public record ChatRoomUser(String nick, boolean playing) {
+  public ChatRoomUser {
+    Objects.requireNonNull(nick, "nick");
   }
 
   @Override

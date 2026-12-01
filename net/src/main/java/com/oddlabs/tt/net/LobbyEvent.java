@@ -6,6 +6,7 @@ import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Sealed hierarchy of pre-game lobby events sent from the lobby server to clients.
@@ -17,7 +18,11 @@ sealed interface LobbyEvent
   @Serdeable
   @JsonTypeName("SetWorldConfigAndPlayerSlot")
   record SetWorldConfigAndPlayerSlot(@Nullable Game game, IslandConfig islandConfig, short playerSlot)
-      implements LobbyEvent {}
+      implements LobbyEvent {
+    public SetWorldConfigAndPlayerSlot {
+      Objects.requireNonNull(islandConfig, "islandConfig");
+    }
+  }
 
   @Serdeable
   @JsonTypeName("SetPlayers")
@@ -33,5 +38,9 @@ sealed interface LobbyEvent
 
   @Serdeable
   @JsonTypeName("Chat")
-  record Chat(int playerSlot, String text) implements LobbyEvent {}
+  record Chat(int playerSlot, String text) implements LobbyEvent {
+    public Chat {
+      Objects.requireNonNull(text, "text");
+    }
+  }
 }

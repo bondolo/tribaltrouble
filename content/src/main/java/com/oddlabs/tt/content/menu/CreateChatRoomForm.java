@@ -3,7 +3,7 @@ package com.oddlabs.tt.content.menu;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.gui.ButtonObject;
 import com.oddlabs.tt.gui.CancelButton;
@@ -80,7 +80,7 @@ public final class CreateChatRoomForm extends Form {
 
   private void create() {
     String name = editline_room_name.getContents().trim();
-    if (name.length() >= MatchmakingServerInterface.MIN_ROOM_NAME_LENGTH) {
+    if (name.length() >= MatchmakingConstants.MIN_ROOM_NAME_LENGTH) {
       remove();
       client.joinRoom(name);
     }

@@ -1,12 +1,15 @@
 package com.oddlabs.matchmaking;
 
-import java.io.Serial;
-import java.io.Serializable;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.micronaut.serde.annotation.Serdeable;
 import java.util.Arrays;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-public final class GameSession implements Serializable {
-  @Serial private static final long serialVersionUID = 2768150608081852612L;
+/// Matchmaking game session descriptor tracking session ID, participants, rated status, and Elo scoring.
+@Serdeable
+public final class GameSession {
 
   public static final int MIN_WINS_FOR_RANKING = 5;
 
@@ -17,23 +20,30 @@ public final class GameSession implements Serializable {
   private final Participant[] participants;
   private final boolean rated;
 
-  public GameSession(int session_id, Participant[] participants, boolean rated) {
+  @JsonCreator
+  public GameSession(
+      @JsonProperty("sessionId") int session_id,
+      @JsonProperty("participants") Participant[] participants,
+      @JsonProperty("rated") boolean rated) {
     this.session_id = session_id;
-    this.participants = participants;
+    this.participants = Objects.requireNonNull(participants, "participants");
+    for (Participant p : participants) {
+      Objects.requireNonNull(p, "participant");
+    }
     this.rated = rated;
   }
 
   private boolean validateTeams() {
-    boolean[] teams = new boolean[MatchmakingServerInterface.MAX_PLAYERS];
+    boolean[] teams = new boolean[MatchmakingConstants.MAX_PLAYERS];
     int team_count = 0;
     for (Participant p : participants) {
       if (!p.validate()) return false;
-      if (!teams[p.getTeam()]) {
-        teams[p.getTeam()] = true;
+      if (!teams[p.team()]) {
+        teams[p.team()] = true;
         team_count++;
       }
     }
-    return team_count >= MatchmakingServerInterface.MIN_PLAYERS;
+    return team_count >= MatchmakingConstants.MIN_PLAYERS;
   }
 
   @Override
@@ -50,12 +60,12 @@ public final class GameSession implements Serializable {
   }
 
   public boolean validate() {
-    return participants != null
-        && participants.length <= MatchmakingServerInterface.MAX_PLAYERS
-        && participants.length >= MatchmakingServerInterface.MIN_PLAYERS
+    return participants.length <= MatchmakingConstants.MAX_PLAYERS
+        && participants.length >= MatchmakingConstants.MIN_PLAYERS
         && validateTeams();
   }
 
+  @JsonProperty("sessionId")
   public int getID() {
     return session_id;
   }

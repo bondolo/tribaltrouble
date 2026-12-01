@@ -2,185 +2,151 @@ package com.oddlabs.matchserver;
 
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
-import com.oddlabs.matchmaking.MatchmakingClientInterface;
-import com.oddlabs.matchmaking.MatchmakingServerLoginInterface;
+import com.oddlabs.matchmaking.MatchmakingError;
+import com.oddlabs.matchmaking.MatchmakingRequest;
+import com.oddlabs.matchmaking.MatchmakingResponse;
 import com.oddlabs.matchmaking.TunnelAddress;
-import com.oddlabs.net.ARMIEvent;
-import com.oddlabs.net.ARMIInterfaceMethods;
-import com.oddlabs.net.AbstractConnection;
-import com.oddlabs.net.ConnectionInterface;
-import com.oddlabs.net.IllegalARMIEventException;
-import com.oddlabs.net.SecureConnection;
+import com.oddlabs.net.MessageChannel;
 import java.io.IOException;
 import java.net.InetAddress;
-import java.security.SignedObject;
 import org.jspecify.annotations.Nullable;
 
 /// Authentication handler for incoming matchmaking connections.
-public final class Authenticator implements MatchmakingServerLoginInterface, ConnectionInterface {
+final class Authenticator {
   private static int guest_postfix = 1;
 
-  private final SecureConnection conn;
-  private final MatchmakingClientInterface client_interface;
   private final MatchmakingServer server;
+  private final MessageChannel<MatchmakingResponse, MatchmakingRequest> channel;
   private final InetAddress remote_address;
-  private final ARMIInterfaceMethods interface_methods =
-      new ARMIInterfaceMethods(MatchmakingServerLoginInterface.class);
   private final int host_id;
-  private InetAddress local_remote_address;
+  private boolean closing;
 
-  public Authenticator(MatchmakingServer server, SecureConnection conn, InetAddress remote_address, int host_id) {
-    this.conn = conn;
+  Authenticator(
+      MatchmakingServer server,
+      MessageChannel<MatchmakingResponse, MatchmakingRequest> channel,
+      InetAddress remote_address,
+      int host_id) {
     this.server = server;
+    this.channel = channel;
     this.remote_address = remote_address;
-    this.client_interface = (MatchmakingClientInterface) ARMIEvent.createProxy(conn, MatchmakingClientInterface.class);
     this.host_id = host_id;
-    conn.setConnectionInterface(this);
   }
 
-  @Override
-  public void handle(Object sender, ARMIEvent event) {
-    try {
-      event.execute(interface_methods, this);
-    } catch (IllegalARMIEventException e) {
-      error(e);
-    }
-  }
-
-  @Override
-  public void writeBufferDrained(AbstractConnection conn) {}
-
-  @Override
-  public void error(AbstractConnection conn, IOException e) {
-    error(e);
-  }
-
-  private void error(Exception e) {
-    close();
+  void handleError(IOException e) {
+    channel.close();
     MatchmakingServer.getLogger().warning("Exception e = " + e);
   }
 
-  @Override
-  public void connected(AbstractConnection conn) {}
-
-  @Override
-  public void setLocalRemoteAddress(InetAddress local_remote_address) {
-    this.local_remote_address = local_remote_address;
-  }
-
-  public static void checkUsername(String name) throws InvalidUsernameException {
+  static void checkUsername(String name) throws InvalidUsernameException {
     int min_username_length = DBInterface.getSettingsInt("min_username_length");
-    if (name.length() < min_username_length)
-      throw new InvalidUsernameException(MatchmakingClientInterface.USERNAME_ERROR_TOO_SHORT);
+    if (name.length() < min_username_length) {
+      throw new InvalidUsernameException(MatchmakingError.USERNAME_TOO_SHORT);
+    }
 
     int max_username_length = DBInterface.getSettingsInt("max_username_length");
-    if (name.length() > max_username_length)
-      throw new InvalidUsernameException(MatchmakingClientInterface.USERNAME_ERROR_TOO_LONG);
+    if (name.length() > max_username_length) {
+      throw new InvalidUsernameException(MatchmakingError.USERNAME_TOO_LONG);
+    }
 
     String allowed_chars = DBInterface.getSetting("allowed_chars");
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
-      if (allowed_chars.indexOf(c) == -1)
-        throw new InvalidUsernameException(MatchmakingClientInterface.USERNAME_ERROR_INVALID_CHARACTERS);
+      if (allowed_chars.indexOf(c) == -1) {
+        throw new InvalidUsernameException(MatchmakingError.USERNAME_INVALID_CHARACTERS);
+      }
     }
   }
 
-  @Override
-  public void createUser(Login login, LoginDetails login_details, @Nullable SignedObject reg_key, int revision) {
-    if (login == null || !login.isValid()) {
-      close();
-      return;
+  @Nullable Client createUser(MatchmakingRequest.CreateUser request) {
+    if (!protocolVersionOK(request.protocolVersion())) {
+      return null;
     }
-
-    // check revision
-    if (!revisionOK(revision)) {
-      return;
+    if (!revisionOK(request.revision())) {
+      return null;
     }
-
+    Login login = request.login();
+    LoginDetails loginDetails = request.loginDetails();
     try {
-      checkUsername(login.getUsername());
+      checkUsername(login.username());
     } catch (InvalidUsernameException e) {
-      client_interface.loginError(e.getErrorCode());
-      return;
+      channel.send(new MatchmakingResponse.LoginError(e.getError()));
+      return null;
     }
-
-    if (login_details == null || !login_details.isValid()) {
-      client_interface.loginError(MatchmakingClientInterface.USER_ERROR_INVALID_EMAIL);
-      return;
+    if (login.passwordDigest().isEmpty()) {
+      channel.close();
+      return null;
     }
-
-    if (DBInterface.usernameExists(login.getUsername())) {
-      client_interface.loginError(MatchmakingClientInterface.USERNAME_ERROR_ALREADY_EXISTS);
-      return;
+    if (!loginDetails.isValid()) {
+      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_INVALID_EMAIL));
+      return null;
     }
-
-    DBInterface.createUser(login, login_details, null);
+    if (DBInterface.usernameExists(login.username())) {
+      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USERNAME_ALREADY_EXISTS));
+      return null;
+    }
+    DBInterface.createUser(login, loginDetails, null);
     MatchmakingServer.getLogger()
-        .info("Created user " + login.getUsername() + " with email address " + login_details.getEmail());
-    doLogin(login.getUsername(), false, revision);
+        .info("Created user " + login.username() + " with email address " + loginDetails.email());
+    return doLogin(login.username(), request.localAddress(), false, request.revision());
   }
 
-  @Override
-  public void login(Login login, @Nullable SignedObject reg_key, int revision) {
-    if (login == null || !login.isValid()) {
-      close();
-      return;
+  @Nullable Client login(MatchmakingRequest.LoginRequest request) {
+    if (!protocolVersionOK(request.protocolVersion())) {
+      return null;
     }
-
-    if (!revisionOK(revision)) {
-      return;
+    Login login = request.login();
+    if (!login.isValid()) {
+      channel.close();
+      return null;
     }
-
-    String username = login.getUsername().trim();
-    if (!DBInterface.queryUser(username, login.getPasswordDigest())) {
-      client_interface.loginError(MatchmakingClientInterface.USER_ERROR_NO_SUCH_USER);
-      return;
+    if (!revisionOK(request.revision())) {
+      return null;
     }
-
-    doLogin(username, false, revision);
+    String username = login.username().trim();
+    if (!DBInterface.queryUser(username, login.passwordDigest())) {
+      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_NO_SUCH_USER));
+      return null;
+    }
+    return doLogin(username, request.localAddress(), false, request.revision());
   }
 
-  @Override
-  public void loginAsGuest(int revision) {
-    if (revisionOK(revision)) {
-      String username = "Guest" + guest_postfix++;
-      doLogin(username, true, revision);
+  @Nullable Client loginAsGuest(MatchmakingRequest.LoginAsGuest request) {
+    if (!protocolVersionOK(request.protocolVersion())) {
+      return null;
     }
+    if (!revisionOK(request.revision())) {
+      return null;
+    }
+    String username = "Guest" + guest_postfix++;
+    return doLogin(username, request.localAddress(), true, request.revision());
+  }
+
+  boolean isClosing() {
+    return closing;
+  }
+
+  private boolean protocolVersionOK(int actualVersion) {
+    if (actualVersion != MatchmakingRequest.PROTOCOL_VERSION) {
+      closing = true;
+      channel.send(
+          new MatchmakingResponse.UnsupportedProtocolVersion(MatchmakingRequest.PROTOCOL_VERSION, actualVersion));
+      return false;
+    }
+    return true;
   }
 
   private boolean revisionOK(int revision) {
     if (revision < DBInterface.getSettingsInt("revision")) {
-      client_interface.loginError(MatchmakingClientInterface.USER_ERROR_VERSION_TOO_OLD);
-      System.out.println(
-          "revision = "
-              + revision
-              + " | DBInterface.getSettingsInt(revision) = "
-              + DBInterface.getSettingsInt("revision"));
+      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_VERSION_TOO_OLD));
       return false;
-    } else return true;
-  }
-
-  private void doLogin(String username, boolean guest, int revision) {
-    if (local_remote_address != null) {
-      client_interface.loginOK(username, new TunnelAddress(getHostID(), remote_address, local_remote_address));
-      server.loginClient(
-          remote_address,
-          local_remote_address,
-          username,
-          conn.getWrappedConnectionAndShutdown(),
-          guest,
-          revision,
-          host_id);
-    } else {
-      error(new IllegalStateException("Client didnt set local_remote_address"));
     }
+    return true;
   }
 
-  public int getHostID() {
-    return host_id;
-  }
-
-  private void close() {
-    conn.close();
+  private Client doLogin(String username, String localAddress, boolean guest, int revision) {
+    channel.send(
+        new MatchmakingResponse.LoginOk(
+            username, new TunnelAddress(host_id, remote_address.getHostAddress(), localAddress)));
+    return server.loginClient(remote_address, localAddress, username, channel, guest, revision, host_id);
   }
 }

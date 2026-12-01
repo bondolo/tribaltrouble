@@ -5,15 +5,13 @@ import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 
 import com.oddlabs.matchmaking.ChatRoomEntry;
-import com.oddlabs.matchmaking.Game;
-import com.oddlabs.matchmaking.GameHost;
 import com.oddlabs.matchmaking.GameSession;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.matchmaking.MatchmakingConstants;
+import com.oddlabs.matchmaking.MatchmakingError;
+import com.oddlabs.matchmaking.MatchmakingListType;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
-import com.oddlabs.tt.base.model.GameSpeed;
-import com.oddlabs.tt.base.model.MapSize;
-import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.client.match.MatchLauncher;
@@ -48,11 +46,11 @@ import com.oddlabs.tt.gui.event.MouseClickListener;
 import com.oddlabs.tt.gui.event.RowListener;
 import com.oddlabs.tt.net.ChatRoomInfo;
 import com.oddlabs.tt.net.GameNetwork;
+import com.oddlabs.tt.net.HostedGame;
 import com.oddlabs.tt.net.MatchmakingListener;
 import com.oddlabs.tt.net.ServerMessageBundler;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.ResourceBundle;
 import org.jspecify.annotations.Nullable;
@@ -75,8 +73,8 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
 
   // List of games
   private final Panel game_list_panel;
-  private final MultiColumnComboBox<GameHost> game_list_box;
-  private final List<GameHost> game_hosts = new ArrayList<>();
+  private final MultiColumnComboBox<HostedGame> game_list_box;
+  private final List<HostedGame> game_hosts = new ArrayList<>();
 
   // List of chat rooms
   private final Panel chat_room_list_panel;
@@ -129,7 +127,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
     game_list_box.addRowListener(new GameDoubleClickedListener());
     game_list_panel.addChild(game_list_box);
 
-    PulldownMenu<GameHost> game_list_pulldown_menu = new PulldownMenu<>(gui_root);
+    PulldownMenu<HostedGame> game_list_pulldown_menu = new PulldownMenu<>(gui_root);
     game_list_pulldown_menu.addItem(new PulldownItem<>(gui_root, i18n("join")));
     game_list_pulldown_menu.addItem(new PulldownItem<>(gui_root, i18n("game_info")));
     game_list_pulldown_menu.addItemChosenListener(new PulldownListener());
@@ -146,7 +144,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
     HorizButton join_button = new HorizButton(gui_root, i18n("join_game"), BUTTON_WIDTH);
     game_list_panel.addChild(join_button);
     join_button.addMouseClickListener((_, _, _, _) -> {
-      GameHost selected_game = game_list_box.getSelected();
+      HostedGame selected_game = game_list_box.getSelected();
       joinGame(selected_game);
     });
 
@@ -243,9 +241,9 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
     compileCanvas();
 
     peer.getNetwork().setMatchmakingListener(this);
-    updateList(MatchmakingServerInterface.TYPE_GAME);
-    updateList(MatchmakingServerInterface.TYPE_CHAT_ROOM_LIST);
-    updateList(MatchmakingServerInterface.TYPE_RANKING_LIST);
+    updateList(MatchmakingListType.GAME);
+    updateList(MatchmakingListType.CHAT_ROOM_LIST);
+    updateList(MatchmakingListType.RANKING_LIST);
 
     profiles_form = new ProfilesForm(this);
     if (peer.getNetwork().getMatchmakingClient().getProfile() == null) {
@@ -288,8 +286,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   }
 
   @Override
-  public void createGameMenu(
-      GameNetwork game_network, com.oddlabs.tt.base.matchmaking.Game game, IslandConfig islandConfig, int player_slot) {
+  public void createGameMenu(GameNetwork game_network, Game game, IslandConfig islandConfig, int player_slot) {
     game_panel =
         new GameMenu(
             game_network,
@@ -304,21 +301,6 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
     game_network.getClient().setConfigurationListener(game_panel);
   }
 
-  private static com.oddlabs.tt.base.matchmaking.Game toBaseGame(Game game) {
-    return new com.oddlabs.tt.base.matchmaking.Game(
-        game.getName(),
-        MapSize.values()[game.getSize()],
-        Terrain.values()[game.getTerrainType()],
-        game.getHills(),
-        game.getTrees(),
-        game.getSupplies(),
-        game.isRated(),
-        GameSpeed.values()[game.getGamespeed()],
-        game.getMapcode(),
-        game.getRandomStartPos(),
-        game.getMaxUnitCount());
-  }
-
   @Override
   public void setFocus(FocusDirection direction) {
     if (direction == FocusDirection.BACKWARD) {
@@ -328,8 +310,8 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
     }
   }
 
-  private void updateList(int type) {
-    peer.getNetwork().getMatchmakingClient().requestList(type);
+  private void updateList(MatchmakingListType listType) {
+    peer.getNetwork().getMatchmakingClient().requestList(listType);
   }
 
   @Override
@@ -346,7 +328,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   }
 
   @Override
-  public void loginError(int error_code) {
+  public void loginError(MatchmakingError error) {
     assert false;
   }
 
@@ -359,7 +341,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   public void terrainMenuOK() {}
 
   private void setGameMenu(Panel panel) {
-    updateList(MatchmakingServerInterface.TYPE_GAME);
+    updateList(MatchmakingListType.GAME);
     setPanel(PANEL_INDEX_GAME, panel);
   }
 
@@ -386,7 +368,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   }
 
   @Override
-  public void receivedProfiles(Profile[] profiles, String last_nick) {
+  public void receivedProfiles(List<Profile> profiles, @Nullable String last_nick) {
     profiles_form.receivedProfiles(profiles, last_nick);
   }
 
@@ -396,38 +378,36 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   }
 
   @Override
-  public void receivedList(int type, Object[] names) {
-    switch (type) {
-      case MatchmakingServerInterface.TYPE_GAME -> {
-        game_hosts.addAll(Arrays.asList((GameHost[]) names));
-        updateGameListGUI();
-      }
-      case MatchmakingServerInterface.TYPE_CHAT_ROOM_LIST -> {
-        chat_rooms.addAll(Arrays.asList((ChatRoomEntry[]) names));
-        updateChatRoomListGUI();
-      }
-      case MatchmakingServerInterface.TYPE_RANKING_LIST -> {
-        for (Object name : names) {
-          updateRankingList((RankingEntry) name);
-        }
-      }
-      default -> throw new IllegalArgumentException("Unexpected list type " + type);
+  public void receivedGameList(List<HostedGame> games) {
+    game_hosts.addAll(games);
+    updateGameListGUI();
+  }
+
+  @Override
+  public void receivedChatRoomList(List<ChatRoomEntry> chatRooms) {
+    chat_rooms.addAll(chatRooms);
+    updateChatRoomListGUI();
+  }
+
+  @Override
+  public void receivedRankingList(List<RankingEntry> rankings) {
+    for (RankingEntry ranking : rankings) {
+      updateRankingList(ranking);
     }
   }
 
   @Override
-  public void clearList(int type) {
-    switch (type) {
-      case MatchmakingServerInterface.TYPE_GAME -> {
+  public void clearList(MatchmakingListType listType) {
+    switch (listType) {
+      case GAME -> {
         game_hosts.clear();
         game_list_box.clear();
       }
-      case MatchmakingServerInterface.TYPE_CHAT_ROOM_LIST -> {
+      case CHAT_ROOM_LIST -> {
         chat_rooms.clear();
         chat_room_list_box.clear();
       }
-      case MatchmakingServerInterface.TYPE_RANKING_LIST -> ranking_list_box.clear();
-      default -> throw new IllegalArgumentException("Unexpected list type " + type);
+      case RANKING_LIST -> ranking_list_box.clear();
     }
   }
 
@@ -437,28 +417,28 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
         new Row<>(
             gui_root,
             List.of(
-                new IntegerLabel(ranking.getRanking(), font),
-                new Label(ranking.getName(), font, user_name_size),
-                new IntegerLabel(ranking.getRating(), font),
-                new IntegerLabel(ranking.getWins(), font),
-                new IntegerLabel(ranking.getLosses(), font),
-                new IntegerLabel(ranking.getInvalid(), font)),
+                new IntegerLabel(ranking.ranking(), font),
+                new Label(ranking.name(), font, user_name_size),
+                new IntegerLabel(ranking.rating(), font),
+                new IntegerLabel(ranking.wins(), font),
+                new IntegerLabel(ranking.losses(), font),
+                new IntegerLabel(ranking.invalid(), font)),
             ranking);
     ranking_list_box.addRow(row);
   }
 
   private void updateGameListGUI() {
     Font combofont = getSkin().getMultiColumnComboBoxData().font();
-    for (GameHost game_host : game_hosts) {
-      String rated = ServerMessageBundler.getRatedString(game_host.getGame().isRated());
-      String size = ServerMessageBundler.getSizeString(game_host.getGame().getSize());
-      Row<GameHost, Label> row =
+    for (HostedGame game_host : game_hosts) {
+      String rated = ServerMessageBundler.getRatedString(game_host.game().rated());
+      String size = ServerMessageBundler.getSizeString(game_host.game().size());
+      Row<HostedGame, Label> row =
           new Row<>(
               gui_root,
               List.of(
-                  new Label(game_host.getGame().getName(), combofont, game_name_size),
+                  new Label(game_host.game().name(), combofont, game_name_size),
                   new Label(rated, combofont),
-                  new Label(ServerMessageBundler.getGamespeedString(game_host.getGame().getGamespeed()), combofont),
+                  new Label(ServerMessageBundler.getGamespeedString(game_host.game().gamespeed()), combofont),
                   new Label(size, combofont)),
               game_host);
       game_list_box.addRow(row);
@@ -468,13 +448,11 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   private void updateChatRoomListGUI() {
     Font combofont = getSkin().getMultiColumnComboBoxData().font();
     for (ChatRoomEntry chat_room_info : chat_rooms) {
-      String users_and_max =
-          i18n("users_and_max", chat_room_info.getNumJoined(), MatchmakingServerInterface.MAX_ROOM_USERS);
+      String users_and_max = i18n("users_and_max", chat_room_info.numJoined(), MatchmakingConstants.MAX_ROOM_USERS);
       Row<ChatRoomEntry, Label> row =
           new Row<>(
               gui_root,
-              List.of(
-                  new Label(chat_room_info.getName(), combofont, room_name_size), new Label(users_and_max, combofont)),
+              List.of(new Label(chat_room_info.name(), combofont, room_name_size), new Label(users_and_max, combofont)),
               chat_room_info);
       chat_room_list_box.addRow(row);
     }
@@ -494,23 +472,23 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
     setPanel(PANEL_INDEX_CHAT, chat_room_list_panel);
   }
 
-  private void joinGame(@Nullable GameHost selected_game) {
+  private void joinGame(@Nullable HostedGame selected_game) {
     var matchmaker = peer.getNetwork().getMatchmakingClient();
     if (matchmaker.getProfile() != null) {
       if (selected_game != null) {
-        boolean rated = selected_game.getGame().isRated();
+        boolean rated = selected_game.game().rated();
         if (rated && matchmaker.getProfile().getWins() < GameSession.MIN_WINS_FOR_RANKING) {
           String min_wins = i18n("min_wins", GameSession.MIN_WINS_FOR_RANKING);
           gui_root.addModalForm(new MessageForm(gui_root, min_wins));
         } else {
-          Game game = selected_game.getGame();
+          Game game = selected_game.game();
           MatchLauncher.joinGame(
               peer,
               gui_root,
               main_menu.getScreenManager(),
-              selected_game.getHostID(),
+              selected_game.hostId(),
               this,
-              new MultiplayerInGameInfo(toBaseGame(game)));
+              new MultiplayerInGameInfo(game));
         }
       }
     }
@@ -519,7 +497,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   private void joinRoom(@Nullable ChatRoomEntry chat_room_info) {
     var matchmaker = peer.getNetwork().getMatchmakingClient();
     if (matchmaker.getProfile() != null) {
-      if (chat_room_info != null) matchmaker.joinRoom(chat_room_info.getName());
+      if (chat_room_info != null) matchmaker.joinRoom(chat_room_info.name());
     }
   }
 
@@ -533,13 +511,13 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   private final class GameListPanelListener implements FocusListener {
     @Override
     public void activated(boolean activated) {
-      if (activated) updateList(MatchmakingServerInterface.TYPE_GAME);
+      if (activated) updateList(MatchmakingListType.GAME);
     }
   }
 
-  private final class GameDoubleClickedListener implements RowListener<GameHost> {
+  private final class GameDoubleClickedListener implements RowListener<HostedGame> {
     @Override
-    public void rowDoubleClicked(GameHost selected_game) {
+    public void rowDoubleClicked(HostedGame selected_game) {
       joinGame(selected_game);
     }
   }
@@ -547,14 +525,14 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   private final class UpdateScoresListener implements MouseClickListener {
     @Override
     public void mouseClicked(MouseButton button, int x, int y, int clicks) {
-      updateList(MatchmakingServerInterface.TYPE_RANKING_LIST);
+      updateList(MatchmakingListType.RANKING_LIST);
     }
   }
 
   private final class UpdateGameListListener implements MouseClickListener {
     @Override
     public void mouseClicked(MouseButton button, int x, int y, int clicks) {
-      updateList(MatchmakingServerInterface.TYPE_GAME);
+      updateList(MatchmakingListType.GAME);
     }
   }
 
@@ -584,7 +562,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   private final class UpdateRoomListListener implements MouseClickListener {
     @Override
     public void mouseClicked(MouseButton button, int x, int y, int clicks) {
-      updateList(MatchmakingServerInterface.TYPE_CHAT_ROOM_LIST);
+      updateList(MatchmakingListType.CHAT_ROOM_LIST);
     }
   }
 
@@ -605,21 +583,21 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
       if (!chat.isEmpty()) {
         var matchmaker = peer.getNetwork().getMatchmakingClient();
         if (!ChatCommand.filterCommand(gui_root.getInfoPrinter(), matchmaker, chat)) {
-          matchmaker.getInterface().sendMessageToRoom(chat);
+          matchmaker.sendMessageToRoom(chat);
         }
       }
     }
   }
 
-  private final class PulldownListener implements ItemChosenListener<GameHost> {
+  private final class PulldownListener implements ItemChosenListener<HostedGame> {
     @Override
-    public void itemChosen(PulldownMenu<GameHost> menu, int item_index) {
-      GameHost host = SelectGameMenu.this.game_list_box.getRightClickedRowData();
+    public void itemChosen(PulldownMenu<HostedGame> menu, int item_index) {
+      HostedGame host = SelectGameMenu.this.game_list_box.getRightClickedRowData();
       switch (item_index) {
         case 0 -> // Join
             joinGame(host);
         case 1 -> // Info
-            gui_root.addModalForm(new GameInfoForm(gui_root, toBaseGame(host.getGame())));
+            gui_root.addModalForm(new GameInfoForm(gui_root, host.game()));
         default -> throw new IllegalArgumentException("Unexpected action " + item_index);
       }
       SelectGameMenu.this.game_list_box.setFocus();

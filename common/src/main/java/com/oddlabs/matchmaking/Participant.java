@@ -1,54 +1,30 @@
 package com.oddlabs.matchmaking;
 
-import java.io.Serial;
-import java.io.Serializable;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-public final class Participant implements Serializable {
-  @Serial private static final long serialVersionUID = -3344403341742210958L;
-
-  private final int match_id;
-  private final String nick;
-  private final int team;
-  private final int race;
-
-  public Participant(int match_id, String nick, int team, int race) {
-    this.match_id = match_id;
-    this.nick = nick;
-    this.team = team;
-    this.race = race;
+/// Participant descriptor identifying a human player's matchmaking ID, nick, team, and faction in a game session.
+@Serdeable
+public record Participant(int matchId, String nick, int team, int faction) {
+  public Participant {
+    Objects.requireNonNull(nick, "nick");
   }
 
   public boolean validate() {
-    return team >= 0 && team < MatchmakingServerInterface.MAX_PLAYERS;
-  }
-
-  public int getMatchID() {
-    return match_id;
-  }
-
-  public String getNick() {
-    return nick;
-  }
-
-  public int getTeam() {
-    return team;
-  }
-
-  public int getRace() {
-    return race;
+    return team >= 0 && team < MatchmakingConstants.MAX_PLAYERS;
   }
 
   @Override
   public int hashCode() {
-    return match_id ^ team;
+    return matchId ^ team;
   }
 
   @Override
   public boolean equals(@Nullable Object other) {
     return other instanceof Participant other_part
-        && match_id == other_part.match_id
+        && matchId == other_part.matchId
         && team == other_part.team
-        && race == other_part.race;
+        && faction == other_part.faction;
   }
 }

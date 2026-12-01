@@ -30,12 +30,12 @@ public final class ChatRoomHistory extends ChatHistory {
     Set<ChatRoomUser> joined_users = new HashSet<>(new_users_set);
     joined_users.removeAll(old_users_set);
     for (ChatRoomUser user : joined_users) {
-      addMessage(i18n("user_joined", user.getNick()));
+      addMessage(i18n("user_joined", user.nick()));
     }
     Set<ChatRoomUser> left_users = new HashSet<>(old_users_set);
     left_users.removeAll(new_users_set);
     for (ChatRoomUser user : left_users) {
-      addMessage(i18n("user_left", user.getNick()));
+      addMessage(i18n("user_left", user.nick()));
     }
     old_users = Arrays.copyOf(new_users, new_users.length);
   }

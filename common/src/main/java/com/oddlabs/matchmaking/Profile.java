@@ -1,10 +1,14 @@
 package com.oddlabs.matchmaking;
 
-import java.io.Serial;
-import java.io.Serializable;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
-public final class Profile implements Serializable {
-  @Serial private static final long serialVersionUID = -3399364532017471737L;
+/// Player profile statistics and nickname for matchmaking identity and rankings.
+@Serdeable
+public final class Profile {
 
   private final String nick;
   private final int rating;
@@ -13,13 +17,36 @@ public final class Profile implements Serializable {
   private final int invalid;
   private final int revision;
 
-  public Profile(String nick, int rating, int wins, int losses, int invalid, int revision) {
-    this.nick = nick;
+  @JsonCreator
+  public Profile(
+      @JsonProperty("nick") String nick,
+      @JsonProperty("rating") int rating,
+      @JsonProperty("wins") int wins,
+      @JsonProperty("losses") int losses,
+      @JsonProperty("invalid") int invalid,
+      @JsonProperty("revision") int revision) {
+    this.nick = Objects.requireNonNull(nick, "nick");
     this.rating = rating;
     this.wins = wins;
     this.losses = losses;
     this.invalid = invalid;
     this.revision = revision;
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return other instanceof Profile otherProfile
+        && rating == otherProfile.rating
+        && wins == otherProfile.wins
+        && losses == otherProfile.losses
+        && invalid == otherProfile.invalid
+        && revision == otherProfile.revision
+        && nick.equals(otherProfile.nick);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(nick, rating, wins, losses, invalid, revision);
   }
 
   @Override

@@ -1,4 +1,4 @@
-/** Provides matchmaking data structures, lobby descriptors, and client-server interfaces. */
+/// Matchmaking protocol data structures shared by clients and servers.
 @NullMarked
 package com.oddlabs.matchmaking;
 

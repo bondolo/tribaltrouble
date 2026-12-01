@@ -7,7 +7,6 @@ import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.SerdeMessageCodec;
 import java.io.IOException;
-import java.net.InetAddress;
 import java.nio.channels.ClosedChannelException;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -33,8 +32,7 @@ final class TunnelledConnectionListener implements AutoCloseable {
     matchmakingClient.registerTunnelledListener(this);
   }
 
-  void requestTunnelledConnection(
-      HostSequenceID address, InetAddress remoteAddress, InetAddress localAddress, Profile profile) {
+  void requestTunnelledConnection(HostSequenceID address, String remoteAddress, String localAddress, Profile profile) {
     pendingTunnels.add(address);
     listener.incomingTunnel(
         new TunnelIdentifier(profile, new TunnelAddress(address.getHostID(), remoteAddress, localAddress)));

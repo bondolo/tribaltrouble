@@ -2,7 +2,7 @@ package com.oddlabs.tt.content.menu;
 
 import static com.oddlabs.tt.gui.Placement.BOTTOM_MID;
 
-import com.oddlabs.matchmaking.MatchmakingClientInterface;
+import com.oddlabs.matchmaking.MatchmakingError;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.gui.CancelButton;
 import com.oddlabs.tt.gui.Form;
@@ -56,18 +56,17 @@ public final class CreatingProfileForm extends Form implements ProfileListener {
   }
 
   @Override
-  public void error(int error_code) {
+  public void error(MatchmakingError error) {
     remove();
     String error_message =
-        switch (error_code) {
-          case MatchmakingClientInterface.USERNAME_ERROR_TOO_MANY -> i18n("username_error_too_many");
-          case MatchmakingClientInterface.PROFILE_ERROR_GUEST -> i18n("profile_error_guest", "Guest");
-          case MatchmakingClientInterface.USERNAME_ERROR_ALREADY_EXISTS -> i18n("username_error_already_exists");
-          case MatchmakingClientInterface.USERNAME_ERROR_INVALID_CHARACTERS ->
-              i18n("username_error_invalid_characters");
-          case MatchmakingClientInterface.USERNAME_ERROR_TOO_LONG -> i18n("username_error_too_long");
-          case MatchmakingClientInterface.USERNAME_ERROR_TOO_SHORT -> i18n("username_error_too_short");
-          default -> throw new IllegalArgumentException("Unknown error code: " + error_code);
+        switch (error) {
+          case USERNAME_TOO_MANY -> i18n("username_error_too_many");
+          case PROFILE_GUEST -> i18n("profile_error_guest", "Guest");
+          case USERNAME_ALREADY_EXISTS -> i18n("username_error_already_exists");
+          case USERNAME_INVALID_CHARACTERS -> i18n("username_error_invalid_characters");
+          case USERNAME_TOO_LONG -> i18n("username_error_too_long");
+          case USERNAME_TOO_SHORT -> i18n("username_error_too_short");
+          default -> throw new IllegalArgumentException("Unexpected profile error: " + error);
         };
     gui_root.addModalForm(new MessageForm(gui_root, error_message));
   }

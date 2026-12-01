@@ -1,24 +1,29 @@
 package com.oddlabs.net;
 
-import java.io.Serial;
-import java.io.Serializable;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.micronaut.serde.annotation.Serdeable;
 import org.jspecify.annotations.Nullable;
 
-public final class HostSequenceID implements Serializable {
-  @Serial private static final long serialVersionUID = -8670168662221748395L;
+/// Unique identifier for a matchmaking-tunnelled connection scoped by host ID and sequence number.
+@Serdeable
+public final class HostSequenceID {
 
   private final int host_id;
   private final int seq_id;
 
-  public HostSequenceID(int host_id, int seq_id) {
+  @JsonCreator
+  public HostSequenceID(@JsonProperty("hostId") int host_id, @JsonProperty("sequenceId") int seq_id) {
     this.host_id = host_id;
     this.seq_id = seq_id;
   }
 
+  @JsonProperty("hostId")
   public int getHostID() {
     return host_id;
   }
 
+  @JsonProperty("sequenceId")
   public int getSequenceID() {
     return seq_id;
   }

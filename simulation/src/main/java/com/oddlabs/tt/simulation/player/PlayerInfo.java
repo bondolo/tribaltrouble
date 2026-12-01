@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.player;
 
 import com.oddlabs.tt.base.model.Tribe;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Player identification and configuration data.
@@ -9,6 +10,11 @@ import org.jspecify.annotations.Nullable;
 public record PlayerInfo(int team, Tribe tribe, String name) {
 
   public static final int TEAM_NEUTRAL = -1;
+
+  public PlayerInfo {
+    Objects.requireNonNull(tribe, "tribe");
+    Objects.requireNonNull(name, "name");
+  }
 
   @Override
   public boolean equals(@Nullable Object other) {

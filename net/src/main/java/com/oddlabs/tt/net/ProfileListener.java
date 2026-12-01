@@ -1,7 +1,10 @@
 package com.oddlabs.tt.net;
 
+import com.oddlabs.matchmaking.MatchmakingError;
+
+/// Receives the result of a matchmaking profile creation request.
 public interface ProfileListener {
   void success();
 
-  void error(int error_code);
+  void error(MatchmakingError error);
 }

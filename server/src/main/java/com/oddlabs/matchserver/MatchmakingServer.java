@@ -2,110 +2,119 @@ package com.oddlabs.matchserver;
 
 import com.oddlabs.event.Deterministic;
 import com.oddlabs.event.NotDeterministic;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
-import com.oddlabs.net.AbstractConnection;
+import com.oddlabs.matchmaking.MatchmakingConstants;
+import com.oddlabs.matchmaking.MatchmakingRequest;
+import com.oddlabs.matchmaking.MatchmakingResponse;
 import com.oddlabs.net.ConnectionListener;
 import com.oddlabs.net.ConnectionListenerInterface;
+import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.NetworkSelector;
-import com.oddlabs.net.SecureConnection;
+import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SocketConnectionListener;
-import com.oddlabs.util.KeyManager;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.security.spec.AlgorithmParameterSpec;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.FileHandler;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
+import org.jspecify.annotations.Nullable;
 
 /// Server handling player matchmaking, chat rooms, and game coordination.
-public final class MatchmakingServer implements ConnectionListenerInterface<InetAddress> {
-  private static final Map<String, Client> online_users = new HashMap<>();
-  private static int current_id = 1;
-
+public final class MatchmakingServer implements ConnectionListenerInterface<InetAddress>, AutoCloseable {
   private static final Logger logger = Logger.getLogger("com.oddlabs.matchserver");
+  private static final SerdeMessageCodec<MatchmakingResponse> RESPONSE_CODEC =
+      new SerdeMessageCodec<>(MatchmakingResponse.class);
+  private static final SerdeMessageCodec<MatchmakingRequest> REQUEST_CODEC =
+      new SerdeMessageCodec<>(MatchmakingRequest.class);
 
   private final Logger chat_logger = Logger.getLogger("chatlog");
-
-  private final ConnectionListener connection_listener;
-  private final AlgorithmParameterSpec param_spec;
-  private final NetworkSelector network;
+  private final SocketConnectionListener connection_listener;
+  private final Map<String, Client> online_users = new HashMap<>();
   private final Map<Integer, Client> client_map = new HashMap<>();
+  private final Set<Client> game_hosts = new HashSet<>();
+  private final Map<String, Client> active_clients = new HashMap<>();
+  private final Map<String, ChatRoom> chat_rooms = new HashMap<>();
+  private final Set<MatchmakingSession> sessions = new LinkedHashSet<>();
+  private int current_id = 1;
 
-  static {
+  public MatchmakingServer(NetworkSelector network, @Nullable InetAddress address, int port) {
+    this.connection_listener = new SocketConnectionListener(network, new InetSocketAddress(address, port), this);
+  }
+
+  private static void configureFileLoggers(Logger chatLogger) {
     try {
       Handler fh = new FileHandler("logs/matchserver.%g.log", 10 * 1024 * 1024, 50);
       fh.setFormatter(new SimpleFormatter());
       logger.addHandler(fh);
       logger.setLevel(Level.ALL);
+      Handler chatFh = new FileHandler("logs/chatlog.%g.log", 10 * 1024 * 1024, 50);
+      chatFh.setFormatter(new SimpleFormatter());
+      chatLogger.addHandler(chatFh);
+      chatLogger.setLevel(Level.ALL);
     } catch (Exception e) {
       logger.log(Level.SEVERE, "Failed to configure file logger", e);
     }
   }
 
-  private MatchmakingServer() throws Exception {
-    Deterministic deterministic = new NotDeterministic();
-    this.network = new NetworkSelector(deterministic);
-    Handler fh = new FileHandler("logs/chatlog.%g.log", 10 * 1024 * 1024, 50);
-    fh.setFormatter(new SimpleFormatter());
-    chat_logger.addHandler(fh);
-    chat_logger.setLevel(Level.ALL);
-    DBUtils.initConnection(DBUtils.DEFAULT_SQLITE_URL, null, null);
-    logger.info("Generating encryption keys.");
-    this.param_spec = KeyManager.generateParameterSpec();
-    connection_listener =
-        new SocketConnectionListener(
-            network, new InetSocketAddress(MatchmakingServerInterface.MATCHMAKING_SERVER_PORT), this);
-    DBInterface.initDropGames();
-    DBInterface.clearOnlineProfiles();
-    logger.info("Matchmaking server started.");
-    while (true) network.tickBlocking();
-  }
-
-  public static Logger getLogger() {
+  static Logger getLogger() {
     return logger;
   }
 
-  public Logger getChatLogger() {
+  Logger getChatLogger() {
     return chat_logger;
   }
 
-  public AlgorithmParameterSpec getSpec() {
-    return param_spec;
+  public int getPort() {
+    return connection_listener.getPort();
   }
 
   @Override
   public void incomingConnection(ConnectionListener connection_listener, InetAddress remote_address) {
     int id = current_id++;
-    AbstractConnection conn = connection_listener.acceptConnection(null);
-    SecureConnection secure_conn = new SecureConnection(network.getDeterministic(), conn, param_spec);
-    Authenticator client = new Authenticator(this, secure_conn, remote_address, id);
+    this.connection_listener.acceptFramedConnection(
+        RESPONSE_CODEC,
+        REQUEST_CODEC,
+        channel -> {
+          MatchmakingSession session = new MatchmakingSession(this, channel, remote_address, id);
+          sessions.add(session);
+          return session;
+        });
   }
 
-  public void loginClient(
+  void removeSession(MatchmakingSession session) {
+    sessions.remove(session);
+  }
+
+  Client loginClient(
       InetAddress remote_address,
-      InetAddress local_remote_address,
+      String local_remote_address,
       String username,
-      AbstractConnection conn,
+      MessageChannel<MatchmakingResponse, MatchmakingRequest> channel,
       boolean guest,
       int revision,
       int host_id) {
-    Client old_logged_in = online_users.remove(username.toLowerCase());
+    Client old_logged_in = online_users.remove(username.toLowerCase(Locale.ROOT));
     if (old_logged_in != null) {
       old_logged_in.close();
       logger.info(username + " overtaked old login");
     }
-    Client client = new Client(this, conn, remote_address, local_remote_address, username, guest, revision, host_id);
-    online_users.put(username.toLowerCase(), client);
+    Client client = new Client(this, channel, remote_address, local_remote_address, username, guest, revision, host_id);
+    online_users.put(username.toLowerCase(Locale.ROOT), client);
     client_map.put(client.getHostID(), client);
     logger.info(username + " logged in");
+    return client;
   }
 
-  public Client getClientFromID(int host_id) {
+  @Nullable Client getClientFromID(int host_id) {
     return client_map.get(host_id);
   }
 
@@ -115,13 +124,76 @@ public final class MatchmakingServer implements ConnectionListenerInterface<Inet
     throw new RuntimeException(e);
   }
 
-  public void logoutClient(Client client) {
-    online_users.remove(client.getUsername().toLowerCase());
+  void logoutClient(Client client) {
+    online_users.remove(client.getUsername().toLowerCase(Locale.ROOT));
     removeInstance(client.getHostID());
   }
 
-  public void removeInstance(int instance_id) {
+  void removeInstance(int instance_id) {
     client_map.remove(instance_id);
+  }
+
+  void registerGameHost(Client client) {
+    game_hosts.add(client);
+  }
+
+  boolean unregisterGameHost(Client client) {
+    return game_hosts.remove(client);
+  }
+
+  Set<Client> getGameHosts() {
+    return game_hosts;
+  }
+
+  void putActiveClient(String nick, Client client) {
+    active_clients.put(nick.toLowerCase(Locale.ROOT), client);
+  }
+
+  @Nullable Client getActiveClient(String nick) {
+    return active_clients.get(nick.toLowerCase(Locale.ROOT));
+  }
+
+  void removeActiveClient(String nick) {
+    active_clients.remove(nick.toLowerCase(Locale.ROOT));
+  }
+
+  Map<String, ChatRoom> getChatRooms() {
+    return chat_rooms;
+  }
+
+  ChatRoom getOrCreateChatRoom(String roomName) {
+    return chat_rooms.computeIfAbsent(roomName, name -> new ChatRoom(this, name));
+  }
+
+  void removeChatRoom(String roomName) {
+    chat_rooms.remove(roomName);
+  }
+
+  void joinStandardChatRoom(Client client) {
+    int roomPostfix = 0;
+    while (true) {
+      roomPostfix++;
+      ChatRoom room = getOrCreateChatRoom("Chatroom" + roomPostfix);
+      if (room.getUsers().size() > MatchmakingConstants.MAX_ROOM_USERS / 2) {
+        continue;
+      }
+      client.joinRoom(room.getName());
+      return;
+    }
+  }
+
+  @Override
+  public void close() {
+    connection_listener.close();
+    for (MatchmakingSession session : List.copyOf(sessions)) {
+      session.close();
+    }
+    sessions.clear();
+    online_users.clear();
+    client_map.clear();
+    game_hosts.clear();
+    active_clients.clear();
+    chat_rooms.clear();
   }
 
   private static void postPanic() {
@@ -134,7 +206,19 @@ public final class MatchmakingServer implements ConnectionListenerInterface<Inet
 
   public static void main(String[] args) {
     try {
-      new MatchmakingServer();
+      Deterministic deterministic = new NotDeterministic();
+      try (NetworkSelector network = new NetworkSelector(deterministic);
+          MatchmakingServer server =
+              new MatchmakingServer(network, null, MatchmakingConstants.MATCHMAKING_SERVER_PORT)) {
+        configureFileLoggers(server.getChatLogger());
+        DBUtils.initConnection(DBUtils.DEFAULT_SQLITE_URL, null, null);
+        DBInterface.initDropGames();
+        DBInterface.clearOnlineProfiles();
+        logger.info("Matchmaking server started.");
+        while (true) {
+          network.tickBlocking();
+        }
+      }
     } catch (Throwable t) {
       logger.throwing("MatchmakingServer", "main", t);
       postPanic();

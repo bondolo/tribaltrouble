@@ -1,30 +1,14 @@
 package com.oddlabs.matchmaking;
 
-import java.io.Serial;
-import java.io.Serializable;
+import com.oddlabs.net.SerdePayload;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 
-public final class GameHost implements Serializable {
-  @Serial private static final long serialVersionUID = 1;
-
-  private final Game game;
-  private final int host_id;
-  private final int revision;
-
-  public GameHost(Game game, int host_id, int revision) {
-    this.host_id = host_id;
-    this.game = game;
-    this.revision = revision;
-  }
-
-  public Game getGame() {
-    return game;
-  }
-
-  public int getHostID() {
-    return host_id;
-  }
-
-  public int getRevision() {
-    return revision;
+/// Directory entry representing a hosted multiplayer game advertised on the matchmaking server. The game descriptor is
+/// an opaque payload interpreted by the game-specific client and server.
+@Serdeable
+public record GameHost(SerdePayload game, int hostId, int revision) {
+  public GameHost {
+    Objects.requireNonNull(game, "game");
   }
 }

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.util.ByteBufferOutputStream;
+import io.micronaut.core.type.Argument;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -40,10 +41,14 @@ public abstract class MessageCodecContractTest<M> {
 
   protected abstract Class<M> messageType();
 
+  protected Argument<M> messageArgument() {
+    return Argument.of(messageType());
+  }
+
   protected abstract List<M> sampleMessages();
 
   protected Stream<MessageCodec<M>> codecs() {
-    return Stream.of(new SerdeMessageCodec<>(messageType()));
+    return Stream.of(new SerdeMessageCodec<>(messageArgument()));
   }
 
   protected List<byte[]> invalidPayloads(WireFormat format) {

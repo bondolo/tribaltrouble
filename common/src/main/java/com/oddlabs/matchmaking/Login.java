@@ -1,40 +1,19 @@
 package com.oddlabs.matchmaking;
 
-import java.io.Serial;
-import java.io.Serializable;
-import org.jspecify.annotations.Nullable;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 
-public final class Login implements Serializable {
-  @Serial private static final long serialVersionUID = 1;
-
-  private final String username;
-  private final String password_digest;
-
-  public Login(String username, String password_digest) {
-    this.username = username;
-    this.password_digest = password_digest;
+/// Account credentials carrying username and password digest for matchmaking authentication.
+@Serdeable
+public record Login(String username, String passwordDigest) {
+  public Login {
+    Objects.requireNonNull(username, "username");
+    Objects.requireNonNull(passwordDigest, "passwordDigest");
   }
 
-  @Override
-  public boolean equals(@Nullable Object other) {
-    if (!(other instanceof Login other_login)) return false;
-    return other_login.getUsername().equals(username) && other_login.getPasswordDigest().equals(password_digest);
-  }
-
-  @Override
-  public int hashCode() {
-    return username.hashCode();
-  }
-
+  @JsonIgnore
   public boolean isValid() {
-    return username != null && password_digest != null;
-  }
-
-  public String getUsername() {
-    return username;
-  }
-
-  public String getPasswordDigest() {
-    return password_digest;
+    return !username.isEmpty() && !passwordDigest.isEmpty();
   }
 }

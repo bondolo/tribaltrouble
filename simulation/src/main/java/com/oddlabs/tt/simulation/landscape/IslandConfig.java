@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.landscape;
 
 import com.oddlabs.tt.base.model.Terrain;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 
 /**
  * Configuration parameters defining procedural island generation.
@@ -15,4 +16,8 @@ import io.micronaut.serde.annotation.Serdeable;
  */
 @Serdeable
 public record IslandConfig(
-    Terrain terrain, int metersPerWorld, float hills, float vegetation, float supplies, int seed) {}
+    Terrain terrain, int metersPerWorld, float hills, float vegetation, float supplies, int seed) {
+  public IslandConfig {
+    Objects.requireNonNull(terrain, "terrain");
+  }
+}

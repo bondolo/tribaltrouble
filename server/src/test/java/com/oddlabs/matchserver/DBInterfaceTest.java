@@ -171,7 +171,7 @@ final class DBInterfaceTest {
     assertEquals(20, DBInterface.getSettingsInt("max_password_length"));
     assertEquals(5, DBInterface.getSettingsInt("max_profiles"));
     assertEquals(1116, DBInterface.getSettingsInt("revision"));
-    assertNotNull(DBInterface.getSetting("allowed_chars"));
+    assertTrue(DBInterface.getSetting("allowed_chars").contains(";"));
   }
 
   @Test

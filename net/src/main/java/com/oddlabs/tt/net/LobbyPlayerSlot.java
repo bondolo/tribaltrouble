@@ -5,6 +5,7 @@ import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Wire snapshot of a pre-game lobby slot's configuration and occupancy.
@@ -17,6 +18,10 @@ record LobbyPlayerSlot(
     @Nullable PlayerInfo playerInfo,
     @Nullable Integer hostId,
     AIDifficulty aiDifficulty) {
+  public LobbyPlayerSlot {
+    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(aiDifficulty, "aiDifficulty");
+  }
 
   static LobbyPlayerSlot fromPlayerSlot(PlayerSlot playerSlot) {
     return new LobbyPlayerSlot(

@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":common"))
+    implementation(project(":base"))
     implementation(project(":matchmaking-db"))
     implementation(libs.sqlite)
 }
@@ -41,6 +42,7 @@ tasks.register<Jar>("matchmaker") {
         include("db/migration/*.sql")
     }
     from(project(":base").sourceSets["main"].output) {
+        include("com/oddlabs/tt/base/matchmaking/**/*class")
         include("com/oddlabs/tt/base/model/**/*class")
     }
     from(sourceSets["main"].output) {

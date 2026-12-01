@@ -1,6 +1,6 @@
 package com.oddlabs.tt.client.trigger;
 
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.viewer.WorldViewer;
@@ -28,7 +28,7 @@ public final class GameOverTrigger implements Animated {
   public GameOverTrigger(WorldViewer viewer) {
     this.viewer = viewer;
     viewer.getWorld().getAnimationManagerRealTime().registerAnimation(this);
-    teams = new int[MatchmakingServerInterface.MAX_PLAYERS];
+    teams = new int[MatchmakingConstants.MAX_PLAYERS];
     dead_tribes = new boolean[viewer.getWorld().getPlayers().size()];
     Arrays.fill(dead_tribes, false);
   }

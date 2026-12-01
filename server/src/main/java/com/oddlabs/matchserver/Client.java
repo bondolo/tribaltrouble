@@ -1,48 +1,45 @@
 package com.oddlabs.matchserver;
 
 import com.oddlabs.matchmaking.ChatRoomEntry;
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.matchmaking.GameHost;
 import com.oddlabs.matchmaking.GameSession;
-import com.oddlabs.matchmaking.MatchmakingClientInterface;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.matchmaking.MatchmakingError;
+import com.oddlabs.matchmaking.MatchmakingListType;
+import com.oddlabs.matchmaking.MatchmakingRequest;
+import com.oddlabs.matchmaking.MatchmakingResponse;
 import com.oddlabs.matchmaking.Participant;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
-import com.oddlabs.net.ARMIEvent;
-import com.oddlabs.net.ARMIInterfaceMethods;
-import com.oddlabs.net.AbstractConnection;
-import com.oddlabs.net.ConnectionInterface;
 import com.oddlabs.net.HostSequenceID;
-import com.oddlabs.net.IllegalARMIEventException;
+import com.oddlabs.net.MessageChannel;
+import com.oddlabs.net.SerdeMessageCodec;
+import com.oddlabs.net.SerdePayload;
+import com.oddlabs.tt.base.matchmaking.Game;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
+import java.util.logging.Level;
 import org.jspecify.annotations.Nullable;
 
 /// Connected client session handling matchmaking, chat rooms, and game tunneling.
-public final class Client implements MatchmakingServerInterface, ConnectionInterface {
+final class Client {
   private static final int CHUNK_SIZE = 10;
-  private static final Set<Client> game_hosts = new HashSet<>();
-  private static final Map<String, Client> active_clients = new HashMap<>();
+  private static final SerdeMessageCodec<Game> GAME_CODEC = new SerdeMessageCodec<>(Game.class);
 
   private static int current_random_seed = 1;
 
-  private final ARMIInterfaceMethods interface_methods = new ARMIInterfaceMethods(MatchmakingServerInterface.class);
   private final MatchmakingServer server;
-  private final MatchmakingClientInterface client_interface;
-
-  private final AbstractConnection conn;
+  private final MessageChannel<MatchmakingResponse, MatchmakingRequest> channel;
   private final Map<HostSequenceID, Client> tunnels = new HashMap<>();
   private final InetAddress remote_address;
-  private final InetAddress local_remote_address;
+  private final String local_remote_address;
   private final int host_id;
-  private HostSequenceID[] multicast_addresses;
 
   private final Random random = new Random(current_random_seed++);
   private int update_key = 0;
@@ -52,104 +49,137 @@ public final class Client implements MatchmakingServerInterface, ConnectionInter
   private final boolean guest;
   private @Nullable Profile active_profile;
 
-  private Game current_game;
-  private TimestampedGameSession current_session;
+  private @Nullable Game current_game;
+  private int current_game_id = -1;
+  private @Nullable TimestampedGameSession current_session;
   private @Nullable ChatRoom current_room;
+  private boolean closed;
 
-  public Client(
+  Client(
       MatchmakingServer server,
-      AbstractConnection conn,
+      MessageChannel<MatchmakingResponse, MatchmakingRequest> channel,
       InetAddress remote_address,
-      InetAddress local_remote_address,
+      String local_remote_address,
       String username,
       boolean guest,
       int revision,
       int host_id) {
-    this.conn = conn;
+    this.channel = channel;
     this.server = server;
     this.remote_address = remote_address;
     this.local_remote_address = local_remote_address;
-    this.client_interface = (MatchmakingClientInterface) ARMIEvent.createProxy(conn, MatchmakingClientInterface.class);
     this.username = username;
     this.guest = guest;
     this.revision = revision;
     this.host_id = host_id;
-    conn.setConnectionInterface(this);
   }
 
-  @Override
-  public void writeBufferDrained(AbstractConnection conn) {}
-
-  @Override
-  public void requestProfiles() {
-    if (!guest)
-      client_interface.updateProfileList(
-          DBInterface.getProfiles(username, revision), DBInterface.getLastUsedProfile(username));
+  void send(MatchmakingResponse response) {
+    channel.send(response);
   }
 
-  @Override
-  public void setProfile(String nick) {
+  void handleRequest(MatchmakingRequest request) {
+    switch (request) {
+      case MatchmakingRequest.LoginRequest _, MatchmakingRequest.CreateUser _, MatchmakingRequest.LoginAsGuest _ -> {
+        MatchmakingServer.getLogger().warning("Duplicate auth request from " + username);
+        close();
+      }
+      case MatchmakingRequest.RequestProfiles _ -> requestProfiles();
+      case MatchmakingRequest.SetProfile req -> setProfile(req.nick());
+      case MatchmakingRequest.CreateProfile req -> createProfile(req.nick());
+      case MatchmakingRequest.DeleteProfile req -> deleteProfile(req.nick());
+      case MatchmakingRequest.LogPriority req -> logPriority(req.nick(), req.priority());
+      case MatchmakingRequest.RegisterGame req -> registerGame(req.game());
+      case MatchmakingRequest.UnregisterGame _ -> unregisterGame();
+      case MatchmakingRequest.SendRoomMessage req -> sendMessageToRoom(req.message());
+      case MatchmakingRequest.SendPrivateMessage req -> sendPrivateMessage(req.nick(), req.message());
+      case MatchmakingRequest.JoinRoom req -> joinRoom(req.roomName());
+      case MatchmakingRequest.LeaveRoom _ -> leaveRoom();
+      case MatchmakingRequest.RequestInfo req -> requestInfo(req.nick());
+      case MatchmakingRequest.RequestList req -> requestList(req.listType(), req.updateKey());
+      case MatchmakingRequest.OpenTunnel req -> openTunnel(req.hostId(), req.sequenceId());
+      case MatchmakingRequest.AcceptTunnel req -> acceptTunnel(req.tunnelId());
+      case MatchmakingRequest.CloseTunnel req -> closeTunnel(req.tunnelId());
+      case MatchmakingRequest.RouteTunnelPayload req -> routeTunnelPayload(req.tunnelId(), req.payload());
+      case MatchmakingRequest.GameStarted req -> gameStartedNotify(req.gameSession());
+      case MatchmakingRequest.GameQuit req -> gameQuitNotify(req.nick());
+      case MatchmakingRequest.FreeQuitStop _ -> freeQuitStopNotify();
+      case MatchmakingRequest.GameLost _ -> gameLostNotify();
+      case MatchmakingRequest.GameWon _ -> gameWonNotify();
+      case MatchmakingRequest.UpdateGameStatus req ->
+          updateGameStatus(req.tick(), req.status().stream().mapToInt(Integer::intValue).toArray());
+    }
+  }
+
+  void handleError(IOException e) {
+    MatchmakingServer.getLogger().info(username + " logged out. Caused by: " + e.getMessage());
+    MatchmakingServer.getLogger().throwing("Client", "handleError", e);
+    close();
+  }
+
+  private void requestProfiles() {
+    if (!guest) {
+      send(
+          new MatchmakingResponse.UpdateProfileList(
+              Arrays.asList(DBInterface.getProfiles(username, revision)), DBInterface.getLastUsedProfile(username)));
+    }
+  }
+
+  private void setProfile(String nick) {
     closeProfile();
     if (!guest) {
-      if (nick != null) updateProfile(nick);
+      updateProfile(nick);
     } else {
       updateProfile(new Profile(username, 0, 0, 0, 0, revision));
     }
     if (active_profile != null) {
-      active_clients.put(active_profile.getNick().toLowerCase(), this);
+      server.putActiveClient(active_profile.getNick(), this);
       DBInterface.profileOnline(active_profile.getNick());
-      ChatRoom.joinStandardChatRoom(this);
+      server.joinStandardChatRoom(this);
     }
   }
 
-  @Override
-  public void createProfile(String nick) {
+  private void createProfile(String nick) {
     if (!guest) {
       Profile[] profiles = DBInterface.getProfiles(username, revision);
       if (profiles.length >= DBInterface.getSettingsInt("max_profiles")) {
-        client_interface.createProfileError(MatchmakingClientInterface.USERNAME_ERROR_TOO_MANY);
+        send(new MatchmakingResponse.CreateProfileError(MatchmakingError.USERNAME_TOO_MANY));
         return;
       }
-
       try {
         Authenticator.checkUsername(nick);
       } catch (InvalidUsernameException e) {
-        client_interface.createProfileError(e.getErrorCode());
+        send(new MatchmakingResponse.CreateProfileError(e.getError()));
         return;
       }
-
-      if (nick.toLowerCase().startsWith("guest")) {
-        client_interface.createProfileError(MatchmakingClientInterface.PROFILE_ERROR_GUEST);
+      if (nick.toLowerCase(Locale.ROOT).startsWith("guest")) {
+        send(new MatchmakingResponse.CreateProfileError(MatchmakingError.PROFILE_GUEST));
         return;
       }
-
       if (DBInterface.nickExists(nick)) {
-        client_interface.createProfileError(MatchmakingClientInterface.USERNAME_ERROR_ALREADY_EXISTS);
+        send(new MatchmakingResponse.CreateProfileError(MatchmakingError.USERNAME_ALREADY_EXISTS));
         return;
       }
-
       DBInterface.createProfile(username, nick);
-      client_interface.createProfileSuccess();
+      send(new MatchmakingResponse.CreateProfileSuccess());
     }
   }
 
-  @Override
-  public void logPriority(String other_nick, int priority) {
-    if (current_session != null && active_profile != null && active_clients.get(other_nick.toLowerCase()) != null) {
+  private void logPriority(String other_nick, int priority) {
+    if (current_session != null && active_profile != null && server.getActiveClient(other_nick) != null) {
       DBInterface.logPriority(current_session.getDatabaseID(), active_profile.getNick(), other_nick, priority);
     }
   }
 
-  @Override
-  public void deleteProfile(String nick) {
+  private void deleteProfile(String nick) {
     if (!guest) {
       DBInterface.deleteProfile(username, nick);
     }
   }
 
-  public void updateProfile() {
-    if (!guest) {
-      if (active_profile != null) updateProfile(active_profile.getNick());
+  void updateProfile() {
+    if (!guest && active_profile != null) {
+      updateProfile(active_profile.getNick());
     }
   }
 
@@ -165,69 +195,73 @@ public final class Client implements MatchmakingServerInterface, ConnectionInter
 
   private void updateProfile(Profile profile) {
     active_profile = profile;
-    client_interface.updateProfile(active_profile);
+    send(new MatchmakingResponse.UpdateProfile(active_profile));
   }
 
-  public @Nullable Profile getProfile() {
+  @Nullable Profile getProfile() {
     return active_profile;
   }
 
-  @Override
-  public void freeQuitStopNotify() {
-    if (getGameSession() == null) return;
-    getGameSession().freeQuitStop();
+  private void freeQuitStopNotify() {
+    if (current_session != null) {
+      current_session.freeQuitStop();
+    }
   }
 
-  @Override
-  public void updateGameStatus(int tick, int[] status) {
-    if (getGameSession() == null || status == null || tick < 0) return;
-    getGameSession().updateGameStatus(tick, status);
+  private void updateGameStatus(int tick, int[] status) {
+    if (current_session != null && tick >= 0) {
+      current_session.updateGameStatus(tick, status);
+    }
   }
 
-  @Override
-  public void gameQuitNotify(String nick) {
-    if (getGameSession() == null) return;
-
-    Client client = (Client) active_clients.get(nick.toLowerCase());
-    if (client == null) return;
-
+  private void gameQuitNotify(String nick) {
+    if (current_session == null) {
+      return;
+    }
+    Client client = server.getActiveClient(nick);
+    if (client == null) {
+      return;
+    }
     if (client == this) {
-      getGameSession().gameQuit(server, this);
+      current_session.gameQuit(server, this);
       setGameSession(null);
-    } else getGameSession().participantQuit(server, client);
+    } else {
+      current_session.participantQuit(server, client);
+    }
   }
 
-  @Override
-  public void gameLostNotify() {
-    if (getGameSession() == null) return;
-    getGameSession().gameLost(server, this);
+  private void gameLostNotify() {
+    if (current_session == null) {
+      return;
+    }
+    current_session.gameLost(server, this);
     setGameSession(null);
   }
 
-  @Override
-  public void gameWonNotify() {
-    if (getGameSession() == null) return;
-    client_interface.gameWonAck();
-    getGameSession().gameWon(server, this);
+  private void gameWonNotify() {
+    if (current_session == null) {
+      return;
+    }
+    send(new MatchmakingResponse.GameWonAck());
+    current_session.gameWon(server, this);
     setGameSession(null);
   }
 
-  @Override
-  public void gameStartedNotify(GameSession game_session) {
-    if (game_session == null || game_session.getParticipants() == null || game_session.getParticipants().length == 0) {
+  private void gameStartedNotify(GameSession game_session) {
+    if (game_session.getParticipants().length == 0) {
       MatchmakingServer.getLogger().warning("Invalid GameSession received from " + getUsername());
       return;
     }
     Participant[] participants = game_session.getParticipants();
     int database_id = -1;
     for (int i = 0; i < participants.length; i++) {
-      Client client = server.getClientFromID(participants[i].getMatchID());
+      Client client = server.getClientFromID(participants[i].matchId());
       if (client == null) {
         MatchmakingServer.getLogger().warning("Invalid participant in GameSession from " + getUsername());
         break;
       }
       Profile p = client.getProfile();
-      if (p == null || !p.getNick().equals(participants[i].getNick())) {
+      if (p == null || !p.getNick().equals(participants[i].nick())) {
         MatchmakingServer.getLogger()
             .warning(
                 "Invalid nickparticipant in GameSession from "
@@ -237,11 +271,11 @@ public final class Client implements MatchmakingServerInterface, ConnectionInter
                     + " has given wrong nick");
         break;
       }
-      if (i == 0) database_id = client.getCurrentGame().getDatabaseID();
-      // Check if one of the others already established the session
+      if (i == 0 && client.getCurrentGameId() != -1) {
+        database_id = client.getCurrentGameId();
+      }
       TimestampedGameSession client_session = client.getGameSession();
       if (client_session != null && client_session.getSession().getID() == game_session.getID()) {
-        // If the session ids match, it must be the same game
         if (!client_session.getSession().equals(game_session)) {
           MatchmakingServer.getLogger()
               .warning("GameSession from " + getUsername() + " does not match the one from " + client.getUsername());
@@ -279,166 +313,146 @@ public final class Client implements MatchmakingServerInterface, ConnectionInter
     }
   }
 
-  private void setGameSession(TimestampedGameSession t) {
-    if (t != null && current_session != null) gameLostNotify();
+  private void setGameSession(@Nullable TimestampedGameSession t) {
+    if (t != null && current_session != null) {
+      gameLostNotify();
+    }
     current_session = t;
-
-    int database_id = -1;
-    if (t != null) database_id = t.getDatabaseID();
-    DBInterface.profileSetGame(active_profile.getNick(), database_id);
-    if (current_room != null) current_room.sendUsers();
-  }
-
-  private TimestampedGameSession getGameSession() {
-    return current_session;
-  }
-
-  public boolean isPlaying() {
-    return current_session != null;
-  }
-
-  @Override
-  public void handle(Object sender, ARMIEvent event) {
-    try {
-      event.execute(interface_methods, this);
-    } catch (IllegalARMIEventException e) {
-      error(e);
+    int database_id = t != null ? t.getDatabaseID() : -1;
+    if (active_profile != null) {
+      DBInterface.profileSetGame(active_profile.getNick(), database_id);
+    }
+    if (current_room != null) {
+      current_room.sendUsers();
     }
   }
 
-  public String getUsername() {
+  private @Nullable TimestampedGameSession getGameSession() {
+    return current_session;
+  }
+
+  boolean isPlaying() {
+    return current_session != null;
+  }
+
+  String getUsername() {
     return username;
   }
 
-  @Override
-  public void error(AbstractConnection conn, IOException e) {
-    error(e);
-  }
-
-  private void error(Exception e) {
-    MatchmakingServer.getLogger().info(username + " logged out. Caused by: " + e.getMessage());
-    MatchmakingServer.getLogger().throwing("Client", "error", e);
-    close();
-  }
-
-  @Override
-  public void connected(AbstractConnection conn) {}
-
-  public int getHostID() {
+  int getHostID() {
     return host_id;
   }
 
-  private Game getCurrentGame() {
+  private @Nullable Game getCurrentGame() {
     return current_game;
   }
 
-  public InetAddress getRemoteAddress() {
-    return remote_address;
+  private int getCurrentGameId() {
+    return current_game_id;
   }
 
   private int getRevision() {
     return revision;
   }
 
-  @Override
-  public void requestList(int type, int update_key) {
-    if (update_key != this.update_key) {
-      client_interface.updateComplete(this.update_key);
+  private void requestList(MatchmakingListType listType, int updateKey) {
+    if (updateKey != this.update_key) {
+      send(new MatchmakingResponse.UpdateComplete(this.update_key));
       return;
     }
-    client_interface.updateStart(type);
-    Iterator<?> it;
-    int chunk_index = 0;
-    switch (type) {
-      case TYPE_GAME:
-        it = game_hosts.iterator();
-        GameHost[] game_hosts_chunk = new GameHost[CHUNK_SIZE];
-        while (it.hasNext()) {
-          Client client = (Client) it.next();
+    send(new MatchmakingResponse.UpdateStart(listType));
+    switch (listType) {
+      case GAME -> {
+        List<GameHost> chunk = new ArrayList<>(CHUNK_SIZE);
+        for (Client client : server.getGameHosts()) {
           Game game = client.getCurrentGame();
-          int host_id = client.getHostID();
-          int game_revision = client.getRevision();
-          game_hosts_chunk[chunk_index++] = new GameHost(game, host_id, game_revision);
-          if (chunk_index == game_hosts_chunk.length) {
-            client_interface.updateList(type, game_hosts_chunk);
-            chunk_index = 0;
+          if (game != null) {
+            try {
+              chunk.add(new GameHost(GAME_CODEC.encodePayload(game), client.getHostID(), client.getRevision()));
+            } catch (IOException e) {
+              MatchmakingServer.getLogger().log(Level.WARNING, "Failed to encode game " + game.name(), e);
+              continue;
+            }
+            if (chunk.size() == CHUNK_SIZE) {
+              send(new MatchmakingResponse.UpdateGameList(chunk));
+              chunk.clear();
+            }
           }
         }
-        if (chunk_index > 0) {
-          GameHost[] capped_game_hosts_chunk = new GameHost[chunk_index];
-          for (int i = 0; i < capped_game_hosts_chunk.length; i++) capped_game_hosts_chunk[i] = game_hosts_chunk[i];
-          client_interface.updateList(type, capped_game_hosts_chunk);
+        if (!chunk.isEmpty()) {
+          send(new MatchmakingResponse.UpdateGameList(chunk));
         }
-        break;
-      case TYPE_CHAT_ROOM_LIST:
-        it = ChatRoom.getChatRooms().values().iterator();
-        ChatRoomEntry[] chat_rooms_chunk = new ChatRoomEntry[CHUNK_SIZE];
-        while (it.hasNext()) {
-          ChatRoom chat_room = (ChatRoom) it.next();
-          chat_rooms_chunk[chunk_index++] = new ChatRoomEntry(chat_room.getName(), chat_room.getUsers().size());
-          if (chunk_index == chat_rooms_chunk.length) {
-            client_interface.updateList(type, chat_rooms_chunk);
-            chunk_index = 0;
+      }
+      case CHAT_ROOM_LIST -> {
+        List<ChatRoomEntry> chunk = new ArrayList<>(CHUNK_SIZE);
+        for (ChatRoom chatRoom : server.getChatRooms().values()) {
+          chunk.add(new ChatRoomEntry(chatRoom.getName(), chatRoom.getUsers().size()));
+          if (chunk.size() == CHUNK_SIZE) {
+            send(new MatchmakingResponse.UpdateChatRoomList(chunk));
+            chunk.clear();
           }
         }
-        if (chunk_index > 0) {
-          ChatRoomEntry[] capped_chat_rooms_chunk = new ChatRoomEntry[chunk_index];
-          for (int i = 0; i < capped_chat_rooms_chunk.length; i++) capped_chat_rooms_chunk[i] = chat_rooms_chunk[i];
-          client_interface.updateList(type, capped_chat_rooms_chunk);
+        if (!chunk.isEmpty()) {
+          send(new MatchmakingResponse.UpdateChatRoomList(chunk));
         }
-        break;
-      case TYPE_RANKING_LIST:
+      }
+      case RANKING_LIST -> {
         RankingEntry[] all = DBInterface.getTopRankings(50);
-        RankingEntry[] ranking_chunk = new RankingEntry[CHUNK_SIZE];
-        for (int i = 0; i < all.length; i++) {
-          ranking_chunk[chunk_index++] = all[i];
-          if (chunk_index == ranking_chunk.length) {
-            client_interface.updateList(type, ranking_chunk);
-            chunk_index = 0;
+        List<RankingEntry> chunk = new ArrayList<>(CHUNK_SIZE);
+        for (RankingEntry entry : all) {
+          chunk.add(entry);
+          if (chunk.size() == CHUNK_SIZE) {
+            send(new MatchmakingResponse.UpdateRankingList(chunk));
+            chunk.clear();
           }
         }
-        if (chunk_index > 0) {
-          RankingEntry[] capped_ranking_chunk = new RankingEntry[chunk_index];
-          for (int i = 0; i < capped_ranking_chunk.length; i++) capped_ranking_chunk[i] = ranking_chunk[i];
-          client_interface.updateList(type, capped_ranking_chunk);
+        if (!chunk.isEmpty()) {
+          send(new MatchmakingResponse.UpdateRankingList(chunk));
         }
-        break;
-      default:
-        MatchmakingServer.getLogger().warning("Unexpected type requested");
-        break;
+      }
     }
     this.update_key = random.nextInt();
-    client_interface.updateComplete(this.update_key);
+    send(new MatchmakingResponse.UpdateComplete(this.update_key));
   }
 
-  @Override
-  public void closeTunnel(HostSequenceID address_to) {
-    Client client = (Client) tunnels.remove(address_to);
-    if (client != null) client.tunnelClosed(address_to);
-  }
-
-  @Override
-  public void openTunnel(int address_to, int seq) {
-    HostSequenceID host_seq_id = new HostSequenceID(getHostID(), seq);
-    Client client = server.getClientFromID(address_to);
-    tunnels.put(host_seq_id, client);
+  private void closeTunnel(HostSequenceID addressTo) {
+    Client client = tunnels.remove(addressTo);
     if (client != null) {
-      client.tunnelOpened(host_seq_id, remote_address, local_remote_address, active_profile, this);
-    } else tunnelClosed(host_seq_id);
-  }
-
-  private void tunnelClosed(HostSequenceID address_from) {
-    if (tunnels.remove(address_from) != null) client_interface.tunnelClosed(address_from);
-  }
-
-  public void close() {
-    Iterator<HostSequenceID> it = tunnels.keySet().iterator();
-    while (it.hasNext()) {
-      HostSequenceID tunnel_address = it.next();
-      Client client = tunnels.get(tunnel_address);
-      if (client != null && client != this) client.tunnelClosed(tunnel_address);
+      client.tunnelClosed(addressTo);
     }
-    conn.close();
+  }
+
+  private void openTunnel(int addressTo, int seq) {
+    HostSequenceID hostSeqId = new HostSequenceID(getHostID(), seq);
+    Client client = server.getClientFromID(addressTo);
+    Profile profile = active_profile;
+    if (client != null && profile != null) {
+      tunnels.put(hostSeqId, client);
+      client.tunnelOpened(hostSeqId, remote_address, local_remote_address, profile, this);
+    } else {
+      send(new MatchmakingResponse.TunnelClosed(hostSeqId));
+    }
+  }
+
+  private void tunnelClosed(HostSequenceID addressFrom) {
+    if (tunnels.remove(addressFrom) != null) {
+      send(new MatchmakingResponse.TunnelClosed(addressFrom));
+    }
+  }
+
+  void close() {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    for (Map.Entry<HostSequenceID, Client> entry : List.copyOf(tunnels.entrySet())) {
+      Client client = entry.getValue();
+      if (client != this) {
+        client.tunnelClosed(entry.getKey());
+      }
+    }
+    tunnels.clear();
+    channel.close();
     closeProfile();
     server.logoutClient(this);
   }
@@ -448,153 +462,155 @@ public final class Client implements MatchmakingServerInterface, ConnectionInter
     leaveRoom();
     unregisterGame();
     if (active_profile != null) {
-      active_clients.remove(active_profile.getNick().toLowerCase());
+      server.removeActiveClient(active_profile.getNick());
       DBInterface.profileOffline(active_profile.getNick());
       active_profile = null;
     }
   }
 
   private void tunnelOpened(
-      HostSequenceID address_to,
-      InetAddress inet_address_to,
-      InetAddress local_inet_address_to,
+      HostSequenceID addressTo,
+      InetAddress inetAddressTo,
+      String localInetAddressTo,
       Profile profile,
-      Client remote_client) {
-    tunnels.put(address_to, remote_client);
-    client_interface.tunnelOpened(address_to, inet_address_to, local_inet_address_to, profile);
+      Client remoteClient) {
+    tunnels.put(addressTo, remoteClient);
+    send(new MatchmakingResponse.TunnelOpened(addressTo, inetAddressTo.getHostAddress(), localInetAddressTo, profile));
   }
 
-  private void receiveRoutedEvent(HostSequenceID address, ARMIEvent event) {
-    client_interface.receiveRoutedEvent(address, event);
+  private void receiveTunnelPayload(HostSequenceID address, SerdePayload payload) {
+    send(new MatchmakingResponse.ReceiveTunnelPayload(address, payload));
   }
 
-  @Override
-  public void setMulticast(HostSequenceID[] addresses) {
-    this.multicast_addresses = addresses;
-  }
-
-  @Override
-  public void multicastEvent(ARMIEvent event) {
-    for (int i = 0; i < multicast_addresses.length; i++) routeEvent(multicast_addresses[i], event);
-  }
-
-  @Override
-  public void routeEvent(HostSequenceID address_to, ARMIEvent event) {
-    Client client = (Client) tunnels.get(address_to);
+  private void routeTunnelPayload(HostSequenceID addressTo, SerdePayload payload) {
+    Client client = tunnels.get(addressTo);
     if (client != null) {
-      client.receiveRoutedEvent(address_to, event);
-    } else tunnelClosed(address_to);
+      client.receiveTunnelPayload(addressTo, payload);
+    } else {
+      tunnelClosed(addressTo);
+    }
   }
 
-  private void tunnelAccepted(HostSequenceID host_seq) {
-    client_interface.tunnelAccepted(host_seq);
+  private void tunnelAccepted(HostSequenceID hostSeq) {
+    send(new MatchmakingResponse.TunnelAccepted(hostSeq));
   }
 
-  @Override
-  public void acceptTunnel(HostSequenceID address_to) {
-    Client client = (Client) tunnels.get(address_to);
+  private void acceptTunnel(HostSequenceID addressTo) {
+    Client client = tunnels.get(addressTo);
     if (client != null) {
-      client.tunnelAccepted(address_to);
-    } else tunnelClosed(address_to);
+      client.tunnelAccepted(addressTo);
+    } else {
+      tunnelClosed(addressTo);
+    }
   }
 
-  @Override
-  public void registerGame(@Nullable Game game) {
-    if (game != null && game.isValid() && getProfile() != null) {
+  private void registerGame(SerdePayload payload) {
+    Game game;
+    try {
+      game = GAME_CODEC.decodePayload(payload);
+    } catch (IOException e) {
+      MatchmakingServer.getLogger().log(Level.WARNING, "Rejected undecodable game from " + getUsername(), e);
+      return;
+    }
+    if (active_profile != null) {
       current_game = game;
-      game_hosts.add(this);
-      MatchmakingServer.getLogger().info("Game registered, name = " + current_game.getName());
-      DBInterface.createGame(game, getProfile().getNick());
+      server.registerGameHost(this);
+      MatchmakingServer.getLogger().info("Game registered, name = " + current_game.name());
+      current_game_id = DBInterface.createGame(game, active_profile.getNick());
 
       if (current_room != null) {
-        String formatted_message =
-            getProfile().getNick() + " has created a game called \"" + current_game.getName() + "\".";
-        server.getChatLogger().info(formatted_message);
-        current_room.sendMessage("Server", formatted_message);
+        String formattedMessage =
+            active_profile.getNick() + " has created a game called \"" + current_game.name() + "\".";
+        server.getChatLogger().info(formattedMessage);
+        current_room.sendMessage("Server", formattedMessage);
       }
     }
   }
 
-  @Override
-  public void unregisterGame() {
-    if (game_hosts.contains(this)) {
-      MatchmakingServer.getLogger().info("Game unregistered, name = " + current_game.getName());
-      game_hosts.remove(this);
-      DBInterface.dropGame(getProfile().getNick());
+  private void unregisterGame() {
+    if (server.unregisterGameHost(this)) {
+      if (current_game != null) {
+        MatchmakingServer.getLogger().info("Game unregistered, name = " + current_game.name());
+      }
+      current_game = null;
+      current_game_id = -1;
+      if (active_profile != null) {
+        DBInterface.dropGame(active_profile.getNick());
+      }
     }
   }
 
-  public MatchmakingClientInterface getClientInterface() {
-    return client_interface;
-  }
-
-  @Override
-  public void joinRoom(String room_name) {
-    if (getProfile() != null) {
+  void joinRoom(String room_name) {
+    if (active_profile != null) {
       if (current_room == null && ChatRoom.isNameValid(room_name)) {
-        ChatRoom room = ChatRoom.getChatRoom(room_name);
+        ChatRoom room = server.getOrCreateChatRoom(room_name);
         if (room.join(this)) {
-          MatchmakingServer.getLogger().info(getProfile().getNick() + " joined chat room, name = " + room.getName());
+          MatchmakingServer.getLogger().info(active_profile.getNick() + " joined chat room, name = " + room.getName());
           current_room = room;
-          client_interface.joiningChatRoom(current_room.getName());
-          client_interface.receiveChatRoomMessage(
-              "Server",
-              "Welcome to the Tribal Trouble multiplayer server. Please keep a proper tone while playing online: All activity in the chatrooms and the game is logged and any abusive behavior will result in the immediate banning from the multiplayer server at Oddlabs' discretion.");
+          send(new MatchmakingResponse.JoiningChatRoom(current_room.getName()));
+          send(
+              new MatchmakingResponse.ChatRoomMessage(
+                  "Server",
+                  "Welcome to the Tribal Trouble multiplayer server. Please keep a proper tone while playing online: All activity in the chatrooms and the game is logged and any abusive behavior will result in the immediate banning from the multiplayer server at Oddlabs' discretion."));
         } else {
-          client_interface.error(MatchmakingClientInterface.CHAT_ERROR_TOO_MANY_USERS);
+          send(new MatchmakingResponse.ErrorResponse(MatchmakingError.CHAT_TOO_MANY_USERS));
         }
       } else {
-        client_interface.error(MatchmakingClientInterface.CHAT_ERROR_INVALID_NAME);
+        send(new MatchmakingResponse.ErrorResponse(MatchmakingError.CHAT_INVALID_NAME));
       }
     }
   }
 
-  @Override
-  public void sendPrivateMessage(String nick, String msg) {
-    if (nick == null || msg == null) return;
-    if (getProfile() != null) {
+  private void sendPrivateMessage(String nick, String msg) {
+    if (active_profile != null) {
       if (guest) {
-        client_interface.receivePrivateMessage("Server", "Sorry, only registered users are able to chat.");
+        send(new MatchmakingResponse.PrivateMessage("Server", "Sorry, only registered users are able to chat."));
         return;
       }
-      Client client = (Client) active_clients.get(nick.toLowerCase());
+      Client client = server.getActiveClient(nick);
       if (client != null) {
-        server.getChatLogger().info("To " + nick + ": " + formatChat(msg));
-        client.getClientInterface().receivePrivateMessage(getProfile().getNick(), msg);
-        if (client != this) getClientInterface().receivePrivateMessage(getProfile().getNick(), msg);
-      } else getClientInterface().error(MatchmakingClientInterface.CHAT_ERROR_NO_SUCH_NICK);
+        server.getChatLogger().info("To " + nick + ": " + formatChat(active_profile.getNick(), msg));
+        client.send(new MatchmakingResponse.PrivateMessage(active_profile.getNick(), msg));
+        if (client != this) {
+          send(new MatchmakingResponse.PrivateMessage(active_profile.getNick(), msg));
+        }
+      } else {
+        send(new MatchmakingResponse.ErrorResponse(MatchmakingError.CHAT_NO_SUCH_NICK));
+      }
     }
   }
 
-  @Override
-  public void requestInfo(String nick) {
-    Client client = (Client) active_clients.get(nick.toLowerCase());
+  private void requestInfo(String nick) {
+    Client client = server.getActiveClient(nick);
     if (client != null) {
       Profile profile = client.getProfile();
-      if (profile != null) getClientInterface().receiveInfo(profile);
-      else getClientInterface().error(MatchmakingClientInterface.CHAT_ERROR_NO_SUCH_NICK);
+      if (profile != null) {
+        send(new MatchmakingResponse.ReceiveInfo(profile));
+      } else {
+        send(new MatchmakingResponse.ErrorResponse(MatchmakingError.CHAT_NO_SUCH_NICK));
+      }
+    } else {
+      send(new MatchmakingResponse.ErrorResponse(MatchmakingError.CHAT_NO_SUCH_NICK));
     }
   }
 
-  private String formatChat(String message) {
-    return "<" + getProfile().getNick() + "> " + message;
+  private static String formatChat(String nick, String message) {
+    return "<" + nick + "> " + message;
   }
 
-  @Override
-  public void sendMessageToRoom(String msg) {
-    if (current_room != null) {
+  private void sendMessageToRoom(String msg) {
+    if (current_room != null && active_profile != null) {
       if (guest) {
-        client_interface.receivePrivateMessage("Server", "Sorry, only registered users are able to chat.");
+        send(new MatchmakingResponse.PrivateMessage("Server", "Sorry, only registered users are able to chat."));
         return;
       }
-      String formatted_message = formatChat(msg);
-      server.getChatLogger().info(formatted_message);
-      current_room.sendMessage(getProfile().getNick(), msg);
+      String formattedMessage = formatChat(active_profile.getNick(), msg);
+      server.getChatLogger().info(formattedMessage);
+      current_room.sendMessage(active_profile.getNick(), msg);
     }
   }
 
-  @Override
-  public void leaveRoom() {
+  private void leaveRoom() {
     if (current_room != null) {
       current_room.leave(this);
       current_room = null;

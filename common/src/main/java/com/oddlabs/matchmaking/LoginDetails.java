@@ -1,37 +1,21 @@
 package com.oddlabs.matchmaking;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.oddlabs.util.Utils;
-import java.io.Serial;
-import java.io.Serializable;
-import org.jspecify.annotations.Nullable;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.Objects;
 
-public final class LoginDetails implements Serializable {
-  @Serial private static final long serialVersionUID = 1;
-
+/// Registration details supplied when creating a new matchmaking account.
+@Serdeable
+public record LoginDetails(String email) {
   public static final int MAX_EMAIL_LENGTH = 60;
 
-  private final String email;
-
-  public LoginDetails(String email) {
-    this.email = email;
+  public LoginDetails {
+    Objects.requireNonNull(email, "email");
   }
 
-  @Override
-  public boolean equals(@Nullable Object other) {
-    if (!(other instanceof LoginDetails other_login)) return false;
-    return other_login.getEmail().equals(email);
-  }
-
-  @Override
-  public int hashCode() {
-    return email.hashCode();
-  }
-
+  @JsonIgnore
   public boolean isValid() {
-    return email != null && email.length() <= MAX_EMAIL_LENGTH && Utils.EMAIL_PATTERN.matcher(email).matches();
-  }
-
-  public String getEmail() {
-    return email;
+    return email.length() <= MAX_EMAIL_LENGTH && Utils.EMAIL_PATTERN.matcher(email).matches();
   }
 }

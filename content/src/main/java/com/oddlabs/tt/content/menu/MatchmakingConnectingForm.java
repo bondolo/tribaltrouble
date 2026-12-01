@@ -2,10 +2,13 @@ package com.oddlabs.tt.content.menu;
 
 import static com.oddlabs.tt.gui.Placement.BOTTOM_MID;
 
+import com.oddlabs.matchmaking.ChatRoomEntry;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
-import com.oddlabs.matchmaking.MatchmakingClientInterface;
+import com.oddlabs.matchmaking.MatchmakingError;
+import com.oddlabs.matchmaking.MatchmakingListType;
 import com.oddlabs.matchmaking.Profile;
+import com.oddlabs.matchmaking.RankingEntry;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.gui.CancelButton;
@@ -15,7 +18,9 @@ import com.oddlabs.tt.gui.HorizButton;
 import com.oddlabs.tt.gui.Label;
 import com.oddlabs.tt.gui.MessageForm;
 import com.oddlabs.tt.net.ChatRoomInfo;
+import com.oddlabs.tt.net.HostedGame;
 import com.oddlabs.tt.net.MatchmakingListener;
+import java.util.List;
 import java.util.ResourceBundle;
 import org.jspecify.annotations.Nullable;
 
@@ -56,12 +61,22 @@ public final class MatchmakingConnectingForm extends Form implements Matchmaking
   }
 
   @Override
-  public void clearList(int type) {
+  public void clearList(MatchmakingListType listType) {
     assert false;
   }
 
   @Override
-  public void receivedList(int type, Object[] names) {
+  public void receivedGameList(List<HostedGame> games) {
+    assert false;
+  }
+
+  @Override
+  public void receivedChatRoomList(List<ChatRoomEntry> chatRooms) {
+    assert false;
+  }
+
+  @Override
+  public void receivedRankingList(List<RankingEntry> rankings) {
     assert false;
   }
 
@@ -76,7 +91,7 @@ public final class MatchmakingConnectingForm extends Form implements Matchmaking
   }
 
   @Override
-  public void receivedProfiles(Profile[] profiles, String last_nick) {
+  public void receivedProfiles(List<Profile> profiles, @Nullable String last_nick) {
     assert false;
   }
 
@@ -93,20 +108,19 @@ public final class MatchmakingConnectingForm extends Form implements Matchmaking
   }
 
   @Override
-  public void loginError(int error_code) {
+  public void loginError(MatchmakingError error) {
     remove();
     String error_message =
-        switch (error_code) {
-          case MatchmakingClientInterface.USERNAME_ERROR_TOO_MANY -> i18n("username_error_too_many");
-          case MatchmakingClientInterface.USER_ERROR_VERSION_TOO_OLD -> i18n("user_error_version_too_old");
-          case MatchmakingClientInterface.USER_ERROR_NO_SUCH_USER -> i18n("user_error_no_such_user");
-          case MatchmakingClientInterface.USER_ERROR_INVALID_EMAIL -> i18n("user_error_invalid_email");
-          case MatchmakingClientInterface.USERNAME_ERROR_ALREADY_EXISTS -> i18n("username_error_already_exists");
-          case MatchmakingClientInterface.USERNAME_ERROR_INVALID_CHARACTERS ->
-              i18n("username_error_invalid_characters");
-          case MatchmakingClientInterface.USERNAME_ERROR_TOO_LONG -> i18n("username_error_too_long");
-          case MatchmakingClientInterface.USERNAME_ERROR_TOO_SHORT -> i18n("username_error_too_short");
-          default -> throw new IllegalArgumentException("Unknown error code: " + error_code);
+        switch (error) {
+          case USERNAME_TOO_MANY -> i18n("username_error_too_many");
+          case USER_VERSION_TOO_OLD -> i18n("user_error_version_too_old");
+          case USER_NO_SUCH_USER -> i18n("user_error_no_such_user");
+          case USER_INVALID_EMAIL -> i18n("user_error_invalid_email");
+          case USERNAME_ALREADY_EXISTS -> i18n("username_error_already_exists");
+          case USERNAME_INVALID_CHARACTERS -> i18n("username_error_invalid_characters");
+          case USERNAME_TOO_LONG -> i18n("username_error_too_long");
+          case USERNAME_TOO_SHORT -> i18n("username_error_too_short");
+          default -> throw new IllegalArgumentException("Unexpected login error: " + error);
         };
     gui_root.addModalForm(new MessageForm(gui_root, error_message));
   }

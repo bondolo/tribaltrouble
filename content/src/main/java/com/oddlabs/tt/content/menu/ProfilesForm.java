@@ -22,6 +22,7 @@ import com.oddlabs.tt.gui.event.MouseClickListener;
 import com.oddlabs.tt.gui.event.RowListener;
 import java.util.List;
 import java.util.ResourceBundle;
+import org.jspecify.annotations.Nullable;
 
 /// Form displaying the list of available player profiles and management actions.
 public final class ProfilesForm extends Form {
@@ -118,7 +119,7 @@ public final class ProfilesForm extends Form {
     main_menu.getPeer().getNetwork().getMatchmakingClient().close();
   }
 
-  public void receivedProfiles(Profile[] profiles, String last_nick) {
+  public void receivedProfiles(List<Profile> profiles, @Nullable String last_nick) {
     profile_list_box.clear();
     Row<String, Label> selected_row = null;
     var font = getSkin().getMultiColumnComboBoxData().font();
@@ -134,7 +135,7 @@ public final class ProfilesForm extends Form {
                   new IntegerLabel(p.getInvalid(), font)),
               p.getNick());
       profile_list_box.addRow(row);
-      if (p.getNick().equalsIgnoreCase(last_nick)) selected_row = row;
+      if (last_nick != null && p.getNick().equalsIgnoreCase(last_nick)) selected_row = row;
     }
     if (selected_row != null) profile_list_box.selectRow(selected_row);
   }

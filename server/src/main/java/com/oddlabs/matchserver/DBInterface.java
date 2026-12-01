@@ -1,12 +1,12 @@
 package com.oddlabs.matchserver;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.matchmaking.GameSession;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.Participant;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.util.CryptUtils;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -46,9 +46,9 @@ public final class DBInterface {
       PreparedStatement stmt =
           DBUtils.createStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)");
       try {
-        stmt.setString(1, login.getUsername());
-        stmt.setString(2, login_details.getEmail());
-        stmt.setString(3, CryptUtils.digest(login.getPasswordDigest()));
+        stmt.setString(1, login.username());
+        stmt.setString(2, login_details.email());
+        stmt.setString(3, CryptUtils.digest(login.passwordDigest()));
         int row_count = stmt.executeUpdate();
         assert row_count == 1;
       } finally {
@@ -476,7 +476,7 @@ public final class DBInterface {
     }
   }
 
-  public static void createGame(Game game, String nick) {
+  public static int createGame(Game game, String nick) {
     try {
       PreparedStatement stmt =
           DBUtils.createStatement(
@@ -485,15 +485,15 @@ public final class DBInterface {
       try {
         stmt.setString(1, nick);
         stmt.setTimestamp(2, new Timestamp(System.currentTimeMillis()));
-        stmt.setString(3, game.getName());
-        if (game.isRated()) stmt.setString(4, "Y");
+        stmt.setString(3, game.name());
+        if (game.rated()) stmt.setString(4, "Y");
         else stmt.setString(4, "N");
-        stmt.setString(5, "" + game.getGamespeed());
-        stmt.setString(6, "" + (game.getSize() + 1));
-        stmt.setInt(7, game.getHills());
-        stmt.setInt(8, game.getTrees());
-        stmt.setInt(9, game.getSupplies());
-        stmt.setString(10, game.getMapcode());
+        stmt.setInt(5, game.gamespeed().ordinal());
+        stmt.setInt(6, game.size().ordinal() + 1);
+        stmt.setInt(7, game.hills());
+        stmt.setInt(8, game.trees());
+        stmt.setInt(9, game.supplies());
+        stmt.setString(10, game.mapcode());
         stmt.setString(11, "created");
 
         int row_count = stmt.executeUpdate();
@@ -502,7 +502,7 @@ public final class DBInterface {
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createGame", e);
-      return;
+      return -1;
     }
     try {
       PreparedStatement stmt = DBUtils.createStatement("SELECT id FROM games WHERE player1_name = ? AND status = ?");
@@ -512,8 +512,7 @@ public final class DBInterface {
         ResultSet result = stmt.executeQuery();
         try {
           result.next();
-          int id = result.getInt("id");
-          game.setDatabaseID(id);
+          return result.getInt("id");
         } finally {
           result.close();
         }
@@ -522,7 +521,7 @@ public final class DBInterface {
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createGame", e);
-      return;
+      return -1;
     }
   }
 
@@ -580,7 +579,7 @@ public final class DBInterface {
         int index = 1;
         for (int i = 0; i < participants.length; i++) {
           String nick = "Unknown";
-          Client client = server.getClientFromID(participants[i].getMatchID());
+          Client client = server.getClientFromID(participants[i].matchId());
           if (client != null) {
             Profile profile = client.getProfile();
             if (profile != null) {
@@ -588,10 +587,10 @@ public final class DBInterface {
             }
           }
           stmt.setString(index++, nick);
-          if (participants[i].getRace() == 0) stmt.setString(index++, "N");
+          if (participants[i].faction() == 0) stmt.setString(index++, "N");
           else stmt.setString(index++, "V");
 
-          stmt.setInt(index++, participants[i].getTeam());
+          stmt.setInt(index++, participants[i].team());
         }
         stmt.setTimestamp(index++, new Timestamp(System.currentTimeMillis()));
         stmt.setString(index++, "started");

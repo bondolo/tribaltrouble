@@ -1,13 +1,16 @@
 package com.oddlabs.matchserver;
 
-public final class InvalidUsernameException extends Exception {
-  private final int error_code;
+import com.oddlabs.matchmaking.MatchmakingError;
 
-  public InvalidUsernameException(int error_code) {
-    this.error_code = error_code;
+/// Exception thrown when a requested username or profile nick violates matchmaking validation rules.
+final class InvalidUsernameException extends Exception {
+  private final MatchmakingError error;
+
+  InvalidUsernameException(MatchmakingError error) {
+    this.error = error;
   }
 
-  public int getErrorCode() {
-    return error_code;
+  MatchmakingError getError() {
+    return error;
   }
 }

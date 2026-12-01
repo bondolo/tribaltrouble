@@ -114,7 +114,7 @@ public final class Server implements ConnectionListenerInterface<InetAddress> {
       tunnelled_listener.close();
     }
     if (register_server && matchmaking_client != null && matchmaking_client.isConnected()) {
-      matchmaking_client.getInterface().unregisterGame();
+      matchmaking_client.unregisterGame();
     }
   }
 
@@ -289,21 +289,6 @@ public final class Server implements ConnectionListenerInterface<InetAddress> {
         IntStream.range(0, players.length).filter(i -> players[i].getType() == SlotType.OPEN).findFirst().orElse(-1);
   }
 
-  private static com.oddlabs.matchmaking.Game toLegacyGame(Game game) {
-    return new com.oddlabs.matchmaking.Game(
-        game.name(),
-        (byte) game.size().ordinal(),
-        (byte) game.terrainType().ordinal(),
-        game.hills(),
-        game.trees(),
-        game.supplies(),
-        game.rated(),
-        (byte) game.gamespeed().ordinal(),
-        game.mapcode(),
-        game.randomStartPos(),
-        game.maxUnitCount());
-  }
-
   @Override
   public void incomingConnection(ConnectionListener connectionListener, InetAddress remoteAddress) {
     logger.fine(() -> "Incoming host connection from " + remoteAddress);
@@ -322,7 +307,7 @@ public final class Server implements ConnectionListenerInterface<InetAddress> {
     if (register_server && matchmaking_client != null) {
       tunnelled_listener = new TunnelledConnectionListener(matchmaking_client, new TunnelListener());
       if (game != null) {
-        matchmaking_client.getInterface().registerGame(toLegacyGame(game));
+        matchmaking_client.registerGame(game);
       }
     }
     Profile profile = matchmaking_client != null ? matchmaking_client.getProfile() : null;
@@ -333,7 +318,7 @@ public final class Server implements ConnectionListenerInterface<InetAddress> {
     int rating = profile != null ? profile.getRating() : 0;
     Integer hostId =
         matchmaking_client != null && matchmaking_client.getLocalAddress() != null
-            ? matchmaking_client.getLocalAddress().getHostID()
+            ? matchmaking_client.getLocalAddress().hostId()
             : null;
     PlayerSlot playerSlot = initializeHumanSlot(availableSlot, name, rating, hostId);
     var channel = local_listener.acceptFramedConnection(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
@@ -363,7 +348,7 @@ public final class Server implements ConnectionListenerInterface<InetAddress> {
             availableSlot,
             identifier.profile().getNick(),
             identifier.profile().getRating(),
-            identifier.address().getHostID());
+            identifier.address().hostId());
     var channel = tunnelled_listener.accept(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
     acceptClientChannel(channel, playerSlot, availableSlot);
   }

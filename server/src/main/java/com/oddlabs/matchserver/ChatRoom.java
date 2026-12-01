@@ -1,65 +1,42 @@
 package com.oddlabs.matchserver;
 
 import com.oddlabs.matchmaking.ChatRoomUser;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
-import java.util.HashMap;
+import com.oddlabs.matchmaking.MatchmakingConstants;
+import com.oddlabs.matchmaking.MatchmakingResponse;
+import com.oddlabs.matchmaking.Profile;
+import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
-public final class ChatRoom {
-  private static final Map<String, ChatRoom> chat_rooms = new HashMap<>();
-
+/// Matchmaking chat room tracking active users and broadcasting membership and messages.
+final class ChatRoom {
+  private final MatchmakingServer server;
   private final Set<Client> users = new HashSet<>();
   private final String name;
 
-  public ChatRoom(String name) {
+  ChatRoom(MatchmakingServer server, String name) {
+    this.server = server;
     this.name = name;
   }
 
-  public static Map<String, ChatRoom> getChatRooms() {
-    return chat_rooms;
-  }
-
-  public static void joinStandardChatRoom(Client client) {
-    int room_postfix = 0;
-    while (true) {
-      room_postfix++;
-      ChatRoom room = getChatRoom("Chatroom" + room_postfix);
-      if (room.getUsers().size() > MatchmakingServerInterface.MAX_ROOM_USERS / 2) {
-        // skip room
-        continue;
-      }
-      client.joinRoom(room.getName());
-      return;
-    }
-  }
-
-  public static ChatRoom getChatRoom(String room_name) {
-    ChatRoom room = chat_rooms.get(room_name);
-    if (room == null) {
-      room = new ChatRoom(room_name);
-      chat_rooms.put(room_name, room);
-    }
-    return room;
-  }
-
-  public static boolean isNameValid(String name) {
-    return name != null
-        && name.length() <= MatchmakingServerInterface.MAX_ROOM_NAME_LENGTH
-        && name.length() >= MatchmakingServerInterface.MIN_ROOM_NAME_LENGTH
+  static boolean isNameValid(String name) {
+    return name.length() <= MatchmakingConstants.MAX_ROOM_NAME_LENGTH
+        && name.length() >= MatchmakingConstants.MIN_ROOM_NAME_LENGTH
         && areCharactersValid(name);
   }
 
   private static boolean areCharactersValid(String name) {
-    for (int i = 0; i < name.length(); i++)
-      if (MatchmakingServerInterface.ALLOWED_ROOM_CHARS.indexOf(name.charAt(i)) == -1) return false;
+    for (int i = 0; i < name.length(); i++) {
+      if (MatchmakingConstants.ALLOWED_ROOM_CHARS.indexOf(name.charAt(i)) == -1) {
+        return false;
+      }
+    }
     return true;
   }
 
-  public boolean join(Client client) {
-    if (users.size() >= MatchmakingServerInterface.MAX_ROOM_USERS) {
+  boolean join(Client client) {
+    if (users.size() >= MatchmakingConstants.MAX_ROOM_USERS) {
       return false;
     }
     users.add(client);
@@ -67,46 +44,42 @@ public final class ChatRoom {
     return true;
   }
 
-  public void sendUsers() {
-    Iterator<Client> it = users.iterator();
-    ChatRoomUser[] chat_room_users = new ChatRoomUser[users.size()];
-    int i = 0;
-    while (it.hasNext()) {
-      Client client = it.next();
-      chat_room_users[i] = new ChatRoomUser(client.getProfile().getNick(), client.isPlaying());
-      i++;
+  void sendUsers() {
+    List<ChatRoomUser> chatRoomUsers = new ArrayList<>(users.size());
+    for (Client client : users) {
+      Profile profile = client.getProfile();
+      if (profile != null) {
+        chatRoomUsers.add(new ChatRoomUser(profile.getNick(), client.isPlaying()));
+      }
     }
-    it = users.iterator();
-    while (it.hasNext()) {
-      Client client = it.next();
-      client.getClientInterface().receiveChatRoomUsers(chat_room_users);
+    MatchmakingResponse response = new MatchmakingResponse.ChatRoomUsers(chatRoomUsers);
+    for (Client client : users) {
+      client.send(response);
     }
   }
 
-  public void sendMessage(String msg, String owner) {
-    Iterator<Client> it = users.iterator();
-    while (it.hasNext()) {
-      Client client = it.next();
-      client.getClientInterface().receiveChatRoomMessage(msg, owner);
+  void sendMessage(String owner, String msg) {
+    MatchmakingResponse response = new MatchmakingResponse.ChatRoomMessage(owner, msg);
+    for (Client client : users) {
+      client.send(response);
     }
   }
 
-  public Set<Client> getUsers() {
+  Set<Client> getUsers() {
     return users;
   }
 
-  public void leave(Client client) {
-    if (users.contains(client)) {
-      users.remove(client);
-      if (users.size() == 0) {
-        chat_rooms.remove(getName());
+  void leave(Client client) {
+    if (users.remove(client)) {
+      if (users.isEmpty()) {
+        server.removeChatRoom(getName());
       } else {
         sendUsers();
       }
     }
   }
 
-  public String getName() {
+  String getName() {
     return name;
   }
 }

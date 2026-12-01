@@ -1,14 +1,13 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.net.ARMIEvent;
 import com.oddlabs.net.EncodedMessage;
 import com.oddlabs.net.HostSequenceID;
 import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.SerdeMessageCodec;
+import com.oddlabs.net.SerdePayload;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.ByteBuffer;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -64,11 +63,13 @@ final class TunnelledConnection<OUT, IN> implements MessageChannel<OUT, IN> {
     if (!open) {
       return;
     }
+    SerdePayload payload;
     try {
-      send(outCodec.encodeMessage(message));
+      payload = outCodec.encodePayload(message);
     } catch (IOException e) {
       throw new UncheckedIOException("Failed to encode outbound tunnel message", e);
     }
+    sendPayload(payload);
   }
 
   @Override
@@ -76,28 +77,29 @@ final class TunnelledConnection<OUT, IN> implements MessageChannel<OUT, IN> {
     if (!open) {
       return;
     }
-    byte[] bytes = encoded.toByteArray();
-    ByteBuffer buffer = ByteBuffer.allocate(1 + bytes.length);
-    buffer.put((byte) 0);
-    buffer.put(bytes);
-    buffer.flip();
-    matchmakingClient.routeTunnelEvent(address, ARMIEvent.read(buffer, (short) (1 + bytes.length)));
+    SerdePayload payload;
+    try {
+      payload = outCodec.toPayload(encoded);
+    } catch (IOException e) {
+      throw new UncheckedIOException("Failed to encode outbound tunnel message", e);
+    }
+    sendPayload(payload);
+  }
+
+  private void sendPayload(SerdePayload payload) {
+    matchmakingClient.sendTunnelPayload(address, payload);
     if (open && handler != null) {
       handler.writeBufferDrained(this);
     }
   }
 
-  void receiveEvent(ARMIEvent event) {
+  void receivePayload(SerdePayload payload) {
     if (!open) {
       return;
     }
-    ByteBuffer buffer = ByteBuffer.allocate(event.getEventSize());
-    event.write(buffer);
-    buffer.flip();
-    buffer.get();
     IN message;
     try {
-      message = inCodec.decode(buffer);
+      message = inCodec.decodePayload(payload);
     } catch (IOException e) {
       tunnelError(e);
       return;
@@ -105,10 +107,6 @@ final class TunnelledConnection<OUT, IN> implements MessageChannel<OUT, IN> {
     if (handler != null) {
       handler.handle(this, message);
     }
-  }
-
-  void connected() {
-    notifyConnected();
   }
 
   void notifyConnected() {

@@ -14,5 +14,6 @@ dependencies {
 
     testImplementation(testFixtures(project(":common")))
     testImplementation(testFixtures(project(":simulation")))
+    testImplementation(project(":server"))
     testRuntimeOnly(project(":assets"))
 }

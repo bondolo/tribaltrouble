@@ -159,9 +159,8 @@ public final class ChatPanel extends Panel implements ChatListener {
     playing_users_list_box.clear();
     var font = skin.getMultiColumnComboBoxData().font();
     for (ChatRoomUser user : info.users()) {
-      Row<ChatRoomUser, Label> row =
-          new Row<>(gui_root, List.of(new Label(user.getNick(), font, user_list_width)), user);
-      if (user.isPlaying()) {
+      Row<ChatRoomUser, Label> row = new Row<>(gui_root, List.of(new Label(user.nick(), font, user_list_width)), user);
+      if (user.playing()) {
         playing_users_list_box.addRow(row);
       } else {
         lobby_users_list_box.addRow(row);
@@ -207,7 +206,7 @@ public final class ChatPanel extends Panel implements ChatListener {
     @Override
     public void itemChosen(PulldownMenu<ChatRoomUser> menu, int item_index) {
       ChatRoomUser user = box.getRightClickedRowData();
-      String nick = user.getNick();
+      String nick = user.nick();
       switch (item_index) {
         case PULLDOWN_INDEX_MESSAGE -> gui_root.addModalForm(new PrivateMessageForm(gui_root, matchmakingClient, nick));
         case PULLDOWN_INDEX_INFO -> matchmakingClient.requestInfo(nick);
@@ -230,13 +229,13 @@ public final class ChatPanel extends Panel implements ChatListener {
 
     @Override
     public void rowDoubleClicked(ChatRoomUser user) {
-      private_message_form = new PrivateMessageForm(gui_root, matchmakingClient, user.getNick());
+      private_message_form = new PrivateMessageForm(gui_root, matchmakingClient, user.nick());
       gui_root.addModalForm(private_message_form);
     }
 
     @Override
     public void rowChosen(ChatRoomUser user) {
-      String item_text = ChatCommand.isIgnoring(user.getNick()) ? getI18N("unignore") : getI18N("ignore");
+      String item_text = ChatCommand.isIgnoring(user.nick()) ? getI18N("unignore") : getI18N("ignore");
       menu.getItem(PULLDOWN_INDEX_IGNORE).ifPresent(pi -> pi.setLabelString(item_text));
     }
   }
