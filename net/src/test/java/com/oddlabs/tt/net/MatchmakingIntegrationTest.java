@@ -21,7 +21,6 @@ import com.oddlabs.matchmaking.MatchmakingListType;
 import com.oddlabs.matchmaking.Participant;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
-import com.oddlabs.matchmaking.TunnelAddress;
 import com.oddlabs.matchserver.DBInterface;
 import com.oddlabs.matchserver.DBUtils;
 import com.oddlabs.matchserver.MatchmakingServer;
@@ -271,7 +270,7 @@ final class MatchmakingIntegrationTest {
       host.login(selector, new Login("exercisehost", "host-password"), new LoginDetails("host@example.com"));
       tickUntil(selector, host::isConnected);
       assertEquals("exercisehost", host.getUsername());
-      TunnelAddress hostAddress = Objects.requireNonNull(host.getLocalAddress());
+      int hostId = Objects.requireNonNull(host.getHostId());
 
       RecordingProfileListener profileListener = new RecordingProfileListener();
       host.setCreatingProfileListener(profileListener);
@@ -344,7 +343,7 @@ final class MatchmakingIntegrationTest {
                   MatchmakingListType.GAME, MatchmakingListType.CHAT_ROOM_LIST, MatchmakingListType.RANKING_LIST)));
       assertEquals("Chatroom1", matchmakingListener.chatRoomLists.getFirst().getFirst().name());
       HostedGame listedGame = matchmakingListener.gameLists.getFirst().getFirst();
-      assertEquals(hostAddress.hostId(), listedGame.hostId());
+      assertEquals(hostId, listedGame.hostId());
       assertEquals(advertisedGame, listedGame.game());
       assertEquals("HostHero", matchmakingListener.rankingLists.getFirst().getFirst().name());
 
@@ -358,14 +357,14 @@ final class MatchmakingIntegrationTest {
       try (TunnelHarness hostTunnels = new TunnelHarness(host)) {
         RecordingTunnelHandler guestTunnelHandler = new RecordingTunnelHandler();
         TunnelledConnection<Game, Game> guestTunnel =
-            new TunnelledConnection<>(guest, hostAddress.hostId(), GAME_CODEC, GAME_CODEC, guestTunnelHandler);
+            new TunnelledConnection<>(guest, hostId, GAME_CODEC, GAME_CODEC, guestTunnelHandler);
         tickUntil(selector, () -> hostTunnels.hasTunnel() || guestTunnelHandler.error != null);
         assertTrue(hostTunnels.hasTunnel(), "Tunnel request failed: " + guestTunnelHandler.error);
         tickUntil(selector, guestTunnel::isConnected);
         assertTrue(hostTunnels.handler.connected);
         assertTrue(guestTunnelHandler.connected);
-        TunnelAddress guestAddress = Objects.requireNonNull(guest.getLocalAddress());
-        assertEquals(guestAddress.hostId(), hostTunnels.getIdentifier().address().hostId());
+        int guestId = Objects.requireNonNull(guest.getHostId());
+        assertEquals(guestId, hostTunnels.getIdentifier().hostId());
 
         Game guestPayload = createGame("Guest tunnel payload");
         guestTunnel.send(guestPayload);
@@ -416,14 +415,12 @@ final class MatchmakingIntegrationTest {
       assertEquals(1, matchmakingListener.gameLists.getFirst().size());
       assertEquals("Lifecycle Match", matchmakingListener.gameLists.getFirst().getFirst().game().name());
 
-      TunnelAddress winnerAddress = Objects.requireNonNull(winner.getLocalAddress());
-      TunnelAddress loserAddress = Objects.requireNonNull(loser.getLocalAddress());
+      int winnerId = Objects.requireNonNull(winner.getHostId());
+      int loserId = Objects.requireNonNull(loser.getHostId());
       GameSession session =
           new GameSession(
               123456,
-              List.of(
-                  new Participant(winnerAddress.hostId(), "GameWinner", 0, 0),
-                  new Participant(loserAddress.hostId(), "GameLoser", 1, 1)),
+              List.of(new Participant(winnerId, "GameWinner", 0, 0), new Participant(loserId, "GameLoser", 1, 1)),
               false);
       assertTrue(session.validate());
 

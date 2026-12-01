@@ -1,7 +1,6 @@
 package com.oddlabs.tt.net;
 
 import com.oddlabs.matchmaking.Profile;
-import com.oddlabs.matchmaking.TunnelAddress;
 import com.oddlabs.net.HostSequenceID;
 import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.MessageChannelHandler;
@@ -32,10 +31,9 @@ final class TunnelledConnectionListener implements AutoCloseable {
     matchmakingClient.registerTunnelledListener(this);
   }
 
-  void requestTunnelledConnection(HostSequenceID address, String remoteAddress, String localAddress, Profile profile) {
+  void requestTunnelledConnection(HostSequenceID address, Profile profile) {
     pendingTunnels.add(address);
-    listener.incomingTunnel(
-        new TunnelIdentifier(profile, new TunnelAddress(address.hostId(), remoteAddress, localAddress)));
+    listener.incomingTunnel(new TunnelIdentifier(profile, address.hostId()));
   }
 
   <OUT, IN> MessageChannel<OUT, IN> accept(

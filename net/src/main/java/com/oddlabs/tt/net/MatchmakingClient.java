@@ -11,7 +11,6 @@ import com.oddlabs.matchmaking.MatchmakingListType;
 import com.oddlabs.matchmaking.MatchmakingRequest;
 import com.oddlabs.matchmaking.MatchmakingResponse;
 import com.oddlabs.matchmaking.Profile;
-import com.oddlabs.matchmaking.TunnelAddress;
 import com.oddlabs.net.FramedConnection;
 import com.oddlabs.net.HostSequenceID;
 import com.oddlabs.net.MessageChannel;
@@ -47,8 +46,6 @@ public final class MatchmakingClient
   }
 
   private static final Logger logger = Logger.getLogger(MatchmakingClient.class.getName());
-  private static final String LOOPBACK_ADDRESS = "127.0.0.1";
-  private static final String DEFAULT_LOCAL_ADDRESS = LOOPBACK_ADDRESS;
   private static final SerdeMessageCodec<MatchmakingRequest> REQUEST_CODEC =
       new SerdeMessageCodec<>(MatchmakingRequest.class);
   private static final SerdeMessageCodec<MatchmakingResponse> RESPONSE_CODEC =
@@ -79,7 +76,7 @@ public final class MatchmakingClient
   private int current_seq_id = 1;
   private @Nullable MessageChannel<MatchmakingRequest, MatchmakingResponse> channel;
   private @Nullable TunnelledConnectionListener tunnelled_listener;
-  private @Nullable TunnelAddress local_address;
+  private @Nullable Integer host_id;
   private String username = i18n("player");
   private @Nullable Profile active_profile = null;
   private State state = State.NOT_CONNECTED;
@@ -271,8 +268,8 @@ public final class MatchmakingClient
     channel = new FramedConnection<>(network, matchmaking_address, REQUEST_CODEC, RESPONSE_CODEC, this);
   }
 
-  public @Nullable TunnelAddress getLocalAddress() {
-    return local_address;
+  public @Nullable Integer getHostId() {
+    return host_id;
   }
 
   public String getUsername() {
@@ -285,12 +282,12 @@ public final class MatchmakingClient
   }
 
   HostSequenceID registerTunnel(int address, TunnelledConnection<?, ?> tunnel) {
-    TunnelAddress localAddress = local_address;
-    if (localAddress == null) {
+    Integer localHostId = host_id;
+    if (localHostId == null) {
       throw new IllegalStateException("Matchmaking client is not logged in");
     }
     int seq_id = current_seq_id++;
-    HostSequenceID host_seq = new HostSequenceID(localAddress.hostId(), seq_id);
+    HostSequenceID host_seq = new HostSequenceID(localHostId, seq_id);
     sendRequest(new MatchmakingRequest.OpenTunnel(address, seq_id));
     registerTunnel(host_seq, tunnel);
     return host_seq;
@@ -336,20 +333,13 @@ public final class MatchmakingClient
 
   @Override
   public void connected(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
-    String localAddress = DEFAULT_LOCAL_ADDRESS;
-    if (channel instanceof FramedConnection<?, ?> framedConnection) {
-      InetAddress framedLocalAddress = framedConnection.getLocalAddress();
-      if (framedLocalAddress != null) {
-        localAddress = framedLocalAddress.getHostAddress();
-      }
-    }
     int revision = AppConfig.REVISION;
     if (login != null && login_details != null) {
-      channel.send(new MatchmakingRequest.CreateUser(login, login_details, localAddress, revision));
+      channel.send(new MatchmakingRequest.CreateUser(login, login_details, revision));
     } else if (login != null) {
-      channel.send(new MatchmakingRequest.LoginRequest(login, localAddress, revision));
+      channel.send(new MatchmakingRequest.LoginRequest(login, revision));
     } else {
-      channel.send(new MatchmakingRequest.LoginAsGuest(localAddress, revision));
+      channel.send(new MatchmakingRequest.LoginAsGuest(revision));
     }
   }
 
@@ -359,7 +349,7 @@ public final class MatchmakingClient
       case MatchmakingResponse.LoginOk loginOk -> {
         if (state == State.AWAITING_OK) {
           username = loginOk.username();
-          local_address = loginOk.address();
+          host_id = loginOk.hostId();
           update_allowed = true;
           state = State.LOGGED_IN;
           MatchmakingListener listener = network.getMatchmakingListener();
@@ -481,8 +471,7 @@ public final class MatchmakingClient
       case MatchmakingResponse.GameWonAck _ -> waitingForGameWonAck = false;
       case MatchmakingResponse.TunnelOpened tunnelOpened -> {
         if (tunnelled_listener != null) {
-          tunnelled_listener.requestTunnelledConnection(
-              tunnelOpened.from(), tunnelOpened.remoteAddress(), tunnelOpened.localAddress(), tunnelOpened.profile());
+          tunnelled_listener.requestTunnelledConnection(tunnelOpened.from(), tunnelOpened.profile());
         } else {
           closeTunnel(tunnelOpened.from());
         }

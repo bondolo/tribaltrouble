@@ -98,7 +98,7 @@ final class TunnelledLobbyIntegrationTest {
               selector,
               guest,
               network.getChatHub(),
-              Objects.requireNonNull(host.getLocalAddress()).hostId(),
+              Objects.requireNonNull(host.getHostId()),
               lobbyServer.getPort(),
               null);
       RecordingConfigurationListener hostConfiguration = new RecordingConfigurationListener();
@@ -124,13 +124,11 @@ final class TunnelledLobbyIntegrationTest {
         assertFalse(hostConfiguration.gameStarted);
         assertEquals(SlotType.HUMAN, hostConfiguration.players.getFirst().getType());
         assertEquals("LobbyHost", Objects.requireNonNull(hostConfiguration.players.getFirst().getInfo()).name());
-        assertEquals(
-            Objects.requireNonNull(host.getLocalAddress()).hostId(), hostConfiguration.players.getFirst().getHostId());
+        assertEquals(Objects.requireNonNull(host.getHostId()), hostConfiguration.players.getFirst().getHostId());
         assertEquals(1000, hostConfiguration.players.getFirst().getRating());
         assertEquals(SlotType.HUMAN, guestConfiguration.players.get(1).getType());
         assertEquals("LobbyGuest", Objects.requireNonNull(guestConfiguration.players.get(1).getInfo()).name());
-        assertEquals(
-            Objects.requireNonNull(guest.getLocalAddress()).hostId(), guestConfiguration.players.get(1).getHostId());
+        assertEquals(Objects.requireNonNull(guest.getHostId()), guestConfiguration.players.get(1).getHostId());
         assertEquals(1000, guestConfiguration.players.get(1).getRating());
 
         guestClient.chat("guest lobby chat over matchmaking tunnel");

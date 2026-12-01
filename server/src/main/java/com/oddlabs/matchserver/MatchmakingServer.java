@@ -95,7 +95,6 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
 
   Client loginClient(
       InetAddress remote_address,
-      String local_remote_address,
       String username,
       MessageChannel<MatchmakingResponse, MatchmakingRequest> channel,
       boolean guest,
@@ -106,10 +105,10 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
       old_logged_in.close();
       logger.info(username + " overtaked old login");
     }
-    Client client = new Client(this, channel, remote_address, local_remote_address, username, guest, revision, host_id);
+    Client client = new Client(this, channel, username, guest, revision, host_id);
     online_users.put(username.toLowerCase(Locale.ROOT), client);
     client_map.put(client.getHostID(), client);
-    logger.info(username + " logged in");
+    logger.info(username + " logged in from " + remote_address.getHostAddress());
     return client;
   }
 

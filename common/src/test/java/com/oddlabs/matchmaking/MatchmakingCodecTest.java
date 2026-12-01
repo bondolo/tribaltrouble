@@ -74,11 +74,10 @@ final class MatchmakingCodecTest {
       HostSequenceID tunnelId = new HostSequenceID(10, 3);
       SerdePayload lobbyPayload = serdePayload("{\"type\":\"Chat\",\"text\":\"gl hf\"}");
       return List.of(
-          new MatchmakingRequest.LoginRequest(new Login("user1", "digest123"), "127.0.0.1", 20),
-          new MatchmakingRequest.LoginRequest(99, new Login("", ""), "192.168.1.10", 0),
-          new MatchmakingRequest.CreateUser(
-              new Login("newbie", "hash"), new LoginDetails("user@example.com"), "10.0.0.2", 20),
-          new MatchmakingRequest.LoginAsGuest("127.0.0.1", 20),
+          new MatchmakingRequest.LoginRequest(new Login("user1", "digest123"), 20),
+          new MatchmakingRequest.LoginRequest(99, new Login("", ""), 0),
+          new MatchmakingRequest.CreateUser(new Login("newbie", "hash"), new LoginDetails("user@example.com"), 20),
+          new MatchmakingRequest.LoginAsGuest(20),
           new MatchmakingRequest.RequestProfiles(),
           new MatchmakingRequest.SetProfile("Chief⚔"),
           new MatchmakingRequest.CreateProfile("NewNick"),
@@ -122,7 +121,7 @@ final class MatchmakingCodecTest {
           "{\"type\":\"UpdateGameStatus\",\"tick\":1,\"status\":null}",
           "{\"type\":\"GameStarted\",\"gameSession\":{\"sessionId\":1,\"participants\":null,\"rated\":false}}",
           "{\"type\":\"GameStarted\",\"gameSession\":{\"sessionId\":1,\"participants\":[null],\"rated\":false}}",
-          "{\"type\":\"Login\",\"protocolVersion\":1,\"login\":{\"username\":null,\"passwordDigest\":\"x\"},\"localAddress\":\"127.0.0.1\",\"revision\":20}");
+          "{\"type\":\"Login\",\"protocolVersion\":1,\"login\":{\"username\":null,\"passwordDigest\":\"x\"},\"revision\":20}");
     }
   }
 
@@ -145,7 +144,7 @@ final class MatchmakingCodecTest {
       SerdePayload lobbyPayload = serdePayload("{\"type\":\"StartGame\",\"sessionId\":77}");
       Profile profile = sampleProfile();
       return List.of(
-          new MatchmakingResponse.LoginOk("user1", new TunnelAddress(10, "203.0.113.5", "192.168.1.5")),
+          new MatchmakingResponse.LoginOk("user1", 10),
           new MatchmakingResponse.LoginError(MatchmakingError.USER_NO_SUCH_USER),
           new MatchmakingResponse.LoginError(MatchmakingError.USER_VERSION_TOO_OLD),
           new MatchmakingResponse.LoginError(MatchmakingError.USER_INVALID_EMAIL),
@@ -181,7 +180,7 @@ final class MatchmakingCodecTest {
           new MatchmakingResponse.UpdateRankingList(List.of(new RankingEntry(1, "Chief⚔", 1520, 12, 4, 1))),
           new MatchmakingResponse.UpdateComplete(Integer.MAX_VALUE),
           new MatchmakingResponse.GameWonAck(),
-          new MatchmakingResponse.TunnelOpened(tunnelId, "203.0.113.5", "192.168.1.5", profile),
+          new MatchmakingResponse.TunnelOpened(tunnelId, profile),
           new MatchmakingResponse.TunnelClosed(tunnelId),
           new MatchmakingResponse.TunnelAccepted(tunnelId),
           new MatchmakingResponse.ReceiveTunnelPayload(tunnelId, lobbyPayload));

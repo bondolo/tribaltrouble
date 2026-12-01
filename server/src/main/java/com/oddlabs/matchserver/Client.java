@@ -16,7 +16,6 @@ import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
 import com.oddlabs.tt.base.matchmaking.Game;
 import java.io.IOException;
-import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,8 +36,6 @@ final class Client {
   private final MatchmakingServer server;
   private final MessageChannel<MatchmakingResponse, MatchmakingRequest> channel;
   private final Map<HostSequenceID, Client> tunnels = new HashMap<>();
-  private final InetAddress remote_address;
-  private final String local_remote_address;
   private final int host_id;
 
   private final Random random = new Random(current_random_seed++);
@@ -58,16 +55,12 @@ final class Client {
   Client(
       MatchmakingServer server,
       MessageChannel<MatchmakingResponse, MatchmakingRequest> channel,
-      InetAddress remote_address,
-      String local_remote_address,
       String username,
       boolean guest,
       int revision,
       int host_id) {
     this.channel = channel;
     this.server = server;
-    this.remote_address = remote_address;
-    this.local_remote_address = local_remote_address;
     this.username = username;
     this.guest = guest;
     this.revision = revision;
@@ -429,7 +422,7 @@ final class Client {
     Profile profile = active_profile;
     if (client != null && profile != null) {
       tunnels.put(hostSeqId, client);
-      client.tunnelOpened(hostSeqId, remote_address, local_remote_address, profile, this);
+      client.tunnelOpened(hostSeqId, profile, this);
     } else {
       send(new MatchmakingResponse.TunnelClosed(hostSeqId));
     }
@@ -469,14 +462,9 @@ final class Client {
     }
   }
 
-  private void tunnelOpened(
-      HostSequenceID addressTo,
-      InetAddress inetAddressTo,
-      String localInetAddressTo,
-      Profile profile,
-      Client remoteClient) {
+  private void tunnelOpened(HostSequenceID addressTo, Profile profile, Client remoteClient) {
     tunnels.put(addressTo, remoteClient);
-    send(new MatchmakingResponse.TunnelOpened(addressTo, inetAddressTo.getHostAddress(), localInetAddressTo, profile));
+    send(new MatchmakingResponse.TunnelOpened(addressTo, profile));
   }
 
   private void receiveTunnelPayload(HostSequenceID address, SerdePayload payload) {

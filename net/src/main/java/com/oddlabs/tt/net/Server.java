@@ -315,10 +315,7 @@ public final class Server implements ConnectionListenerInterface {
             ? profile.nick()
             : Utils.getBundleString(ResourceBundle.getBundle(MatchmakingClient.class.getName()), "player");
     int rating = profile != null ? profile.rating() : 0;
-    Integer hostId =
-        matchmaking_client != null && matchmaking_client.getLocalAddress() != null
-            ? matchmaking_client.getLocalAddress().hostId()
-            : null;
+    Integer hostId = matchmaking_client != null ? matchmaking_client.getHostId() : null;
     PlayerSlot playerSlot = initializeHumanSlot(availableSlot, name, rating, hostId);
     var channel = local_listener.acceptFramedConnection(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
     acceptClientChannel(channel, playerSlot, availableSlot);
@@ -344,7 +341,7 @@ public final class Server implements ConnectionListenerInterface {
     }
     PlayerSlot playerSlot =
         initializeHumanSlot(
-            availableSlot, identifier.profile().nick(), identifier.profile().rating(), identifier.address().hostId());
+            availableSlot, identifier.profile().nick(), identifier.profile().rating(), identifier.hostId());
     var channel = tunnelled_listener.accept(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
     acceptClientChannel(channel, playerSlot, availableSlot);
   }

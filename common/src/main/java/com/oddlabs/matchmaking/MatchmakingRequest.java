@@ -42,42 +42,35 @@ public sealed interface MatchmakingRequest
 
   @Serdeable
   @JsonTypeName("Login")
-  record LoginRequest(int protocolVersion, Login login, String localAddress, int revision)
-      implements MatchmakingRequest {
+  record LoginRequest(int protocolVersion, Login login, int revision) implements MatchmakingRequest {
     public LoginRequest {
       Objects.requireNonNull(login, "login");
-      Objects.requireNonNull(localAddress, "localAddress");
     }
 
-    public LoginRequest(Login login, String localAddress, int revision) {
-      this(PROTOCOL_VERSION, login, localAddress, revision);
+    public LoginRequest(Login login, int revision) {
+      this(PROTOCOL_VERSION, login, revision);
     }
   }
 
   @Serdeable
   @JsonTypeName("CreateUser")
-  record CreateUser(int protocolVersion, Login login, LoginDetails loginDetails, String localAddress, int revision)
+  record CreateUser(int protocolVersion, Login login, LoginDetails loginDetails, int revision)
       implements MatchmakingRequest {
     public CreateUser {
       Objects.requireNonNull(login, "login");
       Objects.requireNonNull(loginDetails, "loginDetails");
-      Objects.requireNonNull(localAddress, "localAddress");
     }
 
-    public CreateUser(Login login, LoginDetails loginDetails, String localAddress, int revision) {
-      this(PROTOCOL_VERSION, login, loginDetails, localAddress, revision);
+    public CreateUser(Login login, LoginDetails loginDetails, int revision) {
+      this(PROTOCOL_VERSION, login, loginDetails, revision);
     }
   }
 
   @Serdeable
   @JsonTypeName("LoginAsGuest")
-  record LoginAsGuest(int protocolVersion, String localAddress, int revision) implements MatchmakingRequest {
-    public LoginAsGuest {
-      Objects.requireNonNull(localAddress, "localAddress");
-    }
-
-    public LoginAsGuest(String localAddress, int revision) {
-      this(PROTOCOL_VERSION, localAddress, revision);
+  record LoginAsGuest(int protocolVersion, int revision) implements MatchmakingRequest {
+    public LoginAsGuest(int revision) {
+      this(PROTOCOL_VERSION, revision);
     }
   }
 

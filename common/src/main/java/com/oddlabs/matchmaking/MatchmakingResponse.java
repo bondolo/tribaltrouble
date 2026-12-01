@@ -39,10 +39,9 @@ public sealed interface MatchmakingResponse
 
   @Serdeable
   @JsonTypeName("LoginOk")
-  record LoginOk(String username, TunnelAddress address) implements MatchmakingResponse {
+  record LoginOk(String username, int hostId) implements MatchmakingResponse {
     public LoginOk {
       Objects.requireNonNull(username, "username");
-      Objects.requireNonNull(address, "address");
     }
   }
 
@@ -178,12 +177,9 @@ public sealed interface MatchmakingResponse
 
   @Serdeable
   @JsonTypeName("TunnelOpened")
-  record TunnelOpened(HostSequenceID from, String remoteAddress, String localAddress, Profile profile)
-      implements MatchmakingResponse {
+  record TunnelOpened(HostSequenceID from, Profile profile) implements MatchmakingResponse {
     public TunnelOpened {
       Objects.requireNonNull(from, "from");
-      Objects.requireNonNull(remoteAddress, "remoteAddress");
-      Objects.requireNonNull(localAddress, "localAddress");
       Objects.requireNonNull(profile, "profile");
     }
   }

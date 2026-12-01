@@ -1,13 +1,12 @@
 package com.oddlabs.tt.net;
 
 import com.oddlabs.matchmaking.Profile;
-import com.oddlabs.matchmaking.TunnelAddress;
 
 /// Identifies a peer connecting through a matchmaking tunnel.
-record TunnelIdentifier(Profile profile, TunnelAddress address) {
+record TunnelIdentifier(Profile profile, int hostId) {
 
   @Override
   public String toString() {
-    return "profile: " + profile + " tunnel address: " + address;
+    return "profile: " + profile + " hostId: " + hostId;
   }
 }

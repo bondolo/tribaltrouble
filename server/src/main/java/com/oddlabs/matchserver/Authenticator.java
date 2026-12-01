@@ -5,7 +5,6 @@ import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.MatchmakingError;
 import com.oddlabs.matchmaking.MatchmakingRequest;
 import com.oddlabs.matchmaking.MatchmakingResponse;
-import com.oddlabs.matchmaking.TunnelAddress;
 import com.oddlabs.net.MessageChannel;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -87,7 +86,7 @@ final class Authenticator {
     DBInterface.createUser(login, loginDetails, null);
     MatchmakingServer.getLogger()
         .info("Created user " + login.username() + " with email address " + loginDetails.email());
-    return doLogin(login.username(), request.localAddress(), false, request.revision());
+    return doLogin(login.username(), false, request.revision());
   }
 
   @Nullable Client login(MatchmakingRequest.LoginRequest request) {
@@ -107,7 +106,7 @@ final class Authenticator {
       channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_NO_SUCH_USER));
       return null;
     }
-    return doLogin(username, request.localAddress(), false, request.revision());
+    return doLogin(username, false, request.revision());
   }
 
   @Nullable Client loginAsGuest(MatchmakingRequest.LoginAsGuest request) {
@@ -118,7 +117,7 @@ final class Authenticator {
       return null;
     }
     String username = "Guest" + guest_postfix++;
-    return doLogin(username, request.localAddress(), true, request.revision());
+    return doLogin(username, true, request.revision());
   }
 
   boolean isClosing() {
@@ -143,10 +142,8 @@ final class Authenticator {
     return true;
   }
 
-  private Client doLogin(String username, String localAddress, boolean guest, int revision) {
-    channel.send(
-        new MatchmakingResponse.LoginOk(
-            username, new TunnelAddress(host_id, remote_address.getHostAddress(), localAddress)));
-    return server.loginClient(remote_address, localAddress, username, channel, guest, revision, host_id);
+  private Client doLogin(String username, boolean guest, int revision) {
+    channel.send(new MatchmakingResponse.LoginOk(username, host_id));
+    return server.loginClient(remote_address, username, channel, guest, revision, host_id);
   }
 }

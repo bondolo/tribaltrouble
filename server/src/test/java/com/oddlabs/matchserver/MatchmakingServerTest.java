@@ -116,7 +116,7 @@ final class MatchmakingServerTest {
     try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0);
         RecordingClient client = new RecordingClient(network, server.getPort())) {
-      client.channel.send(new MatchmakingRequest.LoginRequest(99, new Login("bad", "pw"), "127.0.0.1", REVISION));
+      client.channel.send(new MatchmakingRequest.LoginRequest(99, new Login("bad", "pw"), REVISION));
 
       tickUntil(network, () -> client.has(MatchmakingResponse.UnsupportedProtocolVersion.class));
 
@@ -151,12 +151,12 @@ final class MatchmakingServerTest {
 
       hostClient.channel.send(
           new MatchmakingRequest.CreateUser(
-              new Login("mmuser1", "passhash1"), new LoginDetails("mm1@example.com"), "127.0.0.1", REVISION));
+              new Login("mmuser1", "passhash1"), new LoginDetails("mm1@example.com"), REVISION));
       tickUntil(network, () -> hostClient.has(MatchmakingResponse.LoginOk.class) || hostClient.error.get() != null);
       assertNull(hostClient.error.get());
       MatchmakingResponse.LoginOk hostLoginOk = hostClient.findFirst(MatchmakingResponse.LoginOk.class);
       assertEquals("mmuser1", hostLoginOk.username());
-      int hostId = hostLoginOk.address().hostId();
+      int hostId = hostLoginOk.hostId();
 
       hostClient.channel.send(new MatchmakingRequest.CreateProfile("HeroOne"));
       tickUntil(network, () -> hostClient.has(MatchmakingResponse.CreateProfileSuccess.class));
@@ -185,7 +185,7 @@ final class MatchmakingServerTest {
                   .map(MatchmakingResponse.ChatRoomMessage.class::cast)
                   .anyMatch(msg -> msg.message().contains("Matchmaking Test Game")));
 
-      guestClient.channel.send(new MatchmakingRequest.LoginAsGuest("127.0.0.1", REVISION));
+      guestClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
       tickUntil(network, () -> guestClient.has(MatchmakingResponse.LoginOk.class) || guestClient.error.get() != null);
       assertNull(guestClient.error.get());
 
@@ -206,7 +206,7 @@ final class MatchmakingServerTest {
       tickUntil(network, () -> hostClient.has(MatchmakingResponse.TunnelOpened.class));
       var opened = hostClient.findFirst(MatchmakingResponse.TunnelOpened.class);
       HostSequenceID tunnelId = opened.from();
-      assertEquals(guestClient.findFirst(MatchmakingResponse.LoginOk.class).address().hostId(), tunnelId.hostId());
+      assertEquals(guestClient.findFirst(MatchmakingResponse.LoginOk.class).hostId(), tunnelId.hostId());
 
       hostClient.channel.send(new MatchmakingRequest.AcceptTunnel(tunnelId));
       tickUntil(network, () -> guestClient.has(MatchmakingResponse.TunnelAccepted.class));
@@ -240,9 +240,9 @@ final class MatchmakingServerTest {
       tickUntil(network, () -> preAuthClient.error.get() != null);
       assertTrue(preAuthClient.responses.isEmpty());
 
-      duplicateAuthClient.channel.send(new MatchmakingRequest.LoginAsGuest("127.0.0.1", REVISION));
+      duplicateAuthClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
       tickUntil(network, () -> duplicateAuthClient.has(MatchmakingResponse.LoginOk.class));
-      duplicateAuthClient.channel.send(new MatchmakingRequest.LoginAsGuest("127.0.0.1", REVISION));
+      duplicateAuthClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
       tickUntil(network, () -> duplicateAuthClient.error.get() != null);
     }
   }
@@ -253,14 +253,14 @@ final class MatchmakingServerTest {
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0);
         RecordingClient hostClient = new RecordingClient(network, server.getPort());
         RecordingClient guestClient = new RecordingClient(network, server.getPort())) {
-      hostClient.channel.send(new MatchmakingRequest.LoginAsGuest("127.0.0.1", REVISION));
+      hostClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
       tickUntil(network, () -> hostClient.has(MatchmakingResponse.LoginOk.class));
       hostClient.channel.send(new MatchmakingRequest.SetProfile("MalformedHost"));
       tickUntil(network, () -> hostClient.has(MatchmakingResponse.JoiningChatRoom.class));
 
       hostClient.channel.send(new MatchmakingRequest.RegisterGame(serdePayload("{}")));
 
-      guestClient.channel.send(new MatchmakingRequest.LoginAsGuest("127.0.0.1", REVISION));
+      guestClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
       tickUntil(network, () -> guestClient.has(MatchmakingResponse.LoginOk.class));
       guestClient.channel.send(new MatchmakingRequest.SetProfile("ListingChecker"));
       tickUntil(network, () -> guestClient.has(MatchmakingResponse.JoiningChatRoom.class));
