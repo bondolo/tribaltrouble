@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,8 +19,10 @@ import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -138,6 +141,7 @@ final class FramedConnectionTest {
         }
 
         tickUntil(network, () -> received.size() == 21 && drained.get());
+        assertNotNull(client.getLocalAddress());
         assertArrayEquals(large, received.getFirst());
         for (int i = 0; i < 20; i++) {
           assertEquals(4_000, received.get(i + 1).length);
@@ -196,7 +200,7 @@ final class FramedConnectionTest {
 
   @Test
   void invalidFrameLengthsTriggerIOExceptionAndClose() throws Exception {
-    int[] invalidLengths = {0, -1, FramedConnection.MAX_FRAME_SIZE + 1};
+    int[] invalidLengths = {-1, FramedConnection.MAX_FRAME_SIZE + 1};
     for (int badLength : invalidLengths) {
       try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
         AtomicReference<IOException> errorRef = new AtomicReference<>();
@@ -659,6 +663,290 @@ final class FramedConnectionTest {
             serverConn.get().close();
           }
         }
+      }
+    }
+  }
+
+  @Test
+  void zeroLengthHeartbeatFrameIsIgnoredAndDoesNotInvokeHandler() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+      List<byte[]> received = new ArrayList<>();
+      AtomicReference<IOException> errorRef = new AtomicReference<>();
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
+      try (SocketConnectionListener listener =
+              acceptSingle(
+                  network,
+                  serverConn,
+                  new MessageChannelHandler<>() {
+                    @Override
+                    public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {
+                      received.add(message);
+                    }
+
+                    @Override
+                    public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                      errorRef.set(e);
+                    }
+                  });
+          SocketChannel rawClient =
+              SocketChannel.open(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()))) {
+        rawClient.configureBlocking(false);
+        tickUntil(network, () -> serverConn.get() != null);
+
+        byte[] appPayload = {10, 20, 30};
+        ByteBuffer out = ByteBuffer.allocate(FramedConnection.PREAMBLE_SIZE + Integer.BYTES * 2 + appPayload.length);
+        FramedConnection.writePreamble(out, RAW_CODEC.format());
+        out.putInt(0);
+        out.putInt(appPayload.length);
+        out.put(appPayload);
+        out.flip();
+        writeFully(rawClient, out);
+
+        tickUntil(network, () -> !received.isEmpty());
+        assertEquals(1, received.size());
+        assertArrayEquals(appPayload, received.getFirst());
+        assertNull(errorRef.get());
+        serverConn.get().close();
+      }
+    }
+  }
+
+  @Test
+  void heartbeatsKeepIdleConnectionAlivePastTimeout() throws Exception {
+    AtomicLong now = new AtomicLong(1_000L);
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+      List<byte[]> serverReceived = new ArrayList<>();
+      List<byte[]> clientReceived = new ArrayList<>();
+      AtomicReference<IOException> serverError = new AtomicReference<>();
+      AtomicReference<IOException> clientError = new AtomicReference<>();
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
+      try (SocketConnectionListener listener =
+          acceptSingle(
+              network,
+              serverConn,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {
+                  serverReceived.add(message);
+                }
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                  serverError.set(e);
+                }
+              })) {
+        AtomicBoolean clientConnected = new AtomicBoolean();
+        FramedConnection<byte[], byte[]> client =
+            new FramedConnection<>(
+                network,
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()),
+                RAW_CODEC,
+                RAW_CODEC,
+                new MessageChannelHandler<>() {
+                  @Override
+                  public void connected(MessageChannel<byte[], byte[]> conn) {
+                    clientConnected.set(true);
+                  }
+
+                  @Override
+                  public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {
+                    clientReceived.add(message);
+                  }
+
+                  @Override
+                  public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                    clientError.set(e);
+                  }
+                });
+
+        tickUntil(network, () -> clientConnected.get() && serverConn.get() != null);
+
+        for (int step = 0; step < 3; step++) {
+          now.addAndGet(NetworkSelector.HEARTBEAT_INTERVAL_MILLIS + 100L);
+          for (int i = 0; i < 20; i++) {
+            network.tick();
+            Thread.sleep(2);
+          }
+        }
+
+        assertTrue(client.isConnected());
+        assertTrue(serverConn.get().isConnected());
+        assertNull(clientError.get());
+        assertNull(serverError.get());
+        assertTrue(clientReceived.isEmpty());
+        assertTrue(serverReceived.isEmpty());
+
+        byte[] ping = {1, 2, 3};
+        client.send(ping);
+        tickUntil(network, () -> serverReceived.size() == 1);
+        assertArrayEquals(ping, serverReceived.getFirst());
+
+        client.close();
+        serverConn.get().close();
+      }
+    }
+  }
+
+  @Test
+  void silentPeerTimesOutAfterHeartbeatTimeout() throws Exception {
+    AtomicLong now = new AtomicLong(5_000L);
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+      AtomicReference<IOException> serverError = new AtomicReference<>();
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
+      try (SocketConnectionListener listener =
+              acceptSingle(
+                  network,
+                  serverConn,
+                  new MessageChannelHandler<>() {
+                    @Override
+                    public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {}
+
+                    @Override
+                    public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                      serverError.set(e);
+                    }
+                  });
+          SocketChannel silentPeer =
+              SocketChannel.open(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()))) {
+        silentPeer.configureBlocking(false);
+        tickUntil(network, () -> serverConn.get() != null);
+
+        ByteBuffer preamble = ByteBuffer.allocate(FramedConnection.PREAMBLE_SIZE);
+        FramedConnection.writePreamble(preamble, RAW_CODEC.format());
+        preamble.flip();
+        writeFully(silentPeer, preamble);
+
+        ByteBuffer sink = ByteBuffer.allocate(64);
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (sink.position() < FramedConnection.PREAMBLE_SIZE && System.nanoTime() < deadline) {
+          network.tick();
+          silentPeer.read(sink);
+          Thread.sleep(1);
+        }
+
+        now.addAndGet(NetworkSelector.HEARTBEAT_TIMEOUT_MILLIS + 1L);
+        network.tick();
+
+        assertNotNull(serverError.get());
+        assertTrue(serverError.get().getMessage().contains("timed out"));
+        assertFalse(serverConn.get().isConnected());
+      }
+    }
+  }
+
+  @Test
+  void inboundDataResetsHeartbeatTimeout() throws Exception {
+    AtomicLong now = new AtomicLong(1_000L);
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+      List<byte[]> received = new ArrayList<>();
+      AtomicReference<IOException> serverError = new AtomicReference<>();
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
+      try (SocketConnectionListener listener =
+              acceptSingle(
+                  network,
+                  serverConn,
+                  new MessageChannelHandler<>() {
+                    @Override
+                    public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {
+                      received.add(message);
+                    }
+
+                    @Override
+                    public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                      serverError.set(e);
+                    }
+                  });
+          SocketChannel rawPeer =
+              SocketChannel.open(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()))) {
+        rawPeer.configureBlocking(false);
+        tickUntil(network, () -> serverConn.get() != null);
+
+        byte[] payload = {7, 8, 9};
+        ByteBuffer preamble = ByteBuffer.allocate(FramedConnection.PREAMBLE_SIZE);
+        FramedConnection.writePreamble(preamble, RAW_CODEC.format());
+        preamble.flip();
+        writeFully(rawPeer, preamble);
+        ByteBuffer sink = ByteBuffer.allocate(64);
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (sink.position() < FramedConnection.PREAMBLE_SIZE && System.nanoTime() < deadline) {
+          network.tick();
+          rawPeer.read(sink);
+          Thread.sleep(1);
+        }
+
+        // Advance near timeout, then send inbound application frame to reset timeout deadline
+        long threeMinutes = TimeUnit.MINUTES.toMillis(3);
+        now.addAndGet(threeMinutes);
+        ByteBuffer frame = ByteBuffer.allocate(Integer.BYTES + payload.length);
+        frame.putInt(payload.length);
+        frame.put(payload);
+        frame.flip();
+        writeFully(rawPeer, frame);
+        tickUntil(network, () -> received.size() == 1);
+
+        // Advancing past the original 4-minute deadline should NOT time out because inbound data reset it
+        now.addAndGet(TimeUnit.MINUTES.toMillis(2));
+        network.tick();
+        assertNull(serverError.get());
+        assertTrue(serverConn.get().isConnected());
+
+        // Advancing past 4 minutes from the inbound frame DOES time out
+        now.addAndGet(TimeUnit.MINUTES.toMillis(2) + 1L);
+        network.tick();
+        assertNotNull(serverError.get());
+        assertTrue(serverError.get().getMessage().contains("timed out"));
+        assertFalse(serverConn.get().isConnected());
+      }
+    }
+  }
+
+  @Test
+  void tickBlockingWakesOnHeartbeatDeadline() throws Exception {
+    AtomicLong now = new AtomicLong(10_000L);
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+      AtomicBoolean clientConnected = new AtomicBoolean();
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
+      try (SocketConnectionListener listener =
+          acceptSingle(
+              network,
+              serverConn,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> conn, IOException e) {}
+              })) {
+        FramedConnection<byte[], byte[]> client =
+            new FramedConnection<>(
+                network,
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()),
+                RAW_CODEC,
+                RAW_CODEC,
+                new MessageChannelHandler<>() {
+                  @Override
+                  public void connected(MessageChannel<byte[], byte[]> conn) {
+                    clientConnected.set(true);
+                  }
+
+                  @Override
+                  public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {}
+
+                  @Override
+                  public void error(MessageChannel<byte[], byte[]> conn, IOException e) {}
+                });
+
+        tickUntil(network, () -> clientConnected.get() && serverConn.get() != null);
+
+        now.set(10_000L + NetworkSelector.HEARTBEAT_INTERVAL_MILLIS - 30L);
+        long startNanos = System.nanoTime();
+        network.tickBlocking();
+        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+        assertTrue(
+            elapsedMillis < 1_000L, "Expected tickBlocking() to wake on heartbeat deadline, took " + elapsedMillis);
+
+        client.close();
+        serverConn.get().close();
       }
     }
   }

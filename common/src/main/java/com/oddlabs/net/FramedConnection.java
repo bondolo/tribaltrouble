@@ -3,6 +3,7 @@ package com.oddlabs.net;
 import com.oddlabs.util.ByteBufferOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
@@ -14,7 +15,7 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// Non-blocking TCP [MessageChannel] framing typed messages as `[uint32_be length][payload]` after an 8-byte transport
-/// and codec preamble.
+/// and codec preamble. A zero-length frame (`length == 0`) serves as a transport-level heartbeat.
 public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>, Handler, Connectable {
   static final int PROTOCOL_MAGIC = 0x54546D66; // "TTmf"
   static final int FRAMING_VERSION = 1;
@@ -23,6 +24,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   private static final int INITIAL_BUFFER_SIZE = 4_096;
   private static final int HEADER_SIZE = Integer.BYTES;
   private static final int BUFFER_SIZE = MAX_FRAME_SIZE + HEADER_SIZE;
+  private static final byte[] EMPTY_PAYLOAD = new byte[0];
 
   private final NetworkSelector network;
   private final MessageCodec<OUT> outCodec;
@@ -34,6 +36,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   private ByteBuffer readBuffer = ByteBuffer.allocateDirect(INITIAL_BUFFER_SIZE);
   private ByteBuffer writeBuffer = ByteBuffer.allocateDirect(INITIAL_BUFFER_SIZE);
   private @Nullable SelectionKey key;
+  private @Nullable InetAddress localAddress;
   private boolean connectedFlag;
   private boolean preambleReceived;
   private boolean writing;
@@ -100,9 +103,19 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     out.putShort((short) format.version());
   }
 
+  static void configureChannel(SocketChannel channel) throws IOException {
+    channel.configureBlocking(false);
+    channel.socket().setTcpNoDelay(true);
+    channel.socket().setKeepAlive(true);
+  }
+
   @Override
   public boolean isConnected() {
     return connectedFlag;
+  }
+
+  public @Nullable InetAddress getLocalAddress() {
+    return localAddress;
   }
 
   @Override
@@ -146,6 +159,19 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     }
   }
 
+  void sendHeartbeat() {
+    if (closed || !connectedFlag) {
+      return;
+    }
+    if (!sendBacklog.isEmpty() || !writeFrame(ByteBuffer.wrap(EMPTY_PAYLOAD))) {
+      sendBacklog.addLast(EMPTY_PAYLOAD);
+    }
+  }
+
+  void timeout() {
+    notifyError(new IOException("Connection timed out"));
+  }
+
   @Override
   public void connect(SocketAddress socketAddress) {
     if (closed) {
@@ -153,17 +179,19 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     }
     IOException exception = null;
     boolean immediateConnect = false;
+    InetAddress localAddress = null;
     SelectionKey newKey = null;
     if (!network.getDeterministic().isPlayback()) {
       Selector selector = network.getSelector();
       try {
         SocketChannel channel = SocketChannel.open();
         try {
-          Connection.configureChannel(channel);
+          configureChannel(channel);
           boolean success = channel.connect(socketAddress);
           if (success) {
             immediateConnect = true;
             newKey = channel.register(selector, SelectionKey.OP_READ);
+            localAddress = channel.socket().getLocalAddress();
           } else {
             newKey = channel.register(selector, SelectionKey.OP_CONNECT);
           }
@@ -180,6 +208,9 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     } else {
       boolean connected = network.getDeterministic().log(immediateConnect);
       setKey(newKey);
+      if (network.getDeterministic().log(localAddress != null)) {
+        this.localAddress = network.getDeterministic().log(localAddress);
+      }
       if (connected) {
         notifyConnected();
       }
@@ -321,6 +352,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       }
       bytesRead = numBytesRead > 0;
       if (bytesRead) {
+        network.resetHeartbeatTimeout(this);
         readBuffer.flip();
         if (!preambleReceived) {
           if (readBuffer.remaining() < PREAMBLE_SIZE) {
@@ -332,8 +364,12 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
         }
         while (!closed && readBuffer.remaining() >= HEADER_SIZE) {
           int frameLength = readBuffer.getInt(readBuffer.position());
-          if (frameLength <= 0 || frameLength > MAX_FRAME_SIZE) {
+          if (frameLength < 0 || frameLength > MAX_FRAME_SIZE) {
             throw new IOException("Invalid frame length: " + frameLength);
+          }
+          if (frameLength == 0) {
+            readBuffer.position(readBuffer.position() + HEADER_SIZE);
+            continue;
           }
           int totalLength = frameLength + HEADER_SIZE;
           if (totalLength > readBuffer.capacity()) {
@@ -396,6 +432,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     SocketChannel channel =
         !network.getDeterministic().isPlayback() && key != null ? (SocketChannel) key.channel() : null;
     network.getDeterministic().checkpoint();
+    InetAddress localAddress = null;
     if (network
         .getDeterministic()
         .log(network.getDeterministic().isPlayback() || (channel != null && !channel.isConnected()))) {
@@ -404,6 +441,9 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       try {
         if (!network.getDeterministic().isPlayback() && channel != null) {
           success = channel.finishConnect();
+          if (success) {
+            localAddress = channel.socket().getLocalAddress();
+          }
         }
         exception = null;
       } catch (IOException e) {
@@ -423,6 +463,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       if (!network.getDeterministic().isPlayback() && key != null && key.isValid()) {
         key.interestOps(newOps);
       }
+      this.localAddress = network.getDeterministic().log(network.getDeterministic().isPlayback() ? null : localAddress);
       notifyConnected();
     } else {
       network.getDeterministic().checkpoint();
@@ -452,6 +493,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     }
     closed = true;
     connectedFlag = false;
+    network.unregisterForHeartbeat(this);
     if (isKeyValid()) {
       SelectionKey activeKey = key;
       network.cancelKey(activeKey);
@@ -470,6 +512,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   private void notifyConnected() {
     if (!closed && !connectedFlag) {
       connectedFlag = true;
+      network.registerForHeartbeat(this);
       if (writing) {
         doSetWriting();
       }
