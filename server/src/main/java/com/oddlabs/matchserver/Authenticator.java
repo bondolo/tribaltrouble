@@ -12,8 +12,6 @@ import org.jspecify.annotations.Nullable;
 
 /// Authentication handler for incoming matchmaking connections.
 final class Authenticator {
-  private static int guest_postfix = 1;
-
   private final MatchmakingServer server;
   private final MessageChannel<MatchmakingResponse, MatchmakingRequest> channel;
   private final InetAddress remote_address;
@@ -36,18 +34,18 @@ final class Authenticator {
     MatchmakingServer.getLogger().warning("Exception e = " + e);
   }
 
-  static void checkUsername(String name) throws InvalidUsernameException {
-    int min_username_length = DBInterface.getSettingsInt("min_username_length");
+  static void checkUsername(String name, DBInterface database) throws InvalidUsernameException {
+    int min_username_length = database.getSettingsInt("min_username_length");
     if (name.length() < min_username_length) {
       throw new InvalidUsernameException(MatchmakingError.USERNAME_TOO_SHORT);
     }
 
-    int max_username_length = DBInterface.getSettingsInt("max_username_length");
+    int max_username_length = database.getSettingsInt("max_username_length");
     if (name.length() > max_username_length) {
       throw new InvalidUsernameException(MatchmakingError.USERNAME_TOO_LONG);
     }
 
-    String allowed_chars = DBInterface.getSetting("allowed_chars");
+    String allowed_chars = database.getSetting("allowed_chars");
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
       if (allowed_chars.indexOf(c) == -1) {
@@ -66,7 +64,7 @@ final class Authenticator {
     Login login = request.login();
     LoginDetails loginDetails = request.loginDetails();
     try {
-      checkUsername(login.username());
+      checkUsername(login.username(), server.getDatabase());
     } catch (InvalidUsernameException e) {
       channel.send(new MatchmakingResponse.LoginError(e.getError()));
       return null;
@@ -79,11 +77,11 @@ final class Authenticator {
       channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_INVALID_EMAIL));
       return null;
     }
-    if (DBInterface.usernameExists(login.username())) {
+    if (server.getDatabase().usernameExists(login.username())) {
       channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USERNAME_ALREADY_EXISTS));
       return null;
     }
-    DBInterface.createUser(login, loginDetails, null);
+    server.getDatabase().createUser(login, loginDetails, null);
     MatchmakingServer.getLogger()
         .info("Created user " + login.username() + " with email address " + loginDetails.email());
     return doLogin(login.username(), false, request.revision());
@@ -102,7 +100,7 @@ final class Authenticator {
       return null;
     }
     String username = login.username().trim();
-    if (!DBInterface.queryUser(username, login.passwordDigest())) {
+    if (!server.getDatabase().queryUser(username, login.passwordDigest())) {
       channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_NO_SUCH_USER));
       return null;
     }
@@ -116,7 +114,7 @@ final class Authenticator {
     if (!revisionOK(request.revision())) {
       return null;
     }
-    String username = "Guest" + guest_postfix++;
+    String username = server.nextGuestUsername();
     return doLogin(username, true, request.revision());
   }
 
@@ -135,7 +133,7 @@ final class Authenticator {
   }
 
   private boolean revisionOK(int revision) {
-    if (revision < DBInterface.getSettingsInt("revision")) {
+    if (revision < server.getDatabase().getSettingsInt("revision")) {
       channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_VERSION_TOO_OLD));
       return false;
     }

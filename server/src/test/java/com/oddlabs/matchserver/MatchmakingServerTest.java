@@ -30,10 +30,12 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -43,6 +45,7 @@ import org.junit.jupiter.api.Timeout;
 final class MatchmakingServerTest {
   private static final long IO_TIMEOUT_NANOS = 5_000_000_000L;
   private static final int REVISION = 1116;
+  private static final int INITIAL_SERVER_COUNTER = 1;
 
   private static final SerdeMessageCodec<MatchmakingRequest> REQUEST_CODEC =
       new SerdeMessageCodec<>(MatchmakingRequest.class);
@@ -50,12 +53,18 @@ final class MatchmakingServerTest {
       new SerdeMessageCodec<>(MatchmakingResponse.class);
   private static final SerdeMessageCodec<SerdePayload> PAYLOAD_CODEC = new SerdeMessageCodec<>(SerdePayload.class);
   private static final SerdeMessageCodec<Game> GAME_CODEC = new SerdeMessageCodec<>(Game.class);
+  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
+  private final DBInterface database = new DBInterface(dbUtils);
 
-  @BeforeAll
-  static void setUpDatabase() {
-    DBUtils.initInMemoryDatabase();
-    DBInterface.initDropGames();
-    DBInterface.clearOnlineProfiles();
+  @BeforeEach
+  void setUpDatabase() {
+    database.initDropGames();
+    database.clearOnlineProfiles();
+  }
+
+  @AfterEach
+  void closeDatabase() {
+    dbUtils.close();
   }
 
   private static void tickUntil(NetworkSelector network, BooleanSupplier condition) throws InterruptedException {
@@ -114,7 +123,7 @@ final class MatchmakingServerTest {
   @Test
   void rejectsUnsupportedProtocolVersion() throws Exception {
     try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
-        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0);
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient client = new RecordingClient(network, server.getPort())) {
       client.channel.send(new MatchmakingRequest.LoginRequest(99, new Login("bad", "pw"), REVISION));
 
@@ -124,6 +133,52 @@ final class MatchmakingServerTest {
           client.findFirst(MatchmakingResponse.UnsupportedProtocolVersion.class);
       assertEquals(MatchmakingRequest.PROTOCOL_VERSION, unsupported.expectedVersion());
       assertEquals(99, unsupported.actualVersion());
+    }
+  }
+
+  @Test
+  void countersAreIsolatedBetweenServers() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        MatchmakingServer firstServer = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
+        MatchmakingServer secondServer = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
+        RecordingClient firstClient = new RecordingClient(network, firstServer.getPort());
+        RecordingClient secondClient = new RecordingClient(network, secondServer.getPort());
+        RecordingClient nextFirstServerClient = new RecordingClient(network, firstServer.getPort())) {
+      firstClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
+      secondClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
+      tickUntil(
+          network,
+          () ->
+              firstClient.has(MatchmakingResponse.LoginOk.class)
+                  && secondClient.has(MatchmakingResponse.LoginOk.class));
+
+      nextFirstServerClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
+      tickUntil(network, () -> nextFirstServerClient.has(MatchmakingResponse.LoginOk.class));
+
+      assertEquals(
+          "Guest" + INITIAL_SERVER_COUNTER, firstClient.findFirst(MatchmakingResponse.LoginOk.class).username());
+      assertEquals(
+          "Guest" + INITIAL_SERVER_COUNTER, secondClient.findFirst(MatchmakingResponse.LoginOk.class).username());
+      assertEquals(
+          "Guest" + (INITIAL_SERVER_COUNTER + 1),
+          nextFirstServerClient.findFirst(MatchmakingResponse.LoginOk.class).username());
+
+      firstClient.channel.send(new MatchmakingRequest.RequestList(MatchmakingListType.GAME, 0));
+      secondClient.channel.send(new MatchmakingRequest.RequestList(MatchmakingListType.GAME, 0));
+      nextFirstServerClient.channel.send(new MatchmakingRequest.RequestList(MatchmakingListType.GAME, 0));
+      tickUntil(
+          network,
+          () ->
+              firstClient.has(MatchmakingResponse.UpdateComplete.class)
+                  && secondClient.has(MatchmakingResponse.UpdateComplete.class)
+                  && nextFirstServerClient.has(MatchmakingResponse.UpdateComplete.class));
+
+      int initialRandomKey = new Random(INITIAL_SERVER_COUNTER).nextInt();
+      int nextRandomKey = new Random(INITIAL_SERVER_COUNTER + 1).nextInt();
+      assertEquals(initialRandomKey, firstClient.findFirst(MatchmakingResponse.UpdateComplete.class).nextUpdateKey());
+      assertEquals(initialRandomKey, secondClient.findFirst(MatchmakingResponse.UpdateComplete.class).nextUpdateKey());
+      assertEquals(
+          nextRandomKey, nextFirstServerClient.findFirst(MatchmakingResponse.UpdateComplete.class).nextUpdateKey());
     }
   }
 
@@ -145,7 +200,7 @@ final class MatchmakingServerTest {
     SerdePayload tunnelPayload = serdePayload("{\"type\":\"Chat\",\"text\":\"hello over tunnel\"}");
 
     try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
-        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0);
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient hostClient = new RecordingClient(network, server.getPort());
         RecordingClient guestClient = new RecordingClient(network, server.getPort())) {
 
@@ -233,7 +288,7 @@ final class MatchmakingServerTest {
   @Test
   void rejectsPreAuthAndDuplicateAuthRequests() throws Exception {
     try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
-        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0);
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient preAuthClient = new RecordingClient(network, server.getPort());
         RecordingClient duplicateAuthClient = new RecordingClient(network, server.getPort())) {
       preAuthClient.channel.send(new MatchmakingRequest.RequestProfiles());
@@ -250,7 +305,7 @@ final class MatchmakingServerTest {
   @Test
   void rejectsMalformedRegisterGamePayloadWithoutListingGame() throws Exception {
     try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
-        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0);
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient hostClient = new RecordingClient(network, server.getPort());
         RecordingClient guestClient = new RecordingClient(network, server.getPort())) {
       hostClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));

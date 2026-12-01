@@ -26,11 +26,10 @@ final class MatchmakingIntegrationSupport {
 
   private MatchmakingIntegrationSupport() {}
 
-  static void setUpMatchmakingDatabase() throws SQLException {
-    DBUtils.initInMemoryDatabase();
-    DBInterface.initDropGames();
-    DBInterface.clearOnlineProfiles();
-    try (Connection connection = DBUtils.createDatabaseConnection();
+  static void setUpMatchmakingDatabase(DBUtils dbUtils, DBInterface database) throws SQLException {
+    database.initDropGames();
+    database.clearOnlineProfiles();
+    try (Connection connection = dbUtils.createDatabaseConnection();
         PreparedStatement statement = connection.prepareStatement("UPDATE settings SET value = ? WHERE property = ?")) {
       statement.setString(1, Integer.toString(AppConfig.REVISION));
       statement.setString(2, "revision");

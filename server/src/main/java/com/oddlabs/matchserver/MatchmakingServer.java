@@ -37,6 +37,7 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
 
   private final Logger chat_logger = Logger.getLogger("chatlog");
   private final SocketConnectionListener connection_listener;
+  private final DBInterface database;
   private final Map<String, Client> online_users = new HashMap<>();
   private final Map<Integer, Client> client_map = new HashMap<>();
   private final Set<Client> game_hosts = new HashSet<>();
@@ -44,9 +45,12 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
   private final Map<String, ChatRoom> chat_rooms = new HashMap<>();
   private final Set<MatchmakingSession> sessions = new LinkedHashSet<>();
   private int current_id = 1;
+  private int guest_postfix = 1;
+  private int current_random_seed = 1;
 
-  public MatchmakingServer(NetworkSelector network, @Nullable InetAddress address, int port) {
+  public MatchmakingServer(NetworkSelector network, @Nullable InetAddress address, int port, DBInterface database) {
     this.connection_listener = new SocketConnectionListener(network, new InetSocketAddress(address, port), this);
+    this.database = database;
   }
 
   private static void configureFileLoggers(Logger chatLogger) {
@@ -70,6 +74,18 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
 
   Logger getChatLogger() {
     return chat_logger;
+  }
+
+  DBInterface getDatabase() {
+    return database;
+  }
+
+  String nextGuestUsername() {
+    return "Guest" + guest_postfix++;
+  }
+
+  int nextRandomSeed() {
+    return current_random_seed++;
   }
 
   public int getPort() {
@@ -195,8 +211,8 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
   }
 
   private static void postPanic() {
-    try {
-      DBUtils.postHermesMessage("elias, xar, jacob, thufir: Matchmaking service crashed!");
+    try (DBUtils database = DBUtils.connect(DBUtils.DEFAULT_SQLITE_URL, null, null)) {
+      database.postSystemMessage("elias, xar, jacob, thufir: Matchmaking service crashed!");
     } catch (Throwable t) {
       logger.throwing("MatchmakingServer", "postPanic", t);
     }
@@ -205,13 +221,14 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
   public static void main(String[] args) {
     try {
       Deterministic deterministic = new NotDeterministic();
-      try (NetworkSelector network = new NetworkSelector(deterministic);
+      try (DBUtils dbUtils = DBUtils.connect(DBUtils.DEFAULT_SQLITE_URL, null, null);
+          NetworkSelector network = new NetworkSelector(deterministic);
           MatchmakingServer server =
-              new MatchmakingServer(network, null, MatchmakingConstants.MATCHMAKING_SERVER_PORT)) {
+              new MatchmakingServer(
+                  network, null, MatchmakingConstants.MATCHMAKING_SERVER_PORT, new DBInterface(dbUtils))) {
         configureFileLoggers(server.getChatLogger());
-        DBUtils.initConnection(DBUtils.DEFAULT_SQLITE_URL, null, null);
-        DBInterface.initDropGames();
-        DBInterface.clearOnlineProfiles();
+        server.getDatabase().initDropGames();
+        server.getDatabase().clearOnlineProfiles();
         logger.info("Matchmaking server started.");
         while (true) {
           network.tickBlocking();

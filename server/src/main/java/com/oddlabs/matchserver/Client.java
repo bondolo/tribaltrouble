@@ -31,14 +31,13 @@ final class Client {
   private static final int CHUNK_SIZE = 10;
   private static final SerdeMessageCodec<Game> GAME_CODEC = new SerdeMessageCodec<>(Game.class);
 
-  private static int current_random_seed = 1;
-
   private final MatchmakingServer server;
+  private final DBInterface database;
   private final MessageChannel<MatchmakingResponse, MatchmakingRequest> channel;
   private final Map<HostSequenceID, Client> tunnels = new HashMap<>();
   private final int host_id;
 
-  private final Random random = new Random(current_random_seed++);
+  private final Random random;
   private int update_key = 0;
 
   private final int revision;
@@ -61,6 +60,8 @@ final class Client {
       int host_id) {
     this.channel = channel;
     this.server = server;
+    this.random = new Random(server.nextRandomSeed());
+    this.database = server.getDatabase();
     this.username = username;
     this.guest = guest;
     this.revision = revision;
@@ -114,7 +115,7 @@ final class Client {
     if (!guest) {
       send(
           new MatchmakingResponse.UpdateProfileList(
-              Arrays.asList(DBInterface.getProfiles(username, revision)), DBInterface.getLastUsedProfile(username)));
+              Arrays.asList(database.getProfiles(username, revision)), database.getLastUsedProfile(username)));
     }
   }
 
@@ -127,20 +128,20 @@ final class Client {
     }
     if (active_profile != null) {
       server.putActiveClient(active_profile.nick(), this);
-      DBInterface.profileOnline(active_profile.nick());
+      database.profileOnline(active_profile.nick());
       server.joinStandardChatRoom(this);
     }
   }
 
   private void createProfile(String nick) {
     if (!guest) {
-      Profile[] profiles = DBInterface.getProfiles(username, revision);
-      if (profiles.length >= DBInterface.getSettingsInt("max_profiles")) {
+      Profile[] profiles = database.getProfiles(username, revision);
+      if (profiles.length >= database.getSettingsInt("max_profiles")) {
         send(new MatchmakingResponse.CreateProfileError(MatchmakingError.USERNAME_TOO_MANY));
         return;
       }
       try {
-        Authenticator.checkUsername(nick);
+        Authenticator.checkUsername(nick, database);
       } catch (InvalidUsernameException e) {
         send(new MatchmakingResponse.CreateProfileError(e.getError()));
         return;
@@ -149,24 +150,24 @@ final class Client {
         send(new MatchmakingResponse.CreateProfileError(MatchmakingError.PROFILE_GUEST));
         return;
       }
-      if (DBInterface.nickExists(nick)) {
+      if (database.nickExists(nick)) {
         send(new MatchmakingResponse.CreateProfileError(MatchmakingError.USERNAME_ALREADY_EXISTS));
         return;
       }
-      DBInterface.createProfile(username, nick);
+      database.createProfile(username, nick);
       send(new MatchmakingResponse.CreateProfileSuccess());
     }
   }
 
   private void logPriority(String other_nick, int priority) {
     if (current_session != null && active_profile != null && server.getActiveClient(other_nick) != null) {
-      DBInterface.logPriority(current_session.getDatabaseID(), active_profile.nick(), other_nick, priority);
+      database.logPriority(current_session.getDatabaseID(), active_profile.nick(), other_nick, priority);
     }
   }
 
   private void deleteProfile(String nick) {
     if (!guest) {
-      DBInterface.deleteProfile(username, nick);
+      database.deleteProfile(username, nick);
     }
   }
 
@@ -178,10 +179,10 @@ final class Client {
 
   private void updateProfile(String nick) {
     if (!guest) {
-      Profile profile = DBInterface.getProfile(username, nick, revision);
+      Profile profile = database.getProfile(username, nick, revision);
       if (profile != null) {
         updateProfile(profile);
-        DBInterface.setLastUsedProfile(username, nick);
+        database.setLastUsedProfile(username, nick);
       }
     }
   }
@@ -298,10 +299,10 @@ final class Client {
                 + Integer.toHexString(game_session.sessionId())
                 + " started by "
                 + getUsername());
-    TimestampedGameSession new_session = new TimestampedGameSession(game_session, database_id);
+    TimestampedGameSession new_session = new TimestampedGameSession(game_session, database_id, database);
     if (new_session.join(server, this)) {
       setGameSession(new_session);
-      DBInterface.startGame(new_session, server);
+      database.startGame(new_session, server);
     } else {
       MatchmakingServer.getLogger().warning("Game " + database_id + ": " + getUsername() + " could not join own game");
     }
@@ -314,7 +315,7 @@ final class Client {
     current_session = t;
     int database_id = t != null ? t.getDatabaseID() : -1;
     if (active_profile != null) {
-      DBInterface.profileSetGame(active_profile.nick(), database_id);
+      database.profileSetGame(active_profile.nick(), database_id);
     }
     if (current_room != null) {
       current_room.sendUsers();
@@ -391,7 +392,7 @@ final class Client {
         }
       }
       case RANKING_LIST -> {
-        RankingEntry[] all = DBInterface.getTopRankings(50);
+        RankingEntry[] all = database.getTopRankings(50);
         List<RankingEntry> chunk = new ArrayList<>(CHUNK_SIZE);
         for (RankingEntry entry : all) {
           chunk.add(entry);
@@ -457,7 +458,7 @@ final class Client {
     unregisterGame();
     if (active_profile != null) {
       server.removeActiveClient(active_profile.nick());
-      DBInterface.profileOffline(active_profile.nick());
+      database.profileOffline(active_profile.nick());
       active_profile = null;
     }
   }
@@ -505,7 +506,7 @@ final class Client {
       current_game = game;
       server.registerGameHost(this);
       MatchmakingServer.getLogger().info("Game registered, name = " + current_game.name());
-      current_game_id = DBInterface.createGame(game, active_profile.nick());
+      current_game_id = database.createGame(game, active_profile.nick());
 
       if (current_room != null) {
         String formattedMessage = active_profile.nick() + " has created a game called \"" + current_game.name() + "\".";
@@ -523,7 +524,7 @@ final class Client {
       current_game = null;
       current_game_id = -1;
       if (active_profile != null) {
-        DBInterface.dropGame(active_profile.nick());
+        database.dropGame(active_profile.nick());
       }
     }
   }

@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -52,16 +53,23 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(20)
 final class MatchmakingIntegrationTest {
   private static final SerdeMessageCodec<Game> GAME_CODEC = new SerdeMessageCodec<>(Game.class);
+  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
+  private final DBInterface database = new DBInterface(dbUtils);
 
   @BeforeEach
   void setUpDatabase() throws SQLException {
-    setUpMatchmakingDatabase();
+    setUpMatchmakingDatabase(dbUtils, database);
+  }
+
+  @AfterEach
+  void closeDatabase() {
+    dbUtils.close();
   }
 
   private record GameDatabaseState(
       String status, GameSpeed speed, int winner, int reportCount, int reportTick, int team1Score, int team2Score) {}
 
-  private static @Nullable GameDatabaseState readGameDatabaseState(String gameName) {
+  private @Nullable GameDatabaseState readGameDatabaseState(String gameName) {
     String sql =
         "SELECT g.status, g.speed, g.winner, COUNT(r.tick) AS report_count, "
             + "COALESCE(MAX(r.tick), -1) AS report_tick, "
@@ -69,7 +77,7 @@ final class MatchmakingIntegrationTest {
             + "COALESCE(MAX(r.team2), -1) AS team2_score "
             + "FROM games g LEFT JOIN game_reports r ON r.game_id = g.id "
             + "WHERE g.name = ? GROUP BY g.id";
-    try (Connection connection = DBUtils.createDatabaseConnection();
+    try (Connection connection = dbUtils.createDatabaseConnection();
         PreparedStatement statement = connection.prepareStatement(sql)) {
       statement.setString(1, gameName);
       try (ResultSet result = statement.executeQuery()) {
@@ -90,8 +98,8 @@ final class MatchmakingIntegrationTest {
     }
   }
 
-  private static boolean profileHasGame(String nickname) {
-    try (Connection connection = DBUtils.createDatabaseConnection();
+  private boolean profileHasGame(String nickname) {
+    try (Connection connection = dbUtils.createDatabaseConnection();
         PreparedStatement statement =
             connection.prepareStatement("SELECT game_id FROM online_profiles WHERE nick = ?")) {
       statement.setString(1, nickname);
@@ -251,11 +259,11 @@ final class MatchmakingIntegrationTest {
   void clientsExerciseAuthenticationProfilesListsChatAndTunnelOverTcp() throws Exception {
     InetAddress loopback = InetAddress.getLoopbackAddress();
     Login returningLogin = new Login("returninguser", "returning-password");
-    DBInterface.createUser(returningLogin, new LoginDetails("returning@example.com"), null);
+    database.createUser(returningLogin, new LoginDetails("returning@example.com"), null);
 
     NetworkSelector selector = new NetworkSelector(new NotDeterministic());
     try (Network network = new Network(selector);
-        MatchmakingServer server = new MatchmakingServer(selector, loopback, 0);
+        MatchmakingServer server = new MatchmakingServer(selector, loopback, 0, database);
         MatchmakingClient host = new MatchmakingClient(network, new InetSocketAddress(loopback, server.getPort()));
         MatchmakingClient guest = new MatchmakingClient(network, new InetSocketAddress(loopback, server.getPort()));
         MatchmakingClient returning =
@@ -279,7 +287,7 @@ final class MatchmakingIntegrationTest {
       assertTrue(profileListener.created);
       assertNull(profileListener.error);
       for (int i = 0; i < GameSession.MIN_WINS_FOR_RANKING; i++) {
-        DBInterface.increaseWins("HostHero");
+        database.increaseWins("HostHero");
       }
 
       host.requestProfiles();
@@ -391,7 +399,7 @@ final class MatchmakingIntegrationTest {
     InetAddress loopback = InetAddress.getLoopbackAddress();
     NetworkSelector selector = new NetworkSelector(new NotDeterministic());
     try (Network network = new Network(selector);
-        MatchmakingServer matchmakingServer = new MatchmakingServer(selector, loopback, 0);
+        MatchmakingServer matchmakingServer = new MatchmakingServer(selector, loopback, 0, database);
         MatchmakingClient winner =
             new MatchmakingClient(network, new InetSocketAddress(loopback, matchmakingServer.getPort()));
         MatchmakingClient loser =
@@ -401,8 +409,8 @@ final class MatchmakingIntegrationTest {
       createActiveProfile(selector, winner, "gamewinner", "winner-password", "winner@example.com", "GameWinner");
       createActiveProfile(selector, loser, "gameloser", "loser-password", "loser@example.com", "GameLoser");
       for (int i = 0; i < GameSession.MIN_WINS_FOR_RANKING; i++) {
-        DBInterface.increaseWins("GameWinner");
-        DBInterface.increaseWins("GameLoser");
+        database.increaseWins("GameWinner");
+        database.increaseWins("GameLoser");
       }
 
       Game game = createGame("Lifecycle Match");

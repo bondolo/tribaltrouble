@@ -56,9 +56,8 @@ public final class RouterServer {
   }
 
   private static void postPanic() {
-    try {
-      DBUtils.initConnection(DBUtils.DEFAULT_SQLITE_URL, null, null);
-      DBUtils.postHermesMessage("elias, xar, jacob, thufir: Router crashed!");
+    try (DBUtils database = DBUtils.connect(DBUtils.DEFAULT_SQLITE_URL, null, null)) {
+      database.postSystemMessage("elias, xar, jacob, thufir: Router crashed!");
     } catch (Throwable t) {
       logger.throwing("Router", "postPanic", t);
     }

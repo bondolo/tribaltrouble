@@ -17,21 +17,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /// Tests for database schema creation, user registration, and query operations.
 @NullMarked
 final class DBInterfaceTest {
+  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
+  private final DBInterface database = new DBInterface(dbUtils);
 
-  @BeforeAll
-  static void setUpDatabase() {
-    DBUtils.initInMemoryDatabase();
+  @AfterEach
+  void closeDatabase() {
+    dbUtils.close();
   }
 
   @Test
   void defaultSchemaCreated() throws SQLException {
-    try (Connection conn = DBUtils.createDatabaseConnection();
+    try (Connection conn = dbUtils.createDatabaseConnection();
         Statement stmt = conn.createStatement()) {
       try (ResultSet rs = stmt.executeQuery("SELECT count(*) FROM registrations")) {
         assertTrue(rs.next());
@@ -46,8 +48,22 @@ final class DBInterfaceTest {
         assertTrue(rs.next());
       }
     }
-    assertEquals("1116", DBInterface.getSetting("revision"));
-    assertEquals("5", DBInterface.getSetting("max_profiles"));
+    assertEquals("1116", database.getSetting("revision"));
+    assertEquals("5", database.getSetting("max_profiles"));
+  }
+
+  @Test
+  void databaseInstancesDoNotShareState() {
+    database.createUser(new Login("isolated", "secret123"), new LoginDetails("isolated@example.com"), null);
+
+    try (DBUtils otherDbUtils = DBUtils.createInMemoryDatabase()) {
+      DBInterface otherDatabase = new DBInterface(otherDbUtils);
+
+      assertTrue(database.usernameExists("isolated"));
+      assertFalse(otherDatabase.usernameExists("isolated"));
+      otherDatabase.createUser(new Login("isolated", "other-secret"), new LoginDetails("other@example.com"), null);
+      assertTrue(otherDatabase.usernameExists("isolated"));
+    }
   }
 
   @Test
@@ -55,13 +71,13 @@ final class DBInterfaceTest {
     Login login = new Login("alice", "secret123");
     LoginDetails details = new LoginDetails("alice@example.com");
 
-    DBInterface.createUser(login, details, null);
+    database.createUser(login, details, null);
 
-    assertTrue(DBInterface.usernameExists("alice"));
-    assertTrue(DBInterface.queryUser("alice", "secret123"));
-    assertFalse(DBInterface.queryUser("alice", "wrongpassword"));
+    assertTrue(database.usernameExists("alice"));
+    assertTrue(database.queryUser("alice", "secret123"));
+    assertFalse(database.queryUser("alice", "wrongpassword"));
 
-    try (Connection conn = DBUtils.createDatabaseConnection();
+    try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("SELECT reg_key, email, password FROM registrations WHERE username = ?")) {
       stmt.setString(1, "alice");
@@ -81,7 +97,7 @@ final class DBInterfaceTest {
 
   @Test
   void queryUserRejectsLegacyUnsaltedSha1Hash() throws SQLException {
-    try (Connection conn = DBUtils.createDatabaseConnection();
+    try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)")) {
       stmt.setString(1, "legacy_sha1_user");
@@ -90,48 +106,48 @@ final class DBInterfaceTest {
       stmt.executeUpdate();
     }
 
-    assertTrue(DBInterface.usernameExists("legacy_sha1_user"));
-    assertFalse(DBInterface.queryUser("legacy_sha1_user", "test"));
+    assertTrue(database.usernameExists("legacy_sha1_user"));
+    assertFalse(database.queryUser("legacy_sha1_user", "test"));
   }
 
   @Test
   void duplicateUsernameThrowsException() {
     Login login1 = new Login("bob", "password123");
     LoginDetails details1 = new LoginDetails("bob@example.com");
-    DBInterface.createUser(login1, details1, null);
+    database.createUser(login1, details1, null);
 
     Login login2 = new Login("bob", "differentpassword");
     LoginDetails details2 = new LoginDetails("bob2@example.com");
-    assertThrows(RuntimeException.class, () -> DBInterface.createUser(login2, details2, null));
+    assertThrows(RuntimeException.class, () -> database.createUser(login2, details2, null));
   }
 
   @Test
   void usernameExistsCaseInsensitive() {
     Login login = new Login("charlie", "password123");
     LoginDetails details = new LoginDetails("charlie@example.com");
-    DBInterface.createUser(login, details, null);
+    database.createUser(login, details, null);
 
-    assertTrue(DBInterface.usernameExists("charlie"));
-    assertTrue(DBInterface.usernameExists("CHARLIE"));
-    assertTrue(DBInterface.usernameExists("Charlie"));
-    assertFalse(DBInterface.usernameExists("nonexistentuser"));
+    assertTrue(database.usernameExists("charlie"));
+    assertTrue(database.usernameExists("CHARLIE"));
+    assertTrue(database.usernameExists("Charlie"));
+    assertFalse(database.usernameExists("nonexistentuser"));
   }
 
   @Test
   void profileCreationAndLookup() {
     Login login = new Login("david", "password123");
     LoginDetails details = new LoginDetails("david@example.com");
-    DBInterface.createUser(login, details, null);
+    database.createUser(login, details, null);
 
-    DBInterface.createProfile("david", "DaveHero");
-    assertTrue(DBInterface.nickExists("DaveHero"));
-    assertFalse(DBInterface.nickExists("UnknownHero"));
+    database.createProfile("david", "DaveHero");
+    assertTrue(database.nickExists("DaveHero"));
+    assertFalse(database.nickExists("UnknownHero"));
 
-    Profile[] profiles = DBInterface.getProfiles("david", 1116);
+    Profile[] profiles = database.getProfiles("david", 1116);
     assertEquals(1, profiles.length);
     assertEquals("DaveHero", profiles[0].nick());
 
-    Profile profile = DBInterface.getProfile("david", "DaveHero", 1116);
+    Profile profile = database.getProfile("david", "DaveHero", 1116);
     assertNotNull(profile);
     assertEquals("DaveHero", profile.nick());
     assertEquals(1000, profile.rating());
@@ -141,29 +157,29 @@ final class DBInterfaceTest {
   void profileLifecycleAndStats() throws SQLException {
     Login login = new Login("eve", "password123");
     LoginDetails details = new LoginDetails("eve@example.com");
-    DBInterface.createUser(login, details, null);
+    database.createUser(login, details, null);
 
-    DBInterface.createProfile("eve", "EveChamp");
-    DBInterface.setLastUsedProfile("eve", "EveChamp");
-    assertEquals("EveChamp", DBInterface.getLastUsedProfile("eve"));
+    database.createProfile("eve", "EveChamp");
+    database.setLastUsedProfile("eve", "EveChamp");
+    assertEquals("EveChamp", database.getLastUsedProfile("eve"));
 
-    assertEquals(0, DBInterface.getWins("EveChamp"));
-    DBInterface.increaseWins("EveChamp");
-    assertEquals(1, DBInterface.getWins("EveChamp"));
+    assertEquals(0, database.getWins("EveChamp"));
+    database.increaseWins("EveChamp");
+    assertEquals(1, database.getWins("EveChamp"));
 
-    assertEquals(1000, DBInterface.getRating("EveChamp"));
-    DBInterface.updateRating("EveChamp", 25);
-    assertEquals(1025, DBInterface.getRating("EveChamp"));
+    assertEquals(1000, database.getRating("EveChamp"));
+    database.updateRating("EveChamp", 25);
+    assertEquals(1025, database.getRating("EveChamp"));
 
-    DBInterface.deleteProfile("eve", "EveChamp");
-    assertFalse(DBInterface.nickExists("EveChamp"));
-    assertNull(DBInterface.getProfile("eve", "EveChamp", 1116));
+    database.deleteProfile("eve", "EveChamp");
+    assertFalse(database.nickExists("EveChamp"));
+    assertNull(database.getProfile("eve", "EveChamp", 1116));
   }
 
   @Test
   void onlineProfileTracking() throws SQLException {
-    DBInterface.profileOnline("ActivePlayer");
-    try (Connection conn = DBUtils.createDatabaseConnection();
+    database.profileOnline("ActivePlayer");
+    try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("SELECT count(*) FROM online_profiles WHERE nick = ?")) {
       stmt.setString(1, "ActivePlayer");
       try (ResultSet rs = stmt.executeQuery()) {
@@ -172,8 +188,8 @@ final class DBInterfaceTest {
       }
     }
 
-    DBInterface.profileOffline("ActivePlayer");
-    try (Connection conn = DBUtils.createDatabaseConnection();
+    database.profileOffline("ActivePlayer");
+    try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("SELECT count(*) FROM online_profiles WHERE nick = ?")) {
       stmt.setString(1, "ActivePlayer");
       try (ResultSet rs = stmt.executeQuery()) {
@@ -185,21 +201,21 @@ final class DBInterfaceTest {
 
   @Test
   void serverSettingsVerification() {
-    assertEquals(2, DBInterface.getSettingsInt("min_username_length"));
-    assertEquals(20, DBInterface.getSettingsInt("max_username_length"));
-    assertEquals(6, DBInterface.getSettingsInt("min_password_length"));
-    assertEquals(20, DBInterface.getSettingsInt("max_password_length"));
-    assertEquals(5, DBInterface.getSettingsInt("max_profiles"));
-    assertEquals(1116, DBInterface.getSettingsInt("revision"));
-    assertTrue(DBInterface.getSetting("allowed_chars").contains(";"));
+    assertEquals(2, database.getSettingsInt("min_username_length"));
+    assertEquals(20, database.getSettingsInt("max_username_length"));
+    assertEquals(6, database.getSettingsInt("min_password_length"));
+    assertEquals(20, database.getSettingsInt("max_password_length"));
+    assertEquals(5, database.getSettingsInt("max_profiles"));
+    assertEquals(1116, database.getSettingsInt("revision"));
+    assertTrue(database.getSetting("allowed_chars").contains(";"));
   }
 
   @Test
-  void postHermesMessage() throws SQLException {
+  void postSystemMessage() throws SQLException {
     String msg = "System smoke test message";
-    DBUtils.postHermesMessage(msg);
+    dbUtils.postSystemMessage(msg);
 
-    try (Connection conn = DBUtils.createDatabaseConnection();
+    try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("SELECT message FROM messages WHERE message = ?")) {
       stmt.setString(1, msg);
       try (ResultSet rs = stmt.executeQuery()) {

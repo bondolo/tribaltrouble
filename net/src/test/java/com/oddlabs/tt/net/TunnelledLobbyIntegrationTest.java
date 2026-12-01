@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.oddlabs.event.NotDeterministic;
+import com.oddlabs.matchserver.DBInterface;
+import com.oddlabs.matchserver.DBUtils;
 import com.oddlabs.matchserver.MatchmakingServer;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.tt.base.matchmaking.Game;
@@ -25,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -33,10 +36,17 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(20)
 final class TunnelledLobbyIntegrationTest {
   private static final String[] AI_NAMES = {"Bot0", "Bot1", "Bot2", "Bot3", "Bot4", "Bot5"};
+  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
+  private final DBInterface database = new DBInterface(dbUtils);
 
   @BeforeEach
   void setUpDatabase() throws SQLException {
-    setUpMatchmakingDatabase();
+    setUpMatchmakingDatabase(dbUtils, database);
+  }
+
+  @AfterEach
+  void closeDatabase() {
+    dbUtils.close();
   }
 
   /// Records configuration and player updates received by a production lobby client.
@@ -76,7 +86,7 @@ final class TunnelledLobbyIntegrationTest {
     InetAddress loopback = InetAddress.getLoopbackAddress();
     NetworkSelector selector = new NetworkSelector(new NotDeterministic());
     try (Network network = new Network(selector);
-        MatchmakingServer matchmakingServer = new MatchmakingServer(selector, loopback, 0);
+        MatchmakingServer matchmakingServer = new MatchmakingServer(selector, loopback, 0, database);
         MatchmakingClient host =
             new MatchmakingClient(network, new InetSocketAddress(loopback, matchmakingServer.getPort()));
         MatchmakingClient guest =

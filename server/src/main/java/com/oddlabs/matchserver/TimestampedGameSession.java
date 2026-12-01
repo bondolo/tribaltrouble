@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
 /// Game session tracker recording start/end timestamps and participant outcomes.
 public final class TimestampedGameSession {
   private static final long JOIN_MAX_TIME = 3 * 60 * 1000;
-  private static final long END_GAME_MIN_TIME = 1 * 60 * 1000; // replace with clients reporting back there end time
+  private static final long END_GAME_MIN_TIME = 1 * 60 * 1000; // replace with clients reporting back thier end time
 
   private static final int PARTICIPANT_UNKNOWN = 0;
   private static final int PARTICIPANT_JOINED = 1;
@@ -38,6 +38,7 @@ public final class TimestampedGameSession {
   private final int[] participant_state;
   private final GameSession session;
   private final int database_id;
+  private final DBInterface database;
   private int game_state = GAME_STARTING;
   private long start_timestamp;
   private boolean free_quit = true;
@@ -48,9 +49,10 @@ public final class TimestampedGameSession {
   private boolean all_5_wins;
   private int[] player_ratings;
 
-  public TimestampedGameSession(GameSession session, int database_id) {
+  public TimestampedGameSession(GameSession session, int database_id, DBInterface database) {
     this.session = session;
     this.database_id = database_id;
+    this.database = database;
     int num_participants = session.participants().size();
     participant_state = new int[num_participants];
     last_status = new int[num_participants];
@@ -96,13 +98,13 @@ public final class TimestampedGameSession {
         for (int i = 0; i < participants.size(); i++) {
           String nick = participants.get(i).nick();
           try {
-            if (DBInterface.getWins(nick) < GameSession.MIN_WINS_FOR_RANKING) all_5_wins = false;
+            if (database.getWins(nick) < GameSession.MIN_WINS_FOR_RANKING) all_5_wins = false;
           } catch (SQLException e) {
             all_5_wins = false; // participant must be a guest
             return true;
           }
           try {
-            player_ratings[i] = DBInterface.getRating(nick);
+            player_ratings[i] = database.getRating(nick);
           } catch (SQLException e) {
             throw new RuntimeException("Could you find rating for nick=" + nick + " e=" + e);
           }
@@ -127,7 +129,7 @@ public final class TimestampedGameSession {
       if (tick > last_tick) {
         last_tick = tick;
         last_status = status;
-        DBInterface.saveGameReport(database_id, tick, getTeamScores(status));
+        database.saveGameReport(database_id, tick, getTeamScores(status));
       } else if (tick == last_tick) {
         for (int i = 0; i < status.length; i++)
           if (last_status[i] != status[i]) {
@@ -272,7 +274,7 @@ public final class TimestampedGameSession {
     long end_time = System.currentTimeMillis();
     if (winning_teams == 0) {
       MatchmakingServer.getLogger().info("Game " + database_id + ". No winning teams " + getParticipantStates());
-      DBInterface.endGame(this, end_time, -1);
+      database.endGame(this, end_time, -1);
       game_ended = true;
       return; // last players disconnected
     }
@@ -299,14 +301,14 @@ public final class TimestampedGameSession {
           String nick = participant.nick();
           MatchmakingServer.getLogger()
               .warning("Game " + database_id + ". " + nick + " ended invalid game " + getParticipantStates());
-          DBInterface.increaseInvalidGames(nick);
+          database.increaseInvalidGames(nick);
           Client client = server.getClientFromID(participant.matchId());
           if (client != null) client.updateProfile();
         }
         MatchmakingServer.getLogger()
             .warning(
                 "Game " + database_id + " was invalid. " + winning_teams + " winning teams. " + getParticipantStates());
-        DBInterface.endGame(this, end_time, -1);
+        database.endGame(this, end_time, -1);
         game_ended = true;
         return;
       }
@@ -316,12 +318,12 @@ public final class TimestampedGameSession {
     else {
       MatchmakingServer.getLogger()
           .warning("Game " + database_id + ". No one lost. Playing agains AI " + getParticipantStates());
-      DBInterface.endGame(this, end_time, -1);
+      database.endGame(this, end_time, -1);
       game_ended = true;
       return;
     }
 
-    DBInterface.endGame(this, end_time, winning_team_index);
+    database.endGame(this, end_time, winning_team_index);
     game_ended = true;
   }
 
@@ -333,10 +335,10 @@ public final class TimestampedGameSession {
       int team = participant.team();
       if (team_result[team] == TEAM_WON) {
         MatchmakingServer.getLogger().info("Game " + database_id + ". " + nick + " won game");
-        DBInterface.increaseWins(nick);
+        database.increaseWins(nick);
       } else if (team_result[team] == TEAM_LOST) {
         MatchmakingServer.getLogger().info("Game " + database_id + ". " + nick + " lost game");
-        DBInterface.increaseLosses(nick);
+        database.increaseLosses(nick);
       }
       Client client = server.getClientFromID(participant.matchId());
       if (client != null) client.updateProfile();
@@ -362,7 +364,7 @@ public final class TimestampedGameSession {
       else dpoints = points[i][GameSession.LOSE];
 
       MatchmakingServer.getLogger().info("Game " + database_id + ". " + nick + " rating change was " + dpoints);
-      DBInterface.updateRating(nick, dpoints);
+      database.updateRating(nick, dpoints);
 
       Client client = server.getClientFromID(participant.matchId());
       if (client != null) client.updateProfile();

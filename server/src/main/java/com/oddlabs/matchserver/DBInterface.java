@@ -18,11 +18,16 @@ import org.jspecify.annotations.Nullable;
 
 /// Database queries and persistence operations for matchmaking services.
 public final class DBInterface {
+  private final DBUtils dbUtils;
 
-  public static boolean usernameExists(String username) {
+  public DBInterface(DBUtils dbUtils) {
+    this.dbUtils = dbUtils;
+  }
+
+  public boolean usernameExists(String username) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("SELECT username FROM registrations R WHERE lower(R.username) = lower(?)");
+          dbUtils.createStatement("SELECT username FROM registrations R WHERE lower(R.username) = lower(?)");
       try {
         stmt.setString(1, username);
         ResultSet result = stmt.executeQuery();
@@ -41,10 +46,10 @@ public final class DBInterface {
     }
   }
 
-  public static void createUser(Login login, LoginDetails login_details, @Nullable String reg_key) {
+  public void createUser(Login login, LoginDetails login_details, @Nullable String reg_key) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)");
+          dbUtils.createStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)");
       try {
         stmt.setString(1, login.username());
         stmt.setString(2, login_details.email());
@@ -60,10 +65,10 @@ public final class DBInterface {
     }
   }
 
-  public static boolean queryUser(String username, String password) {
+  public boolean queryUser(String username, String password) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement(
+          dbUtils.createStatement(
               "SELECT password FROM registrations R WHERE lower(R.username) = lower(?) AND NOT R.disabled AND NOT R.banned");
       try {
         stmt.setString(1, username);
@@ -86,10 +91,10 @@ public final class DBInterface {
     }
   }
 
-  public static Profile[] getProfiles(String username, int revision) {
+  public Profile[] getProfiles(String username, int revision) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement(
+          dbUtils.createStatement(
               "SELECT nick, rating, wins, losses, invalid FROM profiles P, registrations R WHERE P.reg_id = R.id AND R.username = ?");
       try {
         stmt.setString(1, username);
@@ -121,10 +126,10 @@ public final class DBInterface {
     }
   }
 
-  public static Profile getProfile(String username, String nick, int revision) {
+  public Profile getProfile(String username, String nick, int revision) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement(
+          dbUtils.createStatement(
               "SELECT rating, wins, losses, invalid FROM profiles P, registrations R WHERE P.reg_id = R.id AND R.username = ? AND P.nick = ?");
       try {
         stmt.setString(1, username);
@@ -150,10 +155,10 @@ public final class DBInterface {
     }
   }
 
-  public static void setLastUsedProfile(String username, String nick) {
+  public void setLastUsedProfile(String username, String nick) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("UPDATE registrations SET last_used_profile = ? WHERE username = ?");
+          dbUtils.createStatement("UPDATE registrations SET last_used_profile = ? WHERE username = ?");
       try {
         stmt.setString(1, nick);
         stmt.setString(2, username);
@@ -168,10 +173,10 @@ public final class DBInterface {
     }
   }
 
-  public static String getLastUsedProfile(String username) {
+  public String getLastUsedProfile(String username) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("SELECT last_used_profile FROM registrations R WHERE R.username = ?");
+          dbUtils.createStatement("SELECT last_used_profile FROM registrations R WHERE R.username = ?");
       try {
         stmt.setString(1, username);
         ResultSet result = stmt.executeQuery();
@@ -191,9 +196,9 @@ public final class DBInterface {
     }
   }
 
-  private static int getRegID(String username) {
+  private int getRegID(String username) {
     try {
-      PreparedStatement stmt = DBUtils.createStatement("SELECT id FROM registrations R WHERE R.username = ?");
+      PreparedStatement stmt = dbUtils.createStatement("SELECT id FROM registrations R WHERE R.username = ?");
       try {
         stmt.setString(1, username);
         ResultSet result = stmt.executeQuery();
@@ -212,9 +217,9 @@ public final class DBInterface {
     }
   }
 
-  public static boolean nickExists(String nick) {
+  public boolean nickExists(String nick) {
     try {
-      PreparedStatement stmt = DBUtils.createStatement("SELECT nick FROM profiles P WHERE lower(P.nick) = lower(?)");
+      PreparedStatement stmt = dbUtils.createStatement("SELECT nick FROM profiles P WHERE lower(P.nick) = lower(?)");
       try {
         stmt.setString(1, nick);
         ResultSet result = stmt.executeQuery();
@@ -233,10 +238,10 @@ public final class DBInterface {
     }
   }
 
-  public static void saveGameReport(int game_id, int tick, int[] team_score) {
+  public void saveGameReport(int game_id, int tick, int[] team_score) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement(
+          dbUtils.createStatement(
               "INSERT INTO game_reports (game_id, tick, team1, team2, team3, team4, team5, team6) "
                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
       try {
@@ -259,10 +264,10 @@ public final class DBInterface {
     }
   }
 
-  public static void logPriority(int game_id, String nick1, String nick2, int priority) {
+  public void logPriority(int game_id, String nick1, String nick2, int priority) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("INSERT INTO connections (game_id, nick1, nick2, priority) " + "VALUES (?, ?, ?, ?)");
+          dbUtils.createStatement("INSERT INTO connections (game_id, nick1, nick2, priority) " + "VALUES (?, ?, ?, ?)");
       try {
         stmt.setInt(1, game_id);
         stmt.setString(2, nick1);
@@ -279,11 +284,11 @@ public final class DBInterface {
     }
   }
 
-  public static void createProfile(String username, String nick) {
+  public void createProfile(String username, String nick) {
     int reg_id = getRegID(username);
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement(
+          dbUtils.createStatement(
               "INSERT INTO profiles (reg_id, nick, rating, wins, losses, invalid) " + "VALUES (?, ?, 1000, 0, 0, 0)");
       try {
         stmt.setInt(1, reg_id);
@@ -299,13 +304,13 @@ public final class DBInterface {
     }
   }
 
-  public static void deleteProfile(String username, String nick) {
+  public void deleteProfile(String username, String nick) {
     Profile profile = getProfile(username, nick, -1);
     if (profile != null) {
       int reg_id = getRegID(username);
       try {
         PreparedStatement stmt =
-            DBUtils.createStatement(
+            dbUtils.createStatement(
                 "INSERT INTO deleted_profiles (reg_id, nick, rating, wins, losses, invalid) "
                     + "VALUES (?, ?, ?, ?, ?, ?)");
         try {
@@ -325,7 +330,7 @@ public final class DBInterface {
       }
       // drop profile
       try {
-        PreparedStatement stmt = DBUtils.createStatement("DELETE FROM profiles WHERE nick = ?");
+        PreparedStatement stmt = dbUtils.createStatement("DELETE FROM profiles WHERE nick = ?");
         try {
           stmt.setString(1, nick);
           int row_count = stmt.executeUpdate();
@@ -339,22 +344,22 @@ public final class DBInterface {
     }
   }
 
-  public static void increaseLosses(String nick) {
+  public void increaseLosses(String nick) {
     increaseField("losses", nick);
   }
 
-  public static void increaseWins(String nick) {
+  public void increaseWins(String nick) {
     increaseField("wins", nick);
   }
 
-  public static void increaseInvalidGames(String nick) {
+  public void increaseInvalidGames(String nick) {
     increaseField("invalid", nick);
   }
 
-  public static void increaseField(String field, String nick) {
+  public void increaseField(String field, String nick) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("UPDATE profiles SET " + field + " = " + field + " + 1 WHERE nick = ?");
+          dbUtils.createStatement("UPDATE profiles SET " + field + " = " + field + " + 1 WHERE nick = ?");
       try {
         stmt.setString(1, nick);
         int result = stmt.executeUpdate();
@@ -366,9 +371,9 @@ public final class DBInterface {
     }
   }
 
-  public static void updateRating(String nick, int rating_delta) {
+  public void updateRating(String nick, int rating_delta) {
     try {
-      PreparedStatement stmt = DBUtils.createStatement("UPDATE profiles SET rating = rating + ? WHERE nick = ?");
+      PreparedStatement stmt = dbUtils.createStatement("UPDATE profiles SET rating = rating + ? WHERE nick = ?");
       try {
         stmt.setInt(1, rating_delta);
         stmt.setString(2, nick);
@@ -381,17 +386,17 @@ public final class DBInterface {
     }
   }
 
-  public static int getWins(String nick) throws SQLException {
+  public int getWins(String nick) throws SQLException {
     return getIntField("wins", nick);
   }
 
-  public static int getRating(String nick) throws SQLException {
+  public int getRating(String nick) throws SQLException {
     return getIntField("rating", nick);
   }
 
-  public static int getIntField(String int_field, String nick) throws SQLException {
+  public int getIntField(String int_field, String nick) throws SQLException {
     //		try {
-    PreparedStatement stmt = DBUtils.createStatement("SELECT " + int_field + " FROM profiles P WHERE P.nick = ?");
+    PreparedStatement stmt = dbUtils.createStatement("SELECT " + int_field + " FROM profiles P WHERE P.nick = ?");
     try {
       stmt.setString(1, nick);
       ResultSet result = stmt.executeQuery();
@@ -410,9 +415,9 @@ public final class DBInterface {
     }*/
   }
 
-  public static String getSetting(String setting) {
+  public String getSetting(String setting) {
     try {
-      PreparedStatement stmt = DBUtils.createStatement("SELECT value FROM settings S WHERE S.property = ?");
+      PreparedStatement stmt = dbUtils.createStatement("SELECT value FROM settings S WHERE S.property = ?");
       try {
         stmt.setString(1, setting);
         ResultSet result = stmt.executeQuery();
@@ -431,7 +436,7 @@ public final class DBInterface {
     }
   }
 
-  public static int getSettingsInt(String setting) {
+  public int getSettingsInt(String setting) {
     try {
       String value = getSetting(setting);
       return Integer.parseInt(value);
@@ -441,10 +446,10 @@ public final class DBInterface {
     }
   }
 
-  public static RankingEntry[] getTopRankings(int number) {
+  public RankingEntry[] getTopRankings(int number) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement(
+          dbUtils.createStatement(
               "SELECT nick, rating, wins, losses, invalid FROM profiles P WHERE P.wins >= "
                   + GameSession.MIN_WINS_FOR_RANKING
                   + " ORDER BY rating DESC, (wins - losses) DESC, wins DESC LIMIT ?");
@@ -478,10 +483,10 @@ public final class DBInterface {
     }
   }
 
-  public static int createGame(Game game, String nick) {
+  public int createGame(Game game, String nick) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement(
+          dbUtils.createStatement(
               "INSERT INTO games (player1_name, time_create, name, rated, speed, size, hills, trees, resources, mapcode, status) "
                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
       try {
@@ -507,7 +512,7 @@ public final class DBInterface {
       return -1;
     }
     try {
-      PreparedStatement stmt = DBUtils.createStatement("SELECT id FROM games WHERE player1_name = ? AND status = ?");
+      PreparedStatement stmt = dbUtils.createStatement("SELECT id FROM games WHERE player1_name = ? AND status = ?");
       try {
         stmt.setString(1, nick);
         stmt.setString(2, "created");
@@ -527,9 +532,9 @@ public final class DBInterface {
     }
   }
 
-  public static void initDropGames() {
+  public void initDropGames() {
     try {
-      PreparedStatement stmt = DBUtils.createStatement("UPDATE games SET status = ? WHERE status = ?");
+      PreparedStatement stmt = dbUtils.createStatement("UPDATE games SET status = ? WHERE status = ?");
       try {
         stmt.setString(1, "dropped");
         stmt.setString(2, "created");
@@ -542,10 +547,10 @@ public final class DBInterface {
     }
   }
 
-  public static void dropGame(String nick) {
+  public void dropGame(String nick) {
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("UPDATE games SET status = ? WHERE player1_name = ? AND status = ?");
+          dbUtils.createStatement("UPDATE games SET status = ? WHERE player1_name = ? AND status = ?");
       try {
         stmt.setString(1, "dropped");
         stmt.setString(2, nick);
@@ -559,7 +564,7 @@ public final class DBInterface {
     }
   }
 
-  public static void startGame(TimestampedGameSession tgs, MatchmakingServer server) {
+  public void startGame(TimestampedGameSession tgs, MatchmakingServer server) {
     GameSession session = tgs.getSession();
     List<Participant> participants = session.participants();
     String participant_sql = "";
@@ -576,7 +581,7 @@ public final class DBInterface {
 
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("UPDATE games SET " + participant_sql + "time_start = ?, status = ? WHERE id = ?");
+          dbUtils.createStatement("UPDATE games SET " + participant_sql + "time_start = ?, status = ? WHERE id = ?");
       try {
         int index = 1;
         for (int i = 0; i < participants.size(); i++) {
@@ -607,13 +612,13 @@ public final class DBInterface {
     }
   }
 
-  public static void endGame(TimestampedGameSession tgs, long end_time, int winner) {
+  public void endGame(TimestampedGameSession tgs, long end_time, int winner) {
     GameSession session = tgs.getSession();
     List<Participant> participants = session.participants();
 
     try {
       PreparedStatement stmt =
-          DBUtils.createStatement("UPDATE games SET time_stop = ?, status = ?, winner = ? WHERE id = ?");
+          dbUtils.createStatement("UPDATE games SET time_stop = ?, status = ?, winner = ? WHERE id = ?");
       try {
         stmt.setTimestamp(1, new Timestamp(end_time));
         stmt.setString(2, "completed");
@@ -628,10 +633,10 @@ public final class DBInterface {
     }
   }
 
-  public static void profileOnline(String nick) {
+  public void profileOnline(String nick) {
     MatchmakingServer.getLogger().info("profileOnline '" + nick + "'");
     try {
-      PreparedStatement stmt = DBUtils.createStatement("INSERT INTO online_profiles (nick) VALUES (?)");
+      PreparedStatement stmt = dbUtils.createStatement("INSERT INTO online_profiles (nick) VALUES (?)");
       try {
         stmt.setString(1, nick);
         int row_count = stmt.executeUpdate();
@@ -643,10 +648,10 @@ public final class DBInterface {
     }
   }
 
-  public static void profileOffline(String nick) {
+  public void profileOffline(String nick) {
     MatchmakingServer.getLogger().info("profileOffline '" + nick + "'");
     try {
-      PreparedStatement stmt = DBUtils.createStatement("DELETE FROM online_profiles WHERE nick = ?");
+      PreparedStatement stmt = dbUtils.createStatement("DELETE FROM online_profiles WHERE nick = ?");
       try {
         stmt.setString(1, nick);
         int row_count = stmt.executeUpdate();
@@ -659,9 +664,9 @@ public final class DBInterface {
     }
   }
 
-  public static void profileSetGame(String nick, int game_id) {
+  public void profileSetGame(String nick, int game_id) {
     try {
-      PreparedStatement stmt = DBUtils.createStatement("UPDATE online_profiles SET game_id = ? WHERE nick = ?");
+      PreparedStatement stmt = dbUtils.createStatement("UPDATE online_profiles SET game_id = ? WHERE nick = ?");
       try {
         stmt.setInt(1, game_id);
         stmt.setString(2, nick);
@@ -675,9 +680,9 @@ public final class DBInterface {
     }
   }
 
-  public static void clearOnlineProfiles() {
+  public void clearOnlineProfiles() {
     try {
-      PreparedStatement stmt = DBUtils.createStatement("DELETE FROM online_profiles");
+      PreparedStatement stmt = dbUtils.createStatement("DELETE FROM online_profiles");
       try {
         int row_count = stmt.executeUpdate();
       } finally {
