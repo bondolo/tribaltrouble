@@ -7,11 +7,11 @@ import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 import static com.oddlabs.tt.gui.Placement.TOP_LEFT;
 import static com.oddlabs.tt.gui.Placement.TOP_MID;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.matchmaking.GameSession;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.tt.base.map.MapCode;
 import com.oddlabs.tt.base.map.MapParameters;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.MapSize;
@@ -212,11 +212,9 @@ public final class TerrainMenu extends Group {
     group_terrain_type.addChild(label_terrain_type);
     pm_terrain = new PulldownMenu<>(gui_root);
     pm_terrain.addItem(
-        new PulldownItem<>(
-            gui_root, ServerMessageBundler.getTerrainTypeString(Game.TERRAIN_TYPE_NATIVE), Terrain.NATIVE));
+        new PulldownItem<>(gui_root, ServerMessageBundler.getTerrainTypeString(Terrain.NATIVE), Terrain.NATIVE));
     pm_terrain.addItem(
-        new PulldownItem<>(
-            gui_root, ServerMessageBundler.getTerrainTypeString(Game.TERRAIN_TYPE_VIKING), Terrain.VIKING));
+        new PulldownItem<>(gui_root, ServerMessageBundler.getTerrainTypeString(Terrain.VIKING), Terrain.VIKING));
     var pb_terrain_type = new PulldownButton<>(gui_root, pm_terrain, 0, 150);
     group_terrain_type.addChild(pb_terrain_type);
     label_terrain_type.place();
@@ -280,15 +278,14 @@ public final class TerrainMenu extends Group {
 
     // races and teams
     Group group_race_team = new Group(gui_root);
-    labels_players = new Label[MatchmakingServerInterface.MAX_PLAYERS];
-    difficulty_pulldown_menus = new PulldownMenu[MatchmakingServerInterface.MAX_PLAYERS];
-    tribe_pulldown_menus = new PulldownMenu[MatchmakingServerInterface.MAX_PLAYERS];
-    team_pulldown_menus = new PulldownMenu[MatchmakingServerInterface.MAX_PLAYERS];
-    PulldownButton<AIDifficulty>[] difficulty_pulldown_buttons =
-        new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
-    race_pulldown_buttons = new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
-    team_pulldown_buttons = new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
-    for (int i = 0; i < MatchmakingServerInterface.MAX_PLAYERS; i++) {
+    labels_players = new Label[MatchmakingConstants.MAX_PLAYERS];
+    difficulty_pulldown_menus = new PulldownMenu[MatchmakingConstants.MAX_PLAYERS];
+    tribe_pulldown_menus = new PulldownMenu[MatchmakingConstants.MAX_PLAYERS];
+    team_pulldown_menus = new PulldownMenu[MatchmakingConstants.MAX_PLAYERS];
+    PulldownButton<AIDifficulty>[] difficulty_pulldown_buttons = new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
+    race_pulldown_buttons = new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
+    team_pulldown_buttons = new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
+    for (int i = 0; i < MatchmakingConstants.MAX_PLAYERS; i++) {
       difficulty_pulldown_menus[i] = new PulldownMenu<>(gui_root);
       tribe_pulldown_menus[i] = new PulldownMenu<>(gui_root);
       team_pulldown_menus[i] = new PulldownMenu<>(gui_root);
@@ -311,7 +308,7 @@ public final class TerrainMenu extends Group {
 
       race_pulldown_buttons[i] = new PulldownButton<>(gui_root, tribe_pulldown_menus[i], 0, 115);
       group_race_team.addChild(race_pulldown_buttons[i]);
-      for (int j = 0; j < MatchmakingServerInterface.MAX_PLAYERS; j++) {
+      for (int j = 0; j < MatchmakingConstants.MAX_PLAYERS; j++) {
         String team_str = i18n("team", Integer.toString(j + 1));
         PulldownItem<Integer> pulldown_item_team = new PulldownItem<>(gui_root, team_str, j);
         team_pulldown_menus[i].addItem(pulldown_item_team);
@@ -426,7 +423,7 @@ public final class TerrainMenu extends Group {
     // set standard game
     pulldown_size.addItemChosenListener((_, _) -> {});
     pm_terrain.addItemChosenListener((_, _) -> {});
-    for (int i = 0; i < MatchmakingServerInterface.MAX_PLAYERS; i++) {
+    for (int i = 0; i < MatchmakingConstants.MAX_PLAYERS; i++) {
       difficulty_pulldown_menus[i].addItemChosenListener((_, _) -> {});
       if (i == 0) {
         team_pulldown_menus[i].chooseItem(0);
@@ -456,7 +453,7 @@ public final class TerrainMenu extends Group {
     int player_team = team_pulldown_menus[0].getChosenItem().map(PulldownItem::getAttachment).orElse(0);
 
     List<MapParameters.SlotSetting> otherSlots = new java.util.ArrayList<>();
-    for (int i = 1; i < MatchmakingServerInterface.MAX_PLAYERS; i++) {
+    for (int i = 1; i < MatchmakingConstants.MAX_PLAYERS; i++) {
       AIDifficulty difficulty =
           difficulty_pulldown_menus[i].getChosenItem().map(PulldownItem::getAttachment).orElse(AIDifficulty.NONE);
       Tribe tribe = tribe_pulldown_menus[i].getChosenItem().map(PulldownItem::getAttachment).orElse(Tribe.NATIVES);
@@ -482,7 +479,7 @@ public final class TerrainMenu extends Group {
   }
 
   private void populateFromMapParameters(MapParameters params) {
-    for (int i = 1; i < MatchmakingServerInterface.MAX_PLAYERS; i++) {
+    for (int i = 1; i < MatchmakingConstants.MAX_PLAYERS; i++) {
       MapParameters.SlotSetting setting =
           (i - 1 < params.otherSlots().size())
               ? params.otherSlots().get(i - 1)
@@ -596,18 +593,12 @@ public final class TerrainMenu extends Group {
     }
     float random_start_pos = peer.getEventQueue().getTime() % 1f;
     MapSize size = pulldown_size.getChosenItem().map(PulldownItem::getAttachment).orElse(MapSize.MEDIUM);
-    byte gamespeed =
-        pm_gamespeed
-            .getChosenItem()
-            .map(PulldownItem::getAttachment)
-            .map(GameSpeed::ordinal)
-            .map(Integer::byteValue)
-            .orElse((byte) Game.GAMESPEED_NORMAL);
+    GameSpeed gamespeed = pm_gamespeed.getChosenItem().map(PulldownItem::getAttachment).orElse(GameSpeed.NORMAL);
     Game game =
         new Game(
             game_name,
-            (byte) size.ordinal(),
-            (byte) terrain.ordinal(),
+            size,
+            terrain,
             (byte) hills,
             (byte) vegetation_amount,
             (byte) supplies_amount,
@@ -627,7 +618,7 @@ public final class TerrainMenu extends Group {
             supplies_amount / (float) SLIDER_MAX_VALUE,
             seed * seed);
     WorldParameters worldParameters =
-        new WorldParameters(label_mapcode.getContents(), Player.INITIAL_UNIT_COUNT, game.getMaxUnitCount());
+        new WorldParameters(label_mapcode.getContents(), Player.INITIAL_UNIT_COUNT, game.maxUnitCount());
     return new MultiplayerSetup(worldParameters, game, islandConfig, p0_tribe, p0_team);
   }
 

@@ -11,6 +11,9 @@ import com.oddlabs.matchmaking.GameSession;
 import com.oddlabs.matchmaking.MatchmakingServerInterface;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.MapSize;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.client.match.MatchLauncher;
@@ -47,7 +50,7 @@ import com.oddlabs.tt.net.ChatRoomInfo;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.net.MatchmakingListener;
 import com.oddlabs.tt.net.ServerMessageBundler;
-import com.oddlabs.tt.simulation.landscape.WorldGenerator;
+import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -285,7 +288,8 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
   }
 
   @Override
-  public void createGameMenu(GameNetwork game_network, Game game, WorldGenerator<?> generator, int player_slot) {
+  public void createGameMenu(
+      GameNetwork game_network, com.oddlabs.tt.base.matchmaking.Game game, IslandConfig islandConfig, int player_slot) {
     game_panel =
         new GameMenu(
             game_network,
@@ -298,6 +302,21 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
             main_menu.getScreenManager());
     setGameMenu(game_panel);
     game_network.getClient().setConfigurationListener(game_panel);
+  }
+
+  private static com.oddlabs.tt.base.matchmaking.Game toBaseGame(Game game) {
+    return new com.oddlabs.tt.base.matchmaking.Game(
+        game.getName(),
+        MapSize.values()[game.getSize()],
+        Terrain.values()[game.getTerrainType()],
+        game.getHills(),
+        game.getTrees(),
+        game.getSupplies(),
+        game.isRated(),
+        GameSpeed.values()[game.getGamespeed()],
+        game.getMapcode(),
+        game.getRandomStartPos(),
+        game.getMaxUnitCount());
   }
 
   @Override
@@ -491,7 +510,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
               main_menu.getScreenManager(),
               selected_game.getHostID(),
               this,
-              new MultiplayerInGameInfo(game));
+              new MultiplayerInGameInfo(toBaseGame(game)));
         }
       }
     }
@@ -600,7 +619,7 @@ public final class SelectGameMenu extends Form implements MatchmakingListener, T
         case 0 -> // Join
             joinGame(host);
         case 1 -> // Info
-            gui_root.addModalForm(new GameInfoForm(gui_root, host.getGame()));
+            gui_root.addModalForm(new GameInfoForm(gui_root, toBaseGame(host.getGame())));
         default -> throw new IllegalArgumentException("Unexpected action " + item_index);
       }
       SelectGameMenu.this.game_list_box.setFocus();

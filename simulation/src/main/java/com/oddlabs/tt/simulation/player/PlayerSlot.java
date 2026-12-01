@@ -1,24 +1,19 @@
 package com.oddlabs.tt.simulation.player;
 
-import com.oddlabs.matchmaking.TunnelAddress;
 import com.oddlabs.tt.base.model.AIDifficulty;
-import java.io.Serial;
-import java.io.Serializable;
 import org.jspecify.annotations.Nullable;
 
 /// Slot configuration holding player type, team, tribe, and readiness.
-public final class PlayerSlot implements Serializable {
-  @Serial private static final long serialVersionUID = 1;
-
+public final class PlayerSlot {
   private final int slot;
 
   private SlotType type = SlotType.OPEN;
   private int rating;
   private boolean ready;
   private @Nullable PlayerInfo player_info;
-  private @Nullable TunnelAddress address;
+  private @Nullable Integer host_id;
   private AIDifficulty ai_difficulty = AIDifficulty.NONE;
-  private transient @Nullable Boolean network_peer = null;
+  private @Nullable Boolean network_peer = null;
 
   public PlayerSlot(int slot) {
     this.slot = slot;
@@ -40,8 +35,8 @@ public final class PlayerSlot implements Serializable {
     this.ai_difficulty = ai_difficulty;
   }
 
-  public void setAddress(@Nullable TunnelAddress address) {
-    this.address = address;
+  public void setHostId(@Nullable Integer host_id) {
+    this.host_id = host_id;
   }
 
   public void setReady(boolean ready) {
@@ -64,8 +59,8 @@ public final class PlayerSlot implements Serializable {
     return ready;
   }
 
-  public @Nullable TunnelAddress getAddress() {
-    return address;
+  public @Nullable Integer getHostId() {
+    return host_id;
   }
 
   public AIDifficulty getAIDifficulty() {

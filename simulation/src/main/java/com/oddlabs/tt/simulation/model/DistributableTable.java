@@ -8,7 +8,7 @@ import java.util.OptionalInt;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Maps distributable simulation objects to integer identifiers for ARMI serialization.
+/// Maps distributable simulation objects to integer identifiers for deterministic network command addressing.
 @NullMarked
 public final class DistributableTable {
   private final Map<Integer, Distributable> distributables = new HashMap<>();

@@ -1,10 +1,7 @@
 package com.oddlabs.tt.net;
 
-import java.io.Serial;
-import java.io.Serializable;
-
-public final class PeerReport implements Serializable {
-  @Serial private static final long serialVersionUID = 1;
+/// Peer report containing a turn number and its integer report values.
+public final class PeerReport {
 
   private final int turn;
   private final int[] report;

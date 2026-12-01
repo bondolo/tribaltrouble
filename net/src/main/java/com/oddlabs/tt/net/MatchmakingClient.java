@@ -46,7 +46,7 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
   private static final int STATE_LOGGED_IN = 4;
 
   private final Network network;
-  private final Map<HostSequenceID, TunnelledConnection> tunnels = new HashMap<>();
+  private final Map<HostSequenceID, TunnelledConnection<?, ?>> tunnels = new HashMap<>();
   private final ARMIInterfaceMethods interface_methods = new ARMIInterfaceMethods(MatchmakingClientInterface.class);
   private final ChatHistory chat_room_history =
       new ChatHistory() {
@@ -372,12 +372,12 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
     return username;
   }
 
-  public void registerTunnel(HostSequenceID host_seq, TunnelledConnection conn) {
+  public void registerTunnel(HostSequenceID host_seq, TunnelledConnection<?, ?> conn) {
     Object old = tunnels.put(host_seq, conn);
     assert old == null;
   }
 
-  public HostSequenceID registerTunnel(int address, TunnelledConnection conn) {
+  public HostSequenceID registerTunnel(int address, TunnelledConnection<?, ?> conn) {
     int seq_id = current_seq_id++;
     HostSequenceID host_seq = new HostSequenceID(local_address.getHostID(), seq_id);
     matchmaking_interface.openTunnel(address, seq_id);
@@ -385,12 +385,20 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
     return host_seq;
   }
 
-  public void unregisterTunnel(HostSequenceID host_seq, TunnelledConnection conn) {
+  public void unregisterTunnel(HostSequenceID host_seq, TunnelledConnection<?, ?> conn) {
     if (isConnected()) {
       Object old = tunnels.remove(host_seq);
       assert conn == old;
       closeTunnel(host_seq);
     }
+  }
+
+  void acceptTunnel(HostSequenceID host_seq) {
+    matchmaking_interface.acceptTunnel(host_seq);
+  }
+
+  void routeTunnelEvent(HostSequenceID host_seq, ARMIEvent event) {
+    matchmaking_interface.routeEvent(host_seq, event);
   }
 
   public void closeTunnel(HostSequenceID host_seq) {
@@ -407,23 +415,23 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
     tunnelled_listener = null;
   }
 
-  private TunnelledConnection removeTunnel(HostSequenceID from) {
+  private TunnelledConnection<?, ?> removeTunnel(HostSequenceID from) {
     return tunnels.remove(from);
   }
 
-  private TunnelledConnection getTunnel(HostSequenceID from) {
+  private TunnelledConnection<?, ?> getTunnel(HostSequenceID from) {
     return tunnels.get(from);
   }
 
   @Override
   public void tunnelClosed(HostSequenceID from) {
-    TunnelledConnection tunnel = removeTunnel(from);
+    TunnelledConnection<?, ?> tunnel = removeTunnel(from);
     if (tunnel != null) tunnel.tunnelClosed();
   }
 
   @Override
   public void tunnelAccepted(HostSequenceID from) {
-    TunnelledConnection tunnel = getTunnel(from);
+    TunnelledConnection<?, ?> tunnel = getTunnel(from);
     if (tunnel != null) tunnel.connected();
     else closeTunnel(from);
   }
@@ -437,7 +445,7 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
 
   @Override
   public void receiveRoutedEvent(HostSequenceID from, ARMIEvent event) {
-    TunnelledConnection tunnel = getTunnel(from);
+    TunnelledConnection<?, ?> tunnel = getTunnel(from);
     if (tunnel != null) tunnel.receiveEvent(event);
     else closeTunnel(from);
   }
@@ -480,7 +488,7 @@ public final class MatchmakingClient implements MatchmakingClientInterface, Conn
       tunnelled_listener.connectionClosed();
       tunnelled_listener = null;
     }
-    for (TunnelledConnection tunnel : tunnels.values()) {
+    for (TunnelledConnection<?, ?> tunnel : tunnels.values()) {
       tunnel.tunnelClosed();
     }
     tunnels.clear();

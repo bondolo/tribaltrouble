@@ -2,32 +2,25 @@ package com.oddlabs.tt.simulation.player;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.tt.base.model.Tribe;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
 import org.junit.jupiter.api.Test;
 
-/// Unit tests verifying PlayerInfo serialization and state contracts.
+/// Unit tests verifying PlayerInfo Serde round trips and state contracts.
 final class PlayerInfoTest {
+  private static final SerdeMessageCodec<PlayerInfo> CODEC = new SerdeMessageCodec<>(PlayerInfo.class);
 
   @Test
-  void testSerializationRoundTrip() throws Exception {
+  void testVikingSerdeRoundTrip() throws IOException {
     PlayerInfo original = new PlayerInfo(1, Tribe.VIKINGS, "Olaf");
     assertEquals(Tribe.VIKINGS, original.tribe());
     assertEquals(1, original.team());
     assertEquals("Olaf", original.name());
 
-    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-    try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
-      oos.writeObject(original);
-    }
-
-    PlayerInfo deserialized;
-    try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
-      deserialized = (PlayerInfo) ois.readObject();
-    }
+    var encoded = CODEC.encodeMessage(original);
+    PlayerInfo deserialized = CODEC.decode(ByteBuffer.wrap(encoded.toByteArray()));
 
     assertEquals(original, deserialized);
     assertEquals(Tribe.VIKINGS, deserialized.tribe());
@@ -36,19 +29,12 @@ final class PlayerInfoTest {
   }
 
   @Test
-  void testNativesSerializationRoundTrip() throws Exception {
+  void testNativeSerdeRoundTrip() throws IOException {
     PlayerInfo original = new PlayerInfo(0, Tribe.NATIVES, "Maku");
     assertEquals(Tribe.NATIVES, original.tribe());
 
-    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-    try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
-      oos.writeObject(original);
-    }
-
-    PlayerInfo deserialized;
-    try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
-      deserialized = (PlayerInfo) ois.readObject();
-    }
+    var encoded = CODEC.encodeMessage(original);
+    PlayerInfo deserialized = CODEC.decode(ByteBuffer.wrap(encoded.toByteArray()));
 
     assertEquals(original, deserialized);
     assertEquals(Tribe.NATIVES, deserialized.tribe());

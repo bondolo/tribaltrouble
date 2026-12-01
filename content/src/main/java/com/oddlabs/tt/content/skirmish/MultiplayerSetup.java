@@ -1,6 +1,6 @@
 package com.oddlabs.tt.content.skirmish;
 
-import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;

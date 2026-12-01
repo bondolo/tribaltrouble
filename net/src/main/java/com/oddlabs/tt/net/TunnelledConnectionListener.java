@@ -2,65 +2,74 @@ package com.oddlabs.tt.net;
 
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.TunnelAddress;
-import com.oddlabs.net.AbstractConnection;
-import com.oddlabs.net.AbstractConnectionListener;
-import com.oddlabs.net.ConnectionInterface;
-import com.oddlabs.net.ConnectionListenerInterface;
 import com.oddlabs.net.HostSequenceID;
+import com.oddlabs.net.MessageChannel;
+import com.oddlabs.net.MessageChannelHandler;
+import com.oddlabs.net.SerdeMessageCodec;
+import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.channels.ClosedChannelException;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
-/// Connection listener for incoming matchmaking tunnel connections.
-public final class TunnelledConnectionListener extends AbstractConnectionListener<TunnelIdentifier> {
-  private final Deque<TunnelledConnection> incoming_connections = new ArrayDeque<>();
-  private final MatchmakingClient matchmaking_client;
+/// Listener accepting incoming matchmaking tunnel connections.
+final class TunnelledConnectionListener implements AutoCloseable {
+  interface Listener {
+    void incomingTunnel(TunnelIdentifier identifier);
+
+    void error(IOException e);
+  }
+
+  private final Deque<HostSequenceID> pendingTunnels = new ArrayDeque<>();
+  private final MatchmakingClient matchmakingClient;
+  private final Listener listener;
   private boolean open = true;
 
-  public TunnelledConnectionListener(
-      MatchmakingClient matchmaking_client, ConnectionListenerInterface<? super TunnelIdentifier> listener_interface) {
-    super(listener_interface);
-    this.matchmaking_client = matchmaking_client;
-    matchmaking_client.registerTunnelledListener(this);
+  TunnelledConnectionListener(MatchmakingClient matchmakingClient, Listener listener) {
+    this.matchmakingClient = matchmakingClient;
+    this.listener = listener;
+    matchmakingClient.registerTunnelledListener(this);
   }
 
-  public void requestTunnelledConnection(
-      HostSequenceID address, InetAddress inet_address, InetAddress local_address, Profile profile) {
-    TunnelledConnection conn = new TunnelledConnection(matchmaking_client, address, null);
-    incoming_connections.add(conn);
-    notifyIncomingConnection(
-        new TunnelIdentifier(profile, new TunnelAddress(address.getHostID(), inet_address, local_address)));
+  void requestTunnelledConnection(
+      HostSequenceID address, InetAddress remoteAddress, InetAddress localAddress, Profile profile) {
+    pendingTunnels.add(address);
+    listener.incomingTunnel(
+        new TunnelIdentifier(profile, new TunnelAddress(address.getHostID(), remoteAddress, localAddress)));
   }
 
-  private TunnelledConnection getNextTunnel() {
-    return incoming_connections.remove();
+  <OUT, IN> MessageChannel<OUT, IN> accept(
+      SerdeMessageCodec<OUT> outCodec,
+      SerdeMessageCodec<IN> inCodec,
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
+    HostSequenceID next = pendingTunnels.removeFirst();
+    return new TunnelledConnection<>(matchmakingClient, next, outCodec, inCodec, handlerFactory);
   }
 
-  @Override
-  public AbstractConnection acceptConnection(@Nullable ConnectionInterface connection_interface) {
-    TunnelledConnection conn = getNextTunnel();
-    conn.setConnectionInterface(connection_interface);
-    conn.accept();
-    return conn;
+  void rejectConnection() {
+    HostSequenceID next = pendingTunnels.removeFirst();
+    matchmakingClient.closeTunnel(next);
   }
 
-  @Override
-  public void rejectConnection() {
-    getNextTunnel().close();
-  }
-
-  public void connectionClosed() {
+  void connectionClosed() {
+    if (!open) {
+      return;
+    }
     open = false;
-    notifyError(new ClosedChannelException());
+    pendingTunnels.clear();
+    listener.error(new ClosedChannelException());
   }
 
   @Override
   public void close() {
     if (open) {
-      matchmaking_client.unregisterTunnelledListener(this);
       open = false;
+      while (!pendingTunnels.isEmpty()) {
+        matchmakingClient.closeTunnel(pendingTunnels.removeFirst());
+      }
+      matchmakingClient.unregisterTunnelledListener(this);
     }
   }
 }

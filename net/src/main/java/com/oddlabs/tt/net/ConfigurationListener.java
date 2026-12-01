@@ -1,14 +1,20 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.util.LoadCallback;
-import com.oddlabs.tt.simulation.landscape.WorldGenerator;
+import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import java.util.List;
 
 /// Listener interface receiving game lobby configuration events.
 public interface ConfigurationListener extends ErrorListener {
-  void connected(Client client, Game game, WorldGenerator<?> generator, int player_slot);
+  default void connected(Client client, Game game, IslandConfig islandConfig, int player_slot) {
+    throw new IllegalStateException("ConfigurationListener does not handle a game-backed connection");
+  }
+
+  default void connectedWithoutGame(Client client, IslandConfig islandConfig, int player_slot) {
+    throw new IllegalStateException("ConfigurationListener does not handle a connection without a game");
+  }
 
   void setPlayers(List<PlayerSlot> players);
 

@@ -93,7 +93,8 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
         .filter(i -> playerSlots.get(i).getType() == SlotType.HUMAN)
         .mapToObj(i -> {
           Player player = players.get(i);
-          int hostId = playerSlots.get(i).getAddress() != null ? playerSlots.get(i).getAddress().getHostID() : -1;
+          Integer slotHostId = playerSlots.get(i).getHostId();
+          int hostId = slotHostId != null ? slotHostId : -1;
           return new Participant(
               hostId,
               player.getPlayerInfo().name(),

@@ -1,19 +1,16 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.matchmaking.Game;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
-import com.oddlabs.net.ARMIEvent;
-import com.oddlabs.net.ARMIEventBroker;
-import com.oddlabs.net.ARMIInterfaceMethods;
-import com.oddlabs.net.AbstractConnection;
-import com.oddlabs.net.Connection;
-import com.oddlabs.net.ConnectionInterface;
-import com.oddlabs.net.IllegalARMIEventException;
+import com.oddlabs.matchmaking.MatchmakingConstants;
+import com.oddlabs.net.FramedConnection;
+import com.oddlabs.net.MessageChannel;
+import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.NetworkSelector;
+import com.oddlabs.net.SerdeMessageCodec;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
-import com.oddlabs.tt.simulation.landscape.WorldGenerator;
+import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
@@ -22,31 +19,31 @@ import com.oddlabs.util.Utils;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Network client endpoint managing connection negotiation and game startup.
-public final class Client implements ARMIEventBroker, GameClientInterface, ConnectionInterface {
-  private static final int CONNECTING = 1;
-  private static final int NEGOTIATING = 2;
-  private static final int CLOSED = 5;
+public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEvent> {
+  private enum State {
+    CONNECTING,
+    NEGOTIATING,
+    CLOSED
+  }
 
-  private final AbstractConnection connection;
+  private static final SerdeMessageCodec<LobbyCommand> COMMAND_CODEC = new SerdeMessageCodec<>(LobbyCommand.class);
+  private static final SerdeMessageCodec<LobbyEvent> EVENT_CODEC = new SerdeMessageCodec<>(LobbyEvent.class);
 
-  private final ARMIInterfaceMethods interface_methods = new ARMIInterfaceMethods(GameClientInterface.class);
-  private final GameServerInterface gameserver_interface;
+  private final MessageChannel<LobbyCommand, LobbyEvent> connection;
   private final UnitInfo[] unit_infos;
   private final @Nullable LoadCallbackFactory starter_factory;
   private final @Nullable ChatHub chat_hub;
   private final NetworkSelector network;
   private final @Nullable Runnable cleanup_action;
-  private int state = CONNECTING;
+  private State state = State.CONNECTING;
 
-  private @Nullable WorldGenerator<?> generator = null;
-
-  private PlayerSlot[] player_slots = new PlayerSlot[0];
+  private @Nullable IslandConfig islandConfig;
+  private List<PlayerSlot> player_slots = List.of();
   private short player_slot = -1;
   private @Nullable ConfigurationListener configuration_listener;
 
@@ -57,24 +54,30 @@ public final class Client implements ARMIEventBroker, GameClientInterface, Conne
       @Nullable ChatHub chat_hub,
       int host_id,
       @Nullable LoadCallbackFactory starter_factory) {
+    this(cleanup_action, network, matchmaking_client, chat_hub, host_id, NetConfig.DEFAULT_NET_PORT, starter_factory);
+  }
+
+  Client(
+      @Nullable Runnable cleanup_action,
+      NetworkSelector network,
+      MatchmakingClient matchmaking_client,
+      @Nullable ChatHub chat_hub,
+      int host_id,
+      int port,
+      @Nullable LoadCallbackFactory starter_factory) {
     this.cleanup_action = cleanup_action;
     this.network = network;
     this.chat_hub = chat_hub;
     this.starter_factory = starter_factory;
-    if (host_id != -1) this.connection = new TunnelledConnection(matchmaking_client, host_id, this);
-    else
-      this.connection =
-          new Connection(network, new InetSocketAddress(Utils.getLoopbackAddress(), NetConfig.DEFAULT_NET_PORT), this);
-    gameserver_interface = (GameServerInterface) ARMIEvent.createProxy(connection, GameServerInterface.class);
-
-    this.unit_infos = new UnitInfo[MatchmakingServerInterface.MAX_PLAYERS];
+    this.unit_infos = new UnitInfo[MatchmakingConstants.MAX_PLAYERS];
     for (int i = 0; i < unit_infos.length; i++) {
       unit_infos[i] = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
     }
-  }
-
-  private @Nullable ConfigurationListener getConfigurationListener() {
-    return configuration_listener;
+    this.connection =
+        host_id != -1
+            ? new TunnelledConnection<>(matchmaking_client, host_id, COMMAND_CODEC, EVENT_CODEC, this)
+            : new FramedConnection<>(
+                network, new InetSocketAddress(Utils.getLoopbackAddress(), port), COMMAND_CODEC, EVENT_CODEC, this);
   }
 
   public void setConfigurationListener(ConfigurationListener listener) {
@@ -86,97 +89,103 @@ public final class Client implements ARMIEventBroker, GameClientInterface, Conne
   }
 
   public void resetSlotState(int slot, boolean open) {
-    gameserver_interface.resetSlotState(slot, open);
+    connection.send(new LobbyCommand.ResetSlotState(slot, open));
   }
 
-  public void setPlayerSlot(int slot, SlotType type, Tribe tribe, int team, boolean ready, AIDifficulty ai_difficulty) {
-    gameserver_interface.setPlayerSlot(slot, type, tribe, team, ready, ai_difficulty);
+  public void setPlayerSlot(
+      int slot, SlotType slotType, Tribe tribe, int team, boolean ready, AIDifficulty aiDifficulty) {
+    connection.send(new LobbyCommand.SetPlayerSlot(slot, slotType, tribe, team, ready, aiDifficulty));
   }
 
   public void startServer() {
-    gameserver_interface.startServer();
+    connection.send(new LobbyCommand.StartServer());
   }
 
   public void chat(String chat) {
-    gameserver_interface.chat(chat);
+    connection.send(new LobbyCommand.Chat(chat));
   }
 
-  @Override
-  public void chat(int player_slot, @Nullable String chat) {
-    if (chat != null && player_slot >= 0 && player_slot < player_slots.length && chat_hub != null) {
-      PlayerSlot slot = player_slots[player_slot];
-      String name = slot.getInfo() != null ? slot.getInfo().name() : "Player " + slot.getSlot();
-      chat_hub.chat(new ChatMessage(name, chat, ChatMessage.Type.GAME_MENU));
+  public void close() {
+    if (state == State.CLOSED) {
+      return;
+    }
+    state = State.CLOSED;
+    connection.close();
+    if (cleanup_action != null) {
+      cleanup_action.run();
     }
   }
 
-  @Override
-  public void setWorldGeneratorAndPlayerSlot(Game game, WorldGenerator<?> generator, short player_slot) {
-    if (state != CONNECTING) return;
-    state = NEGOTIATING;
-    this.generator = generator;
-    this.player_slot = player_slot;
-    getConfigurationListener().connected(this, game, generator, player_slot);
-  }
-
-  @Override
-  public void writeBufferDrained(AbstractConnection conn) {}
-
-  public void close() {
-    connection.close();
-    state = CLOSED;
-    if (cleanup_action != null) cleanup_action.run();
-  }
-
   public List<PlayerSlot> getPlayers() {
-    return Collections.unmodifiableList(Arrays.asList(player_slots));
+    return player_slots;
   }
 
   public NetworkSelector getNetwork() {
     return network;
   }
 
-  @Override
-  public void startGame(int session_id) {
-    if (state != NEGOTIATING) return;
+  private void chat(int playerSlot, String chat) {
+    if (playerSlot >= 0 && playerSlot < player_slots.size() && chat_hub != null) {
+      PlayerSlot slot = player_slots.get(playerSlot);
+      String name = slot.getInfo() != null ? slot.getInfo().name() : "Player " + slot.getSlot();
+      chat_hub.chat(new ChatMessage(name, chat, ChatMessage.Type.GAME_MENU));
+    }
+  }
+
+  private void setWorldConfigAndPlayerSlot(@Nullable Game game, IslandConfig islandConfig, short playerSlot) {
+    if (state != State.CONNECTING) {
+      return;
+    }
+    state = State.NEGOTIATING;
+    this.islandConfig = islandConfig;
+    this.player_slot = playerSlot;
+    if (configuration_listener != null) {
+      if (game != null) {
+        configuration_listener.connected(this, game, islandConfig, playerSlot);
+      } else {
+        configuration_listener.connectedWithoutGame(this, islandConfig, playerSlot);
+      }
+    }
+  }
+
+  private void startGame(int sessionId) {
+    if (state != State.NEGOTIATING) {
+      return;
+    }
     close();
     LoadCallback<?, ?> starter =
         starter_factory != null
             ? starter_factory.createCallback(
-                session_id,
-                Objects.requireNonNull(generator),
-                Arrays.asList(player_slots),
-                Arrays.asList(unit_infos),
-                player_slot)
+                sessionId, Objects.requireNonNull(islandConfig), player_slots, Arrays.asList(unit_infos), player_slot)
             : null;
-    if (starter != null) getConfigurationListener().gameStarted(starter);
+    if (starter != null && configuration_listener != null) {
+      configuration_listener.gameStarted(starter);
+    }
   }
 
-  @Override
-  public void setPlayers(PlayerSlot[] player_slots) {
-    this.player_slots = player_slots;
-    getConfigurationListener().setPlayers(Arrays.asList(player_slots));
-  }
-
-  @Override
-  public void handle(Object sender, ARMIEvent armi_event) {
-    try {
-      armi_event.execute(interface_methods, this);
-    } catch (IllegalARMIEventException _) {
-      error();
+  private void setPlayers(List<LobbyPlayerSlot> lobbySlots) {
+    this.player_slots = lobbySlots.stream().map(LobbyPlayerSlot::toPlayerSlot).toList();
+    if (configuration_listener != null) {
+      configuration_listener.setPlayers(player_slots);
     }
   }
 
   @Override
-  public void connected(AbstractConnection conn) {}
-
-  @Override
-  public void error(AbstractConnection conn, IOException e) {
-    error();
+  public void handle(MessageChannel<LobbyCommand, LobbyEvent> channel, LobbyEvent event) {
+    switch (event) {
+      case LobbyEvent.SetWorldConfigAndPlayerSlot config ->
+          setWorldConfigAndPlayerSlot(config.game(), config.islandConfig(), config.playerSlot());
+      case LobbyEvent.SetPlayers setPlayers -> setPlayers(setPlayers.players());
+      case LobbyEvent.StartGame startGame -> startGame(startGame.sessionId());
+      case LobbyEvent.Chat chat -> chat(chat.playerSlot(), chat.text());
+    }
   }
 
-  private void error() {
-    getConfigurationListener().connectionLost();
+  @Override
+  public void error(MessageChannel<LobbyCommand, LobbyEvent> conn, IOException e) {
+    if (configuration_listener != null) {
+      configuration_listener.connectionLost();
+    }
     close();
   }
 }

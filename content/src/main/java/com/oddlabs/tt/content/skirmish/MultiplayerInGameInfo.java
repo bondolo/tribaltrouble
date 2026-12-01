@@ -1,7 +1,6 @@
 package com.oddlabs.tt.content.skirmish;
 
-import com.oddlabs.matchmaking.Game;
-import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.client.delegate.GameStatsDelegate;
 import com.oddlabs.tt.client.viewer.MultiplayerGameInfo;
 import com.oddlabs.tt.client.viewer.WorldViewer;
@@ -15,7 +14,7 @@ public final class MultiplayerInGameInfo extends DefaultInGameInfo implements Mu
   private final Game game;
 
   public MultiplayerInGameInfo(Game game) {
-    super(GameSpeed.values()[game.getGamespeed()]);
+    super(game.gamespeed());
     this.game = game;
   }
 
@@ -40,7 +39,7 @@ public final class MultiplayerInGameInfo extends DefaultInGameInfo implements Mu
 
   @Override
   public boolean isRated() {
-    return game.isRated();
+    return game.rated();
   }
 
   @Override
@@ -50,6 +49,6 @@ public final class MultiplayerInGameInfo extends DefaultInGameInfo implements Mu
 
   @Override
   public float getRandomStartPosition() {
-    return game.getRandomStartPos();
+    return game.randomStartPos();
   }
 }

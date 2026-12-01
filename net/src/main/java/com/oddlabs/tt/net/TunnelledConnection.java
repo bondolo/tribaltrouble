@@ -1,60 +1,154 @@
 package com.oddlabs.tt.net;
 
 import com.oddlabs.net.ARMIEvent;
-import com.oddlabs.net.AbstractConnection;
-import com.oddlabs.net.ConnectionInterface;
+import com.oddlabs.net.EncodedMessage;
 import com.oddlabs.net.HostSequenceID;
+import com.oddlabs.net.MessageChannel;
+import com.oddlabs.net.MessageChannelHandler;
+import com.oddlabs.net.SerdeMessageCodec;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
-public final class TunnelledConnection extends AbstractConnection {
-  private final MatchmakingClient matchmaking_client;
+/// [MessageChannel] implementation tunneling framed payloads through [MatchmakingClient].
+final class TunnelledConnection<OUT, IN> implements MessageChannel<OUT, IN> {
+  private final MatchmakingClient matchmakingClient;
   private final HostSequenceID address;
+  private final SerdeMessageCodec<OUT> outCodec;
+  private final SerdeMessageCodec<IN> inCodec;
+  private final @Nullable MessageChannelHandler<OUT, IN> handler;
+  private boolean connected;
   private boolean open = true;
 
-  public TunnelledConnection(
-      MatchmakingClient matchmaking_client, HostSequenceID address, @Nullable ConnectionInterface conn_interface) {
-    this.matchmaking_client = matchmaking_client;
-    setConnectionInterface(conn_interface);
+  TunnelledConnection(
+      MatchmakingClient matchmakingClient,
+      HostSequenceID address,
+      SerdeMessageCodec<OUT> outCodec,
+      SerdeMessageCodec<IN> inCodec,
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
+    this.matchmakingClient = matchmakingClient;
     this.address = address;
-    matchmaking_client.registerTunnel(this.address, this);
+    this.outCodec = outCodec;
+    this.inCodec = inCodec;
+    this.handler = handlerFactory.apply(this);
+    this.connected = true;
+    matchmakingClient.registerTunnel(this.address, this);
+    matchmakingClient.acceptTunnel(this.address);
+    if (this.handler != null) {
+      this.handler.connected(this);
+    }
+  }
+
+  TunnelledConnection(
+      MatchmakingClient matchmakingClient,
+      int hostId,
+      SerdeMessageCodec<OUT> outCodec,
+      SerdeMessageCodec<IN> inCodec,
+      @Nullable MessageChannelHandler<OUT, IN> handler) {
+    this.matchmakingClient = matchmakingClient;
+    this.outCodec = outCodec;
+    this.inCodec = inCodec;
+    this.handler = handler;
+    this.address = matchmakingClient.registerTunnel(hostId, this);
+  }
+
+  @Override
+  public boolean isConnected() {
+    return open && connected;
+  }
+
+  @Override
+  public void send(OUT message) {
+    if (!open) {
+      return;
+    }
+    try {
+      send(outCodec.encodeMessage(message));
+    } catch (IOException e) {
+      throw new UncheckedIOException("Failed to encode outbound tunnel message", e);
+    }
+  }
+
+  @Override
+  public void send(EncodedMessage<OUT> encoded) {
+    if (!open) {
+      return;
+    }
+    byte[] bytes = encoded.toByteArray();
+    ByteBuffer buffer = ByteBuffer.allocate(1 + bytes.length);
+    buffer.put((byte) 0);
+    buffer.put(bytes);
+    buffer.flip();
+    matchmakingClient.routeTunnelEvent(address, ARMIEvent.read(buffer, (short) (1 + bytes.length)));
+    if (open && handler != null) {
+      handler.writeBufferDrained(this);
+    }
+  }
+
+  void receiveEvent(ARMIEvent event) {
+    if (!open) {
+      return;
+    }
+    ByteBuffer buffer = ByteBuffer.allocate(event.getEventSize());
+    event.write(buffer);
+    buffer.flip();
+    buffer.get();
+    IN message;
+    try {
+      message = inCodec.decode(buffer);
+    } catch (IOException e) {
+      tunnelError(e);
+      return;
+    }
+    if (handler != null) {
+      handler.handle(this, message);
+    }
+  }
+
+  void connected() {
     notifyConnected();
   }
 
-  public TunnelledConnection(MatchmakingClient matchmaking_client, int address, ConnectionInterface conn_interface) {
-    this.matchmaking_client = matchmaking_client;
-    setConnectionInterface(conn_interface);
-    this.address = matchmaking_client.registerTunnel(address, this);
+  void notifyConnected() {
+    if (open && !connected) {
+      connected = true;
+      if (handler != null) {
+        handler.connected(this);
+      }
+    }
   }
 
-  public void tunnelClosed() {
+  void tunnelClosed() {
+    if (!open) {
+      return;
+    }
     open = false;
-    notifyError(new IOException("Connection closed"));
+    connected = false;
+    if (handler != null) {
+      handler.error(this, new IOException("Connection closed"));
+    }
   }
 
-  public void connected() {
-    notifyConnected();
-  }
-
-  public void accept() {
-    matchmaking_client.getInterface().acceptTunnel(address);
-  }
-
-  @Override
-  public void handle(ARMIEvent event) {
-    matchmaking_client.getInterface().routeEvent(address, event);
-    writeBufferDrained();
-  }
-
-  public HostSequenceID getAddress() {
-    return address;
+  void tunnelError(IOException e) {
+    if (!open) {
+      return;
+    }
+    open = false;
+    connected = false;
+    matchmakingClient.unregisterTunnel(address, this);
+    if (handler != null) {
+      handler.error(this, e);
+    }
   }
 
   @Override
-  protected void doClose() {
+  public void close() {
     if (open) {
-      matchmaking_client.unregisterTunnel(address, this);
       open = false;
+      connected = false;
+      matchmakingClient.unregisterTunnel(address, this);
     }
   }
 }

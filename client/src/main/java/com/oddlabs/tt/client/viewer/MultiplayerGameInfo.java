@@ -1,6 +1,6 @@
 package com.oddlabs.tt.client.viewer;
 
-import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.matchmaking.Game;
 
 /// Extension of {@link InGameInfo} for multiplayer game sessions backed by a matchmaking {@link Game}.
 public interface MultiplayerGameInfo extends InGameInfo {

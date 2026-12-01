@@ -1,70 +1,97 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.matchmaking.GameSession;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.matchmaking.Profile;
-import com.oddlabs.matchmaking.TunnelAddress;
-import com.oddlabs.net.AbstractConnection;
 import com.oddlabs.net.ConnectionListener;
 import com.oddlabs.net.ConnectionListenerInterface;
+import com.oddlabs.net.MessageChannel;
+import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.NetworkSelector;
+import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SocketConnectionListener;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
-import com.oddlabs.tt.simulation.landscape.WorldGenerator;
+import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.ResourceBundle;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /// Network server host managing client connections and slot allocation.
-public final class Server implements ConnectionListenerInterface<Object> {
-  private static final int NEGOTIATING = 1;
-  private static final int SYNCHRONIZING = 2;
-  private static final int CLOSED = 3;
+public final class Server implements ConnectionListenerInterface<InetAddress> {
+  private static final Logger logger = Logger.getLogger(Server.class.getName());
+
+  private static final SerdeMessageCodec<LobbyEvent> EVENT_CODEC = new SerdeMessageCodec<>(LobbyEvent.class);
+  private static final SerdeMessageCodec<LobbyCommand> COMMAND_CODEC = new SerdeMessageCodec<>(LobbyCommand.class);
 
   private final PlayerSlot[] players;
   private final String[] ai_names;
-  private final WorldGenerator<?> generator;
+  private final IslandConfig islandConfig;
   private final @Nullable Game game;
-  private final ConnectionListener local_listener;
-  private final Map<AbstractConnection, ClientConnection> connection_to_client = new LinkedHashMap<>();
+  private final SocketConnectionListener local_listener;
+  private final Map<MessageChannel<LobbyEvent, LobbyCommand>, PlayerSlot> channelToSlot = new LinkedHashMap<>();
   private final Random random;
   private final @Nullable MatchmakingClient matchmaking_client;
-  private @Nullable ConnectionListener tunnelled_listener;
+  private @Nullable TunnelledConnectionListener tunnelled_listener;
 
-  private int state = NEGOTIATING;
+  private boolean negotiating = true;
   private final boolean register_server;
 
   public Server(
       NetworkSelector network,
       @Nullable MatchmakingClient matchmaking_client,
       @Nullable Game game,
-      InetAddress ip,
-      WorldGenerator<?> generator,
+      @Nullable InetAddress ip,
+      IslandConfig islandConfig,
       boolean register_server,
       String[] ai_names,
       long deterministicSeed) {
-    this.local_listener =
-        new SocketConnectionListener(network, new InetSocketAddress(ip, NetConfig.DEFAULT_NET_PORT), this);
+    this(
+        network,
+        matchmaking_client,
+        game,
+        ip,
+        NetConfig.DEFAULT_NET_PORT,
+        islandConfig,
+        register_server,
+        ai_names,
+        deterministicSeed);
+  }
+
+  Server(
+      NetworkSelector network,
+      @Nullable MatchmakingClient matchmaking_client,
+      @Nullable Game game,
+      @Nullable InetAddress ip,
+      int port,
+      IslandConfig islandConfig,
+      boolean register_server,
+      String[] ai_names,
+      long deterministicSeed) {
+    this.local_listener = new SocketConnectionListener(network, new InetSocketAddress(ip, port), this);
     this.matchmaking_client = matchmaking_client;
     this.game = game;
-    this.generator = generator;
+    this.islandConfig = islandConfig;
     this.register_server = register_server;
     this.ai_names = ai_names;
     this.random = new Random(deterministicSeed);
-    players =
-        IntStream.range(0, MatchmakingServerInterface.MAX_PLAYERS)
+    this.players =
+        IntStream.range(0, MatchmakingConstants.MAX_PLAYERS)
             .mapToObj(i -> {
               PlayerSlot slot = new PlayerSlot(i);
               slot.setReady(i != 0);
@@ -73,32 +100,31 @@ public final class Server implements ConnectionListenerInterface<Object> {
             .toArray(PlayerSlot[]::new);
   }
 
-  private int getNumClients() {
-    return connection_to_client.size();
+  int getPort() {
+    return local_listener.getPort();
   }
 
-  private @Nullable ClientConnection getClientFromConnection(AbstractConnection conn) {
-    return connection_to_client.get(conn);
+  private int getNumClients() {
+    return channelToSlot.size();
   }
 
   private void unregisterGame() {
     local_listener.close();
-    if (tunnelled_listener != null) tunnelled_listener.close();
+    if (tunnelled_listener != null) {
+      tunnelled_listener.close();
+    }
     if (register_server && matchmaking_client != null && matchmaking_client.isConnected()) {
       matchmaking_client.getInterface().unregisterGame();
     }
   }
 
-  private void unregister() {
-    state = CLOSED;
-  }
-
   private void closeConnections() {
-    for (AbstractConnection conn : connection_to_client.keySet()) {
-      conn.close();
+    var channels = List.copyOf(channelToSlot.keySet());
+    channelToSlot.clear();
+    for (var channel : channels) {
+      channel.close();
     }
-    connection_to_client.clear();
-    unregister();
+    negotiating = false;
   }
 
   public void close() {
@@ -107,132 +133,154 @@ public final class Server implements ConnectionListenerInterface<Object> {
   }
 
   private int getNumReady() {
-    return (int)
-        connection_to_client.values().stream().filter(client -> client.getClient().getPlayerSlot().isReady()).count();
+    return (int) channelToSlot.values().stream().filter(PlayerSlot::isReady).count();
   }
 
   @Override
   public void error(ConnectionListener listener, IOException e) {
-    IO.println("Listener failed: " + e);
+    handleListenerError(e);
+  }
+
+  private void handleListenerError(IOException e) {
+    logger.log(Level.WARNING, "Listener failed", e);
     close();
   }
 
-  public void handleError(AbstractConnection conn, Exception e) {
-    IO.println("Disconnecting client because of exception: " + e);
-    ClientConnection client = getClientFromConnection(conn);
-    if (client != null) {
-      disconnectClient(client);
-      if (state == NEGOTIATING) {
-        resetSlotState(client.getClient().getPlayerSlot(), true);
+  private void handleError(MessageChannel<LobbyEvent, LobbyCommand> channel, IOException e) {
+    logger.log(Level.FINE, "Disconnecting client due to channel error", e);
+    PlayerSlot slot = channelToSlot.get(channel);
+    if (slot != null) {
+      disconnectChannel(channel);
+      if (negotiating) {
+        resetSlotState(slot, true);
       }
     }
   }
 
-  private void disconnectClient(ClientConnection client) {
-    assert client != null;
-    client.getConnection().close();
-    connection_to_client.remove(client.getConnection());
+  private void disconnectChannel(MessageChannel<LobbyEvent, LobbyCommand> channel) {
+    channelToSlot.remove(channel);
+    channel.close();
   }
 
-  private @Nullable ClientConnection locateClientForSlot(PlayerSlot player_slot) {
-    return connection_to_client.values().stream()
-        .filter(client -> client.getClient().getPlayerSlot() == player_slot)
+  private @Nullable MessageChannel<LobbyEvent, LobbyCommand> locateChannelForSlot(PlayerSlot playerSlot) {
+    return channelToSlot.entrySet().stream()
+        .filter(entry -> entry.getValue() == playerSlot)
+        .map(Map.Entry::getKey)
         .findFirst()
         .orElse(null);
   }
 
-  public void resetSlotState(PlayerSlot client_slot, int slot, boolean open) {
-    if (!canControlSlot(client_slot, slot)) return;
+  private void resetSlotState(PlayerSlot clientSlot, int slot, boolean open) {
+    if (!canControlSlot(clientSlot, slot)) {
+      return;
+    }
     resetSlotState(players[slot], open);
   }
 
-  private void resetSlotState(PlayerSlot client_slot, boolean open) {
-    client_slot.setType(open ? SlotType.OPEN : SlotType.CLOSED);
-    client_slot.setInfo(null);
-    client_slot.setAddress(null);
-    client_slot.setReady(true);
-    client_slot.setAIDifficulty(AIDifficulty.NONE);
-    ClientConnection player_client = locateClientForSlot(client_slot);
-    if (player_client != null) disconnectClient(player_client);
+  private void resetSlotState(PlayerSlot clientSlot, boolean open) {
+    clientSlot.setType(open ? SlotType.OPEN : SlotType.CLOSED);
+    clientSlot.setInfo(null);
+    clientSlot.setHostId(null);
+    clientSlot.setRating(0);
+    clientSlot.setReady(true);
+    clientSlot.setAIDifficulty(AIDifficulty.NONE);
+    var playerChannel = locateChannelForSlot(clientSlot);
+    if (playerChannel != null) {
+      disconnectChannel(playerChannel);
+    }
     broadcastPlayers(true);
   }
 
-  private boolean canControlSlot(PlayerSlot client_slot, int slot) {
-    int client_slot_idx = client_slot.getSlot();
-    return slot >= 0
-        && slot < players.length
-        && state == NEGOTIATING
-        && ((client_slot_idx == 0 || client_slot_idx == slot));
+  private boolean canControlSlot(PlayerSlot clientSlot, int slot) {
+    int clientSlotIdx = clientSlot.getSlot();
+    return slot >= 0 && slot < players.length && negotiating && (clientSlotIdx == 0 || clientSlotIdx == slot);
   }
 
-  public void startServer(PlayerSlot slot) {
-    if (!canControlSlot(slot, 0) || getNumReady() != getNumClients()) return;
-    state = SYNCHRONIZING;
+  private void startServer(PlayerSlot slot) {
+    if (!canControlSlot(slot, 0) || getNumReady() != getNumClients()) {
+      return;
+    }
+    negotiating = false;
     unregisterGame();
     broadcastInits();
   }
 
-  public void setPlayerSlot(
-      PlayerSlot client_slot,
+  private void setPlayerSlot(
+      PlayerSlot clientSlot,
       int slot,
       SlotType slotType,
       Tribe tribe,
       int team,
       boolean ready,
       AIDifficulty aiDifficulty) {
-    if (slot < 0 || slot >= players.length || !PlayerSlot.isValidType(slotType)) return;
-    int client_slot_idx = client_slot.getSlot();
-    if (!canControlSlot(client_slot, slot) || (client_slot_idx == slot && slotType != SlotType.HUMAN)) return;
-    PlayerSlot player_slot = players[slot];
-    ClientConnection player_client = locateClientForSlot(player_slot);
-    if (player_client != null && slotType != SlotType.HUMAN) disconnectClient(player_client);
+    if (slot < 0 || slot >= players.length || !PlayerSlot.isValidType(slotType)) {
+      return;
+    }
+    int clientSlotIdx = clientSlot.getSlot();
+    if (!canControlSlot(clientSlot, slot) || (clientSlotIdx == slot && slotType != SlotType.HUMAN)) {
+      return;
+    }
+    PlayerSlot playerSlot = players[slot];
+    var playerChannel = locateChannelForSlot(playerSlot);
+    if (playerChannel != null && slotType != SlotType.HUMAN) {
+      disconnectChannel(playerChannel);
+    }
     String name;
     if (slotType == SlotType.AI) {
       name = ai_names[slot];
     } else {
-      PlayerInfo info = player_slot.getInfo();
+      PlayerInfo info = playerSlot.getInfo();
       name = info != null ? info.name() : "Player";
     }
-    PlayerInfo player_info = new PlayerInfo(team, tribe, name);
-    boolean reset_ready =
-        player_slot.getInfo() == null
-            || slotType != player_slot.getType()
-            || aiDifficulty != player_slot.getAIDifficulty()
-            || (!player_info.equals(player_slot.getInfo()));
-    player_slot.setType(slotType);
-    player_slot.setAIDifficulty(aiDifficulty);
-    player_slot.setInfo(player_info);
-    player_slot.setReady(slotType != SlotType.HUMAN || ready);
-    broadcastPlayers(reset_ready);
+    PlayerInfo playerInfo = new PlayerInfo(team, tribe, name);
+    boolean resetReady =
+        playerSlot.getInfo() == null
+            || slotType != playerSlot.getType()
+            || aiDifficulty != playerSlot.getAIDifficulty()
+            || !playerInfo.equals(playerSlot.getInfo());
+    playerSlot.setType(slotType);
+    playerSlot.setAIDifficulty(aiDifficulty);
+    playerSlot.setInfo(playerInfo);
+    playerSlot.setReady(slotType != SlotType.HUMAN || ready);
+    broadcastPlayers(resetReady);
   }
 
   private void resetReady() {
-    int num_humans = 0;
-    for (PlayerSlot player_slot : players) {
-      if (player_slot.getType() == SlotType.HUMAN) num_humans++;
+    int numHumans = 0;
+    for (PlayerSlot playerSlot : players) {
+      if (playerSlot.getType() == SlotType.HUMAN) {
+        numHumans++;
+      }
     }
-    if (num_humans > 1) {
-      for (PlayerSlot player_slot : players) {
-        if (player_slot.getType() == SlotType.HUMAN) player_slot.setReady(false);
+    if (numHumans > 1) {
+      for (PlayerSlot playerSlot : players) {
+        if (playerSlot.getType() == SlotType.HUMAN) {
+          playerSlot.setReady(false);
+        }
       }
     }
   }
 
-  private void broadcastPlayers(boolean reset_ready) {
-    if (reset_ready) resetReady();
-    connection_to_client.values().forEach(client -> client.getClientInterface().setPlayers(players));
+  private void broadcastPlayers(boolean resetReady) {
+    if (resetReady) {
+      resetReady();
+    }
+    List<LobbyPlayerSlot> snapshots = Arrays.stream(players).map(LobbyPlayerSlot::fromPlayerSlot).toList();
+    var event = new LobbyEvent.SetPlayers(snapshots);
+    channelToSlot.keySet().forEach(channel -> channel.send(event));
   }
 
-  public void chat(PlayerSlot player_slot, String chat) {
-    connection_to_client.values().forEach(client -> client.getClientInterface().chat(player_slot.getSlot(), chat));
+  private void chat(PlayerSlot playerSlot, String chat) {
+    var event = new LobbyEvent.Chat(playerSlot.getSlot(), chat);
+    channelToSlot.keySet().forEach(channel -> channel.send(event));
   }
 
   private void broadcastInits() {
-    connection_to_client
-        .values()
-        .forEach(client -> {
-          int session_id = random.nextInt();
-          client.getClientInterface().startGame(session_id);
+    channelToSlot
+        .keySet()
+        .forEach(channel -> {
+          int sessionId = random.nextInt();
+          channel.send(new LobbyEvent.StartGame(sessionId));
         });
   }
 
@@ -241,60 +289,140 @@ public final class Server implements ConnectionListenerInterface<Object> {
         IntStream.range(0, players.length).filter(i -> players[i].getType() == SlotType.OPEN).findFirst().orElse(-1);
   }
 
+  private static com.oddlabs.matchmaking.Game toLegacyGame(Game game) {
+    return new com.oddlabs.matchmaking.Game(
+        game.name(),
+        (byte) game.size().ordinal(),
+        (byte) game.terrainType().ordinal(),
+        game.hills(),
+        game.trees(),
+        game.supplies(),
+        game.rated(),
+        (byte) game.gamespeed().ordinal(),
+        game.mapcode(),
+        game.randomStartPos(),
+        game.maxUnitCount());
+  }
+
   @Override
-  public void incomingConnection(ConnectionListener connection_listener, Object remote_address) {
-    IO.println("Incoming host connection from " + remote_address);
-    var available_slot = locateAvailableSlot();
-    if (state != NEGOTIATING
-        || available_slot == -1
-        || (remote_address instanceof InetAddress address && !address.isLoopbackAddress())
-        || (remote_address instanceof TunnelIdentifier identifier
-            && game != null
-            && game.isRated()
-            && identifier.profile().getWins() < GameSession.MIN_WINS_FOR_RANKING)) {
-      IO.println(
-          "rejecting incoming connection since state = "
-              + state
-              + " | locateAvailableSlot() = "
-              + available_slot
-              + " remote_address = "
-              + remote_address);
-      connection_listener.rejectConnection();
+  public void incomingConnection(ConnectionListener connectionListener, InetAddress remoteAddress) {
+    logger.fine(() -> "Incoming host connection from " + remoteAddress);
+    short availableSlot = locateAvailableSlot();
+    if (!negotiating || availableSlot == -1 || !remoteAddress.isLoopbackAddress()) {
+      logger.info(() ->
+          "Rejecting incoming connection: negotiating="
+              + negotiating
+              + ", availableSlot="
+              + availableSlot
+              + ", remoteAddress="
+              + remoteAddress);
+      connectionListener.rejectConnection();
       return;
     }
-    PlayerSlot player_slot = players[available_slot];
-    int rating = 0;
-    String name;
-    TunnelAddress address;
-    if (remote_address instanceof InetAddress) {
-      address = matchmaking_client != null ? matchmaking_client.getLocalAddress() : null;
-      if (register_server && matchmaking_client != null) {
-        tunnelled_listener = new TunnelledConnectionListener(matchmaking_client, this);
-        matchmaking_client.getInterface().registerGame(game);
+    if (register_server && matchmaking_client != null) {
+      tunnelled_listener = new TunnelledConnectionListener(matchmaking_client, new TunnelListener());
+      if (game != null) {
+        matchmaking_client.getInterface().registerGame(toLegacyGame(game));
       }
-      Profile profile = matchmaking_client != null ? matchmaking_client.getProfile() : null;
-      if (profile != null) {
-        name = profile.getNick();
-        rating = profile.getRating();
-      } else name = Utils.getBundleString(ResourceBundle.getBundle(MatchmakingClient.class.getName()), "player");
-    } else {
-      TunnelIdentifier tunnel_id = (TunnelIdentifier) remote_address;
-      name = tunnel_id.profile().getNick();
-      rating = tunnel_id.profile().getRating();
-      address = tunnel_id.address();
     }
-    int max_teams = game != null && game.isRated() ? 2 : MatchmakingServerInterface.MAX_PLAYERS;
-    PlayerInfo player_info =
-        new PlayerInfo(available_slot % max_teams, Tribe.values()[random.nextInt(Tribe.values().length)], name);
-    player_slot.setType(SlotType.HUMAN);
-    player_slot.setAIDifficulty(AIDifficulty.NONE);
-    player_slot.setInfo(player_info);
-    player_slot.setReady(false);
-    ClientInfo client = new ClientInfo(this, player_slot);
-    AbstractConnection conn = connection_listener.acceptConnection(client);
-    ClientConnection client_conn = new ClientConnection(conn, client);
-    connection_to_client.put(conn, client_conn);
-    client_conn.getClientInterface().setWorldGeneratorAndPlayerSlot(game, generator, available_slot);
+    Profile profile = matchmaking_client != null ? matchmaking_client.getProfile() : null;
+    String name =
+        profile != null
+            ? profile.getNick()
+            : Utils.getBundleString(ResourceBundle.getBundle(MatchmakingClient.class.getName()), "player");
+    int rating = profile != null ? profile.getRating() : 0;
+    Integer hostId =
+        matchmaking_client != null && matchmaking_client.getLocalAddress() != null
+            ? matchmaking_client.getLocalAddress().getHostID()
+            : null;
+    PlayerSlot playerSlot = initializeHumanSlot(availableSlot, name, rating, hostId);
+    var channel = local_listener.acceptFramedConnection(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
+    acceptClientChannel(channel, playerSlot, availableSlot);
+  }
+
+  private void incomingTunnel(TunnelIdentifier identifier) {
+    logger.fine(() -> "Incoming tunnel connection from " + identifier);
+    short availableSlot = locateAvailableSlot();
+    if (!negotiating
+        || availableSlot == -1
+        || (game != null && game.rated() && identifier.profile().getWins() < GameSession.MIN_WINS_FOR_RANKING)) {
+      logger.info(() ->
+          "Rejecting incoming tunnel: negotiating="
+              + negotiating
+              + ", availableSlot="
+              + availableSlot
+              + ", identifier="
+              + identifier);
+      if (tunnelled_listener != null) {
+        tunnelled_listener.rejectConnection();
+      }
+      return;
+    }
+    PlayerSlot playerSlot =
+        initializeHumanSlot(
+            availableSlot,
+            identifier.profile().getNick(),
+            identifier.profile().getRating(),
+            identifier.address().getHostID());
+    var channel = tunnelled_listener.accept(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
+    acceptClientChannel(channel, playerSlot, availableSlot);
+  }
+
+  private PlayerSlot initializeHumanSlot(short availableSlot, String name, int rating, @Nullable Integer hostId) {
+    PlayerSlot playerSlot = players[availableSlot];
+    int maxTeams = game != null && game.rated() ? 2 : MatchmakingConstants.MAX_PLAYERS;
+    Tribe tribe = Tribe.values()[random.nextInt(Tribe.values().length)];
+    PlayerInfo playerInfo = new PlayerInfo(availableSlot % maxTeams, tribe, name);
+    playerSlot.setType(SlotType.HUMAN);
+    playerSlot.setAIDifficulty(AIDifficulty.NONE);
+    playerSlot.setInfo(playerInfo);
+    playerSlot.setRating(rating);
+    playerSlot.setHostId(hostId);
+    playerSlot.setReady(false);
+    return playerSlot;
+  }
+
+  private void acceptClientChannel(
+      MessageChannel<LobbyEvent, LobbyCommand> channel, PlayerSlot playerSlot, short availableSlot) {
+    channelToSlot.put(channel, playerSlot);
+    channel.send(new LobbyEvent.SetWorldConfigAndPlayerSlot(game, islandConfig, availableSlot));
     broadcastPlayers(true);
+  }
+
+  private final class TunnelListener implements TunnelledConnectionListener.Listener {
+    @Override
+    public void incomingTunnel(TunnelIdentifier identifier) {
+      Server.this.incomingTunnel(identifier);
+    }
+
+    @Override
+    public void error(IOException e) {
+      handleListenerError(e);
+    }
+  }
+
+  private final class ClientHandler implements MessageChannelHandler<LobbyEvent, LobbyCommand> {
+    private final PlayerSlot playerSlot;
+
+    ClientHandler(PlayerSlot playerSlot) {
+      this.playerSlot = playerSlot;
+    }
+
+    @Override
+    public void handle(MessageChannel<LobbyEvent, LobbyCommand> channel, LobbyCommand command) {
+      switch (command) {
+        case LobbyCommand.ResetSlotState reset -> resetSlotState(playerSlot, reset.slot(), reset.open());
+        case LobbyCommand.SetPlayerSlot set ->
+            setPlayerSlot(
+                playerSlot, set.slot(), set.slotType(), set.tribe(), set.team(), set.ready(), set.aiDifficulty());
+        case LobbyCommand.StartServer _ -> startServer(playerSlot);
+        case LobbyCommand.Chat chat -> chat(playerSlot, chat.text());
+      }
+    }
+
+    @Override
+    public void error(MessageChannel<LobbyEvent, LobbyCommand> channel, IOException e) {
+      handleError(channel, e);
+    }
   }
 }

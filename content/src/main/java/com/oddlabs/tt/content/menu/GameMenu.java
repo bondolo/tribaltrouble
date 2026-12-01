@@ -7,9 +7,9 @@ import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 import static com.oddlabs.tt.gui.Placement.TOP_RIGHT;
 
-import com.oddlabs.matchmaking.Game;
 import com.oddlabs.matchmaking.GameSession;
-import com.oddlabs.matchmaking.MatchmakingServerInterface;
+import com.oddlabs.matchmaking.MatchmakingConstants;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
@@ -46,7 +46,7 @@ import com.oddlabs.tt.net.ChatMessage;
 import com.oddlabs.tt.net.Client;
 import com.oddlabs.tt.net.ConfigurationListener;
 import com.oddlabs.tt.net.GameNetwork;
-import com.oddlabs.tt.simulation.landscape.WorldGenerator;
+import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
@@ -137,20 +137,20 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
     this.screenManager = screenManager;
     this.game_network = game_network;
     this.local_player_slot = player_slot;
-    this.rated = game.isRated();
+    this.rated = game.rated();
     this.game = game;
 
     String tag = rated ? i18n("rated") + " " : "";
-    Label game_name_label = new Label(i18n("game") + " " + tag + game.getName(), skin.getHeadlineFont());
+    Label game_name_label = new Label(i18n("game") + " " + tag + game.name(), skin.getHeadlineFont());
 
-    slot_buttons = (PulldownButton<SlotOption>[]) new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
-    race_buttons = (PulldownButton<Tribe>[]) new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
-    team_buttons = (PulldownButton<Integer>[]) new PulldownButton[MatchmakingServerInterface.MAX_PLAYERS];
-    ready_marks = new Diode[MatchmakingServerInterface.MAX_PLAYERS];
-    ratings = new Label[MatchmakingServerInterface.MAX_PLAYERS];
+    slot_buttons = (PulldownButton<SlotOption>[]) new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
+    race_buttons = (PulldownButton<Tribe>[]) new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
+    team_buttons = (PulldownButton<Integer>[]) new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
+    ready_marks = new Diode[MatchmakingConstants.MAX_PLAYERS];
+    ratings = new Label[MatchmakingConstants.MAX_PLAYERS];
     Group player_group = new Group(gui_root);
     GUIObject previous = null;
-    for (int i = 0; i < MatchmakingServerInterface.MAX_PLAYERS; i++) {
+    for (int i = 0; i < MatchmakingConstants.MAX_PLAYERS; i++) {
       previous =
           createPlayerPulldown(
               gui_root,
@@ -162,7 +162,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
               ready_marks,
               ratings,
               i,
-              MatchmakingServerInterface.MAX_PLAYERS);
+              MatchmakingConstants.MAX_PLAYERS);
     }
     player_group.compileCanvas();
     addChild(player_group);
@@ -281,7 +281,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
   }
 
   @Override
-  public void connected(Client client, Game game, WorldGenerator<?> generator, int player_slot) {
+  public void connected(Client client, Game game, IslandConfig islandConfig, int player_slot) {
     assert false;
   }
 

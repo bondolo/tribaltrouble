@@ -3,7 +3,7 @@ package com.oddlabs.tt.content.form;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.RIGHT_TOP;
 
-import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.gui.FocusDirection;
 import com.oddlabs.tt.gui.Form;
@@ -37,48 +37,47 @@ public final class GameInfoForm extends Form {
     Group values = new Group(guiRoot);
 
     Label label_name = new Label(i18n("name"), editFont);
-    Label label_name_value = new Label(game.getName(), editFont);
+    Label label_name_value = new Label(game.name(), editFont);
     types.addChild(label_name);
     values.addChild(label_name_value);
 
     Label label_size = new Label(i18n("size"), editFont);
-    Label label_size_value = new Label(ServerMessageBundler.getSizeString(game.getSize()), editFont);
+    Label label_size_value = new Label(ServerMessageBundler.getSizeString(game.size()), editFont);
     types.addChild(label_size);
     values.addChild(label_size_value);
 
     Label label_terrain_type = new Label(i18n("terrain_type"), editFont);
-    Label label_terrain_type_value =
-        new Label(ServerMessageBundler.getTerrainTypeString(game.getTerrainType()), editFont);
+    Label label_terrain_type_value = new Label(ServerMessageBundler.getTerrainTypeString(game.terrainType()), editFont);
     types.addChild(label_terrain_type);
     values.addChild(label_terrain_type_value);
 
     Label label_hills = new Label(i18n("hills"), editFont);
-    Label label_hills_value = new Label(ServerMessageBundler.getHillsString(game.getHills()), editFont);
+    Label label_hills_value = new Label(ServerMessageBundler.getHillsString(game.hills()), editFont);
     types.addChild(label_hills);
     values.addChild(label_hills_value);
 
     Label label_trees = new Label(i18n("trees"), editFont);
-    Label label_trees_value = new Label(ServerMessageBundler.getTreesString(game.getTrees()), editFont);
+    Label label_trees_value = new Label(ServerMessageBundler.getTreesString(game.trees()), editFont);
     types.addChild(label_trees);
     values.addChild(label_trees_value);
 
     Label label_supplies = new Label(i18n("supplies"), editFont);
-    Label label_supplies_value = new Label(ServerMessageBundler.getSuppliesString(game.getSupplies()), editFont);
+    Label label_supplies_value = new Label(ServerMessageBundler.getSuppliesString(game.supplies()), editFont);
     types.addChild(label_supplies);
     values.addChild(label_supplies_value);
 
     Label label_rated = new Label(i18n("rated"), editFont);
-    Label label_rated_value = new Label(ServerMessageBundler.getRatedString(game.isRated()), editFont);
+    Label label_rated_value = new Label(ServerMessageBundler.getRatedString(game.rated()), editFont);
     types.addChild(label_rated);
     values.addChild(label_rated_value);
 
     Label label_gamespeed = new Label(i18n("gamespeed"), editFont);
-    Label label_gamespeed_value = new Label(ServerMessageBundler.getGamespeedString(game.getGamespeed()), editFont);
+    Label label_gamespeed_value = new Label(ServerMessageBundler.getGamespeedString(game.gamespeed()), editFont);
     types.addChild(label_gamespeed);
     values.addChild(label_gamespeed_value);
 
     Label label_mapcode = new Label(i18n("mapcode"), editFont);
-    Label label_mapcode_value = new Label(game.getMapcode(), editFont);
+    Label label_mapcode_value = new Label(game.mapcode(), editFont);
     types.addChild(label_mapcode);
     values.addChild(label_mapcode_value);
 

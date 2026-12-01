@@ -3,6 +3,7 @@ package com.oddlabs.tt.net;
 import com.oddlabs.matchmaking.Game;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.MapSize;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.util.Utils;
 import java.util.ResourceBundle;
 
@@ -27,6 +28,14 @@ public final class ServerMessageBundler {
       throw new IllegalArgumentException("unexpected size: " + index);
     }
     return getSizeString(MapSize.values()[index]);
+  }
+
+  public static String getTerrainTypeString(Terrain terrain) {
+    return i18n(
+        switch (terrain) {
+          case NATIVE -> "terrain_type_native";
+          case VIKING -> "terrain_type_viking";
+        });
   }
 
   public static String getTerrainTypeString(int index) {

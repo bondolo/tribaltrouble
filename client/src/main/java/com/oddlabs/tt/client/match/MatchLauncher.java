@@ -1,6 +1,6 @@
 package com.oddlabs.tt.client.match;
 
-import com.oddlabs.matchmaking.Game;
+import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.client.resource.AudioRegistry;
@@ -20,8 +20,6 @@ import com.oddlabs.tt.net.LoadCallbackFactory;
 import com.oddlabs.tt.net.Server;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
-import com.oddlabs.tt.simulation.landscape.Landscape;
-import com.oddlabs.tt.simulation.landscape.WorldGenerator;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
@@ -59,17 +57,15 @@ public final class MatchLauncher {
       MultiplayerLobby owner,
       MultiplayerGameInfo inGameInfo) {
     Game game = inGameInfo.getGame();
-    WorldParameters worldParams =
-        new WorldParameters(game.getMapcode(), Player.INITIAL_UNIT_COUNT, game.getMaxUnitCount());
+    WorldParameters worldParams = new WorldParameters(game.mapcode(), Player.INITIAL_UNIT_COUNT, game.maxUnitCount());
     var matchmakingClient = peer.getNetwork().getMatchmakingClient();
     var chatHub = peer.getNetwork().getChatHub();
     var networkSelector = peer.getNetwork().getSelector();
-    @SuppressWarnings("unchecked")
     LoadCallbackFactory starterFactory =
-        (session_id, generator, player_slots, unit_infos, player_slot) ->
+        (session_id, islandConfig, player_slots, unit_infos, player_slot) ->
             new WorldStarter(
                 session_id,
-                (WorldGenerator<Landscape>) generator,
+                new IslandGenerator(islandConfig),
                 worldParams,
                 player_slots,
                 unit_infos,
@@ -99,7 +95,6 @@ public final class MatchLauncher {
       String[] aiNames) {
     boolean multiplayer = inGameInfo.isMultiplayer();
     Game game = inGameInfo instanceof MultiplayerGameInfo mpInfo ? mpInfo.getGame() : null;
-    WorldGenerator<Landscape> generator = new IslandGenerator(islandConfig);
     InetAddress address = multiplayer ? null : Utils.getLoopbackAddress();
     var matchmakingClient = peer.getNetwork().getMatchmakingClient();
     var chatHub = peer.getNetwork().getChatHub();
@@ -107,13 +102,12 @@ public final class MatchLauncher {
     final long deterministicSeed = peer.getEventQueue().getHighPrecisionManager().getTick();
     final Server server =
         new Server(
-            networkSelector, matchmakingClient, game, address, generator, multiplayer, aiNames, deterministicSeed);
-    @SuppressWarnings("unchecked")
+            networkSelector, matchmakingClient, game, address, islandConfig, multiplayer, aiNames, deterministicSeed);
     LoadCallbackFactory starterFactory =
-        (session_id, gen, player_slots, unit_infos, player_slot) ->
+        (session_id, config, player_slots, unit_infos, player_slot) ->
             new WorldStarter(
                 session_id,
-                (WorldGenerator<Landscape>) gen,
+                new IslandGenerator(config),
                 worldParams,
                 player_slots,
                 unit_infos,
@@ -133,7 +127,7 @@ public final class MatchLauncher {
       client.setConfigurationListener(
           new ConfigurationListener() {
             @Override
-            public void connected(Client client, Game game, WorldGenerator<?> generator, int player_slot) {
+            public void connectedWithoutGame(Client client, IslandConfig config, int player_slot) {
               assert player_slot == 0 : "player_slot must be 0";
             }
 
