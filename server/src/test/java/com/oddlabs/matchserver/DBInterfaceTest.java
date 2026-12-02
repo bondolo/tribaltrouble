@@ -27,8 +27,13 @@ import org.junit.jupiter.api.Test;
 /// Tests for database schema creation, user registration, and query operations.
 @NullMarked
 final class DBInterfaceTest {
-  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
-  private final DBInterface database = new DBInterface(dbUtils);
+  private final DBUtils dbUtils;
+  private final DBInterface database;
+
+  DBInterfaceTest() throws SQLException {
+    this.dbUtils = DBUtils.createInMemoryDatabase();
+    this.database = new DBInterface(dbUtils);
+  }
 
   @AfterEach
   void closeDatabase() {
@@ -57,7 +62,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void databaseInstancesDoNotShareState() {
+  void databaseInstancesDoNotShareState() throws SQLException {
     database.createUser(new Login("isolated", "secret123"), new LoginDetails("isolated@example.com"), null);
 
     try (DBUtils otherDbUtils = DBUtils.createInMemoryDatabase()) {
@@ -115,18 +120,18 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void duplicateUsernameThrowsException() {
+  void duplicateUsernameThrowsException() throws SQLException {
     Login login1 = new Login("bob", "password123");
     LoginDetails details1 = new LoginDetails("bob@example.com");
     database.createUser(login1, details1, null);
 
     Login login2 = new Login("bob", "differentpassword");
     LoginDetails details2 = new LoginDetails("bob2@example.com");
-    assertThrows(RuntimeException.class, () -> database.createUser(login2, details2, null));
+    assertThrows(SQLException.class, () -> database.createUser(login2, details2, null));
   }
 
   @Test
-  void usernameExistsCaseInsensitive() {
+  void usernameExistsCaseInsensitive() throws SQLException {
     Login login = new Login("charlie", "password123");
     LoginDetails details = new LoginDetails("charlie@example.com");
     database.createUser(login, details, null);
@@ -138,7 +143,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void profileCreationAndLookup() {
+  void profileCreationAndLookup() throws SQLException {
     Login login = new Login("david", "password123");
     LoginDetails details = new LoginDetails("david@example.com");
     database.createUser(login, details, null);
@@ -158,7 +163,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void createGameReturnsIdOfInsertedGame() {
+  void createGameReturnsIdOfInsertedGame() throws SQLException {
     Game game =
         new Game(
             "Test Game",
@@ -182,6 +187,8 @@ final class DBInterfaceTest {
 
   @Test
   void databaseErrorsPropagateInsteadOfLookingLikeMissingData() throws SQLException {
+    assertNull(database.getWins("Unknown"));
+
     try (Connection conn = dbUtils.createDatabaseConnection();
         Statement stmt = conn.createStatement()) {
       stmt.execute("DROP TABLE profiles");
@@ -189,10 +196,11 @@ final class DBInterfaceTest {
       stmt.execute("DROP TABLE online_profiles");
     }
 
-    assertThrows(IllegalStateException.class, () -> database.getProfile("unknown", "Unknown", 1116));
-    assertThrows(IllegalStateException.class, () -> database.getTopRankings(50));
-    assertThrows(IllegalStateException.class, () -> database.increaseWins("Unknown"));
-    assertThrows(IllegalStateException.class, () -> database.profileOnline("Unknown"));
+    assertThrows(SQLException.class, () -> database.getProfile("unknown", "Unknown", 1116));
+    assertThrows(SQLException.class, () -> database.getWins("Unknown"));
+    assertThrows(SQLException.class, () -> database.getTopRankings(50));
+    assertThrows(SQLException.class, () -> database.increaseWins("Unknown"));
+    assertThrows(SQLException.class, () -> database.profileOnline("Unknown"));
 
     Game game =
         new Game(
@@ -207,7 +215,7 @@ final class DBInterfaceTest {
             "MM-CODE",
             0.5f,
             250);
-    assertThrows(IllegalStateException.class, () -> database.createGame(game, "Host"));
+    assertThrows(SQLException.class, () -> database.createGame(game, "Host"));
   }
 
   @Test
@@ -256,7 +264,7 @@ final class DBInterfaceTest {
               + "BEGIN SELECT RAISE(ABORT, 'archive rejected'); END");
     }
 
-    assertThrows(IllegalStateException.class, () -> database.deleteProfile("frank", "FrankHero"));
+    assertThrows(SQLException.class, () -> database.deleteProfile("frank", "FrankHero"));
 
     assertTrue(database.nickExists("FrankHero"));
     assertNotNull(database.getProfile("frank", "FrankHero", 1116));
@@ -286,7 +294,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void serverSettingsVerification() {
+  void serverSettingsVerification() throws SQLException {
     assertEquals(2, database.getSettingsInt("min_username_length"));
     assertEquals(20, database.getSettingsInt("max_username_length"));
     assertEquals(6, database.getSettingsInt("min_password_length"));
@@ -294,6 +302,7 @@ final class DBInterfaceTest {
     assertEquals(5, database.getSettingsInt("max_profiles"));
     assertEquals(1116, database.getSettingsInt("revision"));
     assertTrue(database.getSetting("allowed_chars").contains(";"));
+    assertThrows(SQLException.class, () -> database.getSetting("nonexistent_setting"));
   }
 
   @Test

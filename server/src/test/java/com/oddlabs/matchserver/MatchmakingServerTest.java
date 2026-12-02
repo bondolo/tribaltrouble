@@ -28,6 +28,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -53,11 +56,16 @@ final class MatchmakingServerTest {
       new SerdeMessageCodec<>(MatchmakingResponse.class);
   private static final SerdeMessageCodec<SerdePayload> PAYLOAD_CODEC = new SerdeMessageCodec<>(SerdePayload.class);
   private static final SerdeMessageCodec<Game> GAME_CODEC = new SerdeMessageCodec<>(Game.class);
-  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
-  private final DBInterface database = new DBInterface(dbUtils);
+  private final DBUtils dbUtils;
+  private final DBInterface database;
+
+  MatchmakingServerTest() throws SQLException {
+    this.dbUtils = DBUtils.createInMemoryDatabase();
+    this.database = new DBInterface(dbUtils);
+  }
 
   @BeforeEach
-  void setUpDatabase() {
+  void setUpDatabase() throws SQLException {
     database.initDropGames();
     database.clearOnlineProfiles();
   }
@@ -67,7 +75,8 @@ final class MatchmakingServerTest {
     dbUtils.close();
   }
 
-  private static void tickUntil(NetworkSelector network, BooleanSupplier condition) throws InterruptedException {
+  private static void tickUntil(NetworkSelector network, BooleanSupplier condition)
+      throws IOException, InterruptedException {
     long deadline = System.nanoTime() + IO_TIMEOUT_NANOS;
     while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
       network.tick();
@@ -179,6 +188,28 @@ final class MatchmakingServerTest {
       assertEquals(initialRandomKey, secondClient.findFirst(MatchmakingResponse.UpdateComplete.class).nextUpdateKey());
       assertEquals(
           nextRandomKey, nextFirstServerClient.findFirst(MatchmakingResponse.UpdateComplete.class).nextUpdateKey());
+    }
+  }
+
+  @Test
+  void databaseFailureClosesAndDeregistersClient() throws Exception {
+    try (Connection connection = dbUtils.createDatabaseConnection();
+        Statement statement = connection.createStatement()) {
+      statement.executeUpdate("DROP TABLE online_profiles");
+    }
+
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
+        RecordingClient client = new RecordingClient(network, server.getPort())) {
+      client.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
+      tickUntil(network, () -> client.has(MatchmakingResponse.LoginOk.class));
+      int hostId = client.findFirst(MatchmakingResponse.LoginOk.class).hostId();
+
+      client.channel.send(new MatchmakingRequest.SetProfile("Guest1"));
+      tickUntil(network, () -> client.error.get() != null);
+
+      assertNull(server.getClientFromID(hostId));
+      assertNull(server.getActiveClient("Guest1"));
     }
   }
 

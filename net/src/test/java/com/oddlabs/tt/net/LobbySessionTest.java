@@ -20,6 +20,7 @@ import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import com.oddlabs.util.Utils;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -35,7 +36,8 @@ final class LobbySessionTest {
   private static final long IO_TIMEOUT_NANOS = 5_000_000_000L;
   private static final String[] AI_NAMES = {"Bot0", "Bot1", "Bot2", "Bot3", "Bot4", "Bot5"};
 
-  private static void tickUntil(NetworkSelector network, BooleanSupplier condition) throws InterruptedException {
+  private static void tickUntil(NetworkSelector network, BooleanSupplier condition)
+      throws IOException, InterruptedException {
     long deadline = System.nanoTime() + IO_TIMEOUT_NANOS;
     while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
       network.tick();

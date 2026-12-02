@@ -8,6 +8,7 @@ import com.oddlabs.matchmaking.MatchmakingResponse;
 import com.oddlabs.net.MessageChannel;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.sql.SQLException;
 import org.jspecify.annotations.Nullable;
 
 /// Authentication handler for incoming matchmaking connections.
@@ -34,7 +35,7 @@ final class Authenticator {
     MatchmakingServer.getLogger().warning("Exception e = " + e);
   }
 
-  static void checkUsername(String name, DBInterface database) throws InvalidUsernameException {
+  static void checkUsername(String name, DBInterface database) throws InvalidUsernameException, SQLException {
     int min_username_length = database.getSettingsInt("min_username_length");
     if (name.length() < min_username_length) {
       throw new InvalidUsernameException(MatchmakingError.USERNAME_TOO_SHORT);
@@ -54,7 +55,7 @@ final class Authenticator {
     }
   }
 
-  @Nullable Client createUser(MatchmakingRequest.CreateUser request) {
+  @Nullable Client createUser(MatchmakingRequest.CreateUser request) throws SQLException {
     if (!protocolVersionOK(request.protocolVersion())) {
       return null;
     }
@@ -87,7 +88,7 @@ final class Authenticator {
     return doLogin(login.username(), false, request.revision());
   }
 
-  @Nullable Client login(MatchmakingRequest.LoginRequest request) {
+  @Nullable Client login(MatchmakingRequest.LoginRequest request) throws SQLException {
     if (!protocolVersionOK(request.protocolVersion())) {
       return null;
     }
@@ -107,7 +108,7 @@ final class Authenticator {
     return doLogin(username, false, request.revision());
   }
 
-  @Nullable Client loginAsGuest(MatchmakingRequest.LoginAsGuest request) {
+  @Nullable Client loginAsGuest(MatchmakingRequest.LoginAsGuest request) throws SQLException {
     if (!protocolVersionOK(request.protocolVersion())) {
       return null;
     }
@@ -132,7 +133,7 @@ final class Authenticator {
     return true;
   }
 
-  private boolean revisionOK(int revision) {
+  private boolean revisionOK(int revision) throws SQLException {
     if (revision < server.getDatabase().getSettingsInt("revision")) {
       channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_VERSION_TOO_OLD));
       return false;
@@ -140,8 +141,9 @@ final class Authenticator {
     return true;
   }
 
-  private Client doLogin(String username, boolean guest, int revision) {
+  private Client doLogin(String username, boolean guest, int revision) throws SQLException {
+    Client client = server.loginClient(remote_address, username, channel, guest, revision, host_id);
     channel.send(new MatchmakingResponse.LoginOk(username, host_id));
-    return server.loginClient(remote_address, username, channel, guest, revision, host_id);
+    return client;
   }
 }

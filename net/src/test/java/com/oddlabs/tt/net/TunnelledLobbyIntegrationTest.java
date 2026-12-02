@@ -36,8 +36,13 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(20)
 final class TunnelledLobbyIntegrationTest {
   private static final String[] AI_NAMES = {"Bot0", "Bot1", "Bot2", "Bot3", "Bot4", "Bot5"};
-  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
-  private final DBInterface database = new DBInterface(dbUtils);
+  private final DBUtils dbUtils;
+  private final DBInterface database;
+
+  TunnelledLobbyIntegrationTest() throws SQLException {
+    this.dbUtils = DBUtils.createInMemoryDatabase();
+    this.database = new DBInterface(dbUtils);
+  }
 
   @BeforeEach
   void setUpDatabase() throws SQLException {

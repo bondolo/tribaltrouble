@@ -137,7 +137,16 @@ final class Session {
   }
 
   void broadcast(RouterEvent event) {
-    EncodedMessage<RouterEvent> encoded = Router.encodeEvent(event);
+    EncodedMessage<RouterEvent> encoded;
+    try {
+      encoded = Router.encodeEvent(event);
+    } catch (IOException e) {
+      logger.log(Level.SEVERE, "Failed to encode RouterEvent for session broadcast", e);
+      for (RouterSessionClient client : List.copyOf(players)) {
+        client.doError(false, e);
+      }
+      return;
+    }
     for (RouterSessionClient client : players) {
       client.sendEncodedEvent(encoded);
     }

@@ -2,7 +2,6 @@ package com.oddlabs.net;
 
 import com.oddlabs.util.ByteBufferOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
@@ -96,6 +95,17 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     this(network, key, outCodec, inCodec, _ -> handler);
   }
 
+  static <OUT, IN> FramedConnection<OUT, IN> failed(
+      NetworkSelector network,
+      MessageCodec<OUT> outCodec,
+      MessageCodec<IN> inCodec,
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory,
+      IOException error) {
+    FramedConnection<OUT, IN> connection = new FramedConnection<>(network, outCodec, inCodec, handlerFactory);
+    connection.notifyError(error);
+    return connection;
+  }
+
   static void writePreamble(ByteBuffer out, WireFormat format) {
     out.putInt(PROTOCOL_MAGIC);
     out.put((byte) FRAMING_VERSION);
@@ -131,7 +141,8 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       encoded = encodeStream.buffer();
       length = encoded.position();
     } catch (IOException e) {
-      throw new UncheckedIOException("Failed to encode outbound message", e);
+      notifyError(e);
+      return;
     }
     if (length <= 0 || length > MAX_FRAME_SIZE) {
       throw new IllegalArgumentException("Invalid encoded frame length: " + length);

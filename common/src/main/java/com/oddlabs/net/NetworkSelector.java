@@ -2,7 +2,6 @@ package com.oddlabs.net;
 
 import com.oddlabs.event.Deterministic;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.util.HashMap;
@@ -128,14 +127,10 @@ public final class NetworkSelector implements AutoCloseable {
     tickBlocking(0);
   }
 
-  public void tick() {
-    try {
-      processTasks();
-      processHeartbeats(time_manager.getMillis());
-      if (deterministic.log(selector.selectNow() > 0)) doTick();
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+  public void tick() throws IOException {
+    processTasks();
+    processHeartbeats(time_manager.getMillis());
+    if (deterministic.log(selector.selectNow() > 0)) doTick();
   }
 
   public TimeManager getTimeManager() {

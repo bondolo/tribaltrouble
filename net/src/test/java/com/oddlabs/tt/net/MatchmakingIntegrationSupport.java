@@ -14,6 +14,7 @@ import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.MapSize;
 import com.oddlabs.tt.base.model.Terrain;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -37,7 +38,7 @@ final class MatchmakingIntegrationSupport {
     }
   }
 
-  static void tickUntil(NetworkSelector selector, BooleanSupplier condition) throws InterruptedException {
+  static void tickUntil(NetworkSelector selector, BooleanSupplier condition) throws IOException, InterruptedException {
     long deadline = System.nanoTime() + IO_TIMEOUT_NANOS;
     while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
       selector.tick();
@@ -68,7 +69,7 @@ final class MatchmakingIntegrationSupport {
       String password,
       String email,
       String nickname)
-      throws InterruptedException {
+      throws IOException, InterruptedException {
     client.login(selector, new Login(username, password), new LoginDetails(email));
     tickUntil(selector, client::isConnected);
 

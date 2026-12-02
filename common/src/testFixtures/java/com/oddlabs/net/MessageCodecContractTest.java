@@ -70,7 +70,8 @@ public abstract class MessageCodecContractTest<M> {
     }
   }
 
-  private static void tickUntil(NetworkSelector network, BooleanSupplier condition) throws InterruptedException {
+  private static void tickUntil(NetworkSelector network, BooleanSupplier condition)
+      throws IOException, InterruptedException {
     long deadline = System.nanoTime() + IO_TIMEOUT_NANOS;
     while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
       network.tick();

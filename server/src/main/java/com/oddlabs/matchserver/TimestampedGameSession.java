@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /// Game session tracker recording start/end timestamps and participant outcomes.
 public final class TimestampedGameSession {
@@ -75,7 +76,7 @@ public final class TimestampedGameSession {
     return database_id;
   }
 
-  public boolean join(MatchmakingServer server, Client client) {
+  public boolean join(MatchmakingServer server, Client client) throws SQLException {
     if (!free_quit || game_state != GAME_STARTING || System.currentTimeMillis() - create_timestamp > JOIN_MAX_TIME)
       return false;
     int index = findIndex(server, client);
@@ -97,17 +98,13 @@ public final class TimestampedGameSession {
         player_ratings = new int[participants.size()];
         for (int i = 0; i < participants.size(); i++) {
           String nick = participants.get(i).nick();
-          try {
-            if (database.getWins(nick) < GameSession.MIN_WINS_FOR_RANKING) all_5_wins = false;
-          } catch (SQLException e) {
+          @Nullable Integer wins = database.getWins(nick);
+          if (wins == null) {
             all_5_wins = false; // participant must be a guest
             return true;
           }
-          try {
-            player_ratings[i] = database.getRating(nick);
-          } catch (SQLException e) {
-            throw new RuntimeException("Could you find rating for nick=" + nick + " e=" + e);
-          }
+          if (wins < GameSession.MIN_WINS_FOR_RANKING) all_5_wins = false;
+          player_ratings[i] = database.getRating(nick);
         }
       }
       return true;
@@ -123,7 +120,7 @@ public final class TimestampedGameSession {
     free_quit = false;
   }
 
-  public void updateGameStatus(int tick, int[] status) {
+  public void updateGameStatus(int tick, int[] status) throws SQLException {
     if (status.length != session.participants().size() || game_state != GAME_ALL_JOINED) return;
     if (last_status != null) {
       if (tick > last_tick) {
@@ -181,7 +178,7 @@ public final class TimestampedGameSession {
     if (participant_state[index] == PARTICIPANT_JOINED) participant_state[index] = PARTICIPANT_FREE_QUIT;
   }
 
-  public void gameQuit(MatchmakingServer server, Client client) {
+  public void gameQuit(MatchmakingServer server, Client client) throws SQLException {
     int index = findIndex(server, client);
 
     if (!free_quit && !(participant_state[index] == PARTICIPANT_FREE_QUIT)) {
@@ -198,11 +195,11 @@ public final class TimestampedGameSession {
     gameDone(server, client, PARTICIPANT_QUIT, "quit");
   }
 
-  public void gameLost(MatchmakingServer server, Client client) {
+  public void gameLost(MatchmakingServer server, Client client) throws SQLException {
     gameDone(server, client, PARTICIPANT_LOST, "lost");
   }
 
-  public void gameWon(MatchmakingServer server, Client client) {
+  public void gameWon(MatchmakingServer server, Client client) throws SQLException {
     int index = findIndex(server, client);
     if (participant_state[index] == PARTICIPANT_FREE_QUIT) {
       game_state = GAME_INVALID;
@@ -227,7 +224,7 @@ public final class TimestampedGameSession {
     return -1;
   }
 
-  private void gameDone(MatchmakingServer server, Client client, int result, String result_string) {
+  private void gameDone(MatchmakingServer server, Client client, int result, String result_string) throws SQLException {
     participant_state[findIndex(server, client)] = result;
     MatchmakingServer.getLogger()
         .info(
@@ -243,7 +240,7 @@ public final class TimestampedGameSession {
     evaluateGame(server);
   }
 
-  private void evaluateGame(MatchmakingServer server) {
+  private void evaluateGame(MatchmakingServer server) throws SQLException {
     List<Participant> participants = session.participants();
     int[] team_sizes = new int[MatchmakingConstants.MAX_PLAYERS];
     int[] team_done = new int[MatchmakingConstants.MAX_PLAYERS];
@@ -327,7 +324,7 @@ public final class TimestampedGameSession {
     game_ended = true;
   }
 
-  private void teamWon(MatchmakingServer server, int[] team_result) {
+  private void teamWon(MatchmakingServer server, int[] team_result) throws SQLException {
     List<Participant> participants = session.participants();
     for (int i = 0; i < participants.size(); i++) {
       Participant participant = participants.get(i);
@@ -346,7 +343,7 @@ public final class TimestampedGameSession {
     if (session.rated() && all_5_wins) rerateParticipants(server, team_result);
   }
 
-  private void rerateParticipants(MatchmakingServer server, int[] team_result) {
+  private void rerateParticipants(MatchmakingServer server, int[] team_result) throws SQLException {
     List<Participant> participants = session.participants();
     int[] player_teams = new int[participants.size()];
 

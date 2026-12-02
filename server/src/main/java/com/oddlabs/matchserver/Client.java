@@ -16,6 +16,7 @@ import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
 import com.oddlabs.tt.base.matchmaking.Game;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -72,7 +73,7 @@ final class Client {
     channel.send(response);
   }
 
-  void handleRequest(MatchmakingRequest request) {
+  void handleRequest(MatchmakingRequest request) throws SQLException {
     switch (request) {
       case MatchmakingRequest.LoginRequest _, MatchmakingRequest.CreateUser _, MatchmakingRequest.LoginAsGuest _ -> {
         MatchmakingServer.getLogger().warning("Duplicate auth request from " + username);
@@ -105,13 +106,13 @@ final class Client {
     }
   }
 
-  void handleError(IOException e) {
+  void handleError(IOException e) throws SQLException {
     MatchmakingServer.getLogger().info(username + " logged out. Caused by: " + e.getMessage());
     MatchmakingServer.getLogger().throwing("Client", "handleError", e);
     close();
   }
 
-  private void requestProfiles() {
+  private void requestProfiles() throws SQLException {
     if (!guest) {
       send(
           new MatchmakingResponse.UpdateProfileList(
@@ -119,7 +120,7 @@ final class Client {
     }
   }
 
-  private void setProfile(String nick) {
+  private void setProfile(String nick) throws SQLException {
     closeProfile();
     if (!guest) {
       updateProfile(nick);
@@ -133,7 +134,7 @@ final class Client {
     }
   }
 
-  private void createProfile(String nick) {
+  private void createProfile(String nick) throws SQLException {
     if (!guest) {
       Profile[] profiles = database.getProfiles(username, revision);
       if (profiles.length >= database.getSettingsInt("max_profiles")) {
@@ -159,25 +160,25 @@ final class Client {
     }
   }
 
-  private void logPriority(String other_nick, int priority) {
+  private void logPriority(String other_nick, int priority) throws SQLException {
     if (current_session != null && active_profile != null && server.getActiveClient(other_nick) != null) {
       database.logPriority(current_session.getDatabaseID(), active_profile.nick(), other_nick, priority);
     }
   }
 
-  private void deleteProfile(String nick) {
+  private void deleteProfile(String nick) throws SQLException {
     if (!guest) {
       database.deleteProfile(username, nick);
     }
   }
 
-  void updateProfile() {
+  void updateProfile() throws SQLException {
     if (!guest && active_profile != null) {
       updateProfile(active_profile.nick());
     }
   }
 
-  private void updateProfile(String nick) {
+  private void updateProfile(String nick) throws SQLException {
     if (!guest) {
       Profile profile = database.getProfile(username, nick, revision);
       if (profile != null) {
@@ -202,13 +203,13 @@ final class Client {
     }
   }
 
-  private void updateGameStatus(int tick, int[] status) {
+  private void updateGameStatus(int tick, int[] status) throws SQLException {
     if (current_session != null && tick >= 0) {
       current_session.updateGameStatus(tick, status);
     }
   }
 
-  private void gameQuitNotify(String nick) {
+  private void gameQuitNotify(String nick) throws SQLException {
     if (current_session == null) {
       return;
     }
@@ -224,7 +225,7 @@ final class Client {
     }
   }
 
-  private void gameLostNotify() {
+  private void gameLostNotify() throws SQLException {
     if (current_session == null) {
       return;
     }
@@ -232,7 +233,7 @@ final class Client {
     setGameSession(null);
   }
 
-  private void gameWonNotify() {
+  private void gameWonNotify() throws SQLException {
     if (current_session == null) {
       return;
     }
@@ -241,7 +242,7 @@ final class Client {
     setGameSession(null);
   }
 
-  private void gameStartedNotify(GameSession game_session) {
+  private void gameStartedNotify(GameSession game_session) throws SQLException {
     if (game_session.participants().isEmpty()) {
       MatchmakingServer.getLogger().warning("Invalid GameSession received from " + getUsername());
       return;
@@ -308,7 +309,7 @@ final class Client {
     }
   }
 
-  private void setGameSession(@Nullable TimestampedGameSession t) {
+  private void setGameSession(@Nullable TimestampedGameSession t) throws SQLException {
     if (t != null && current_session != null) {
       gameLostNotify();
     }
@@ -350,7 +351,7 @@ final class Client {
     return revision;
   }
 
-  private void requestList(MatchmakingListType listType, int updateKey) {
+  private void requestList(MatchmakingListType listType, int updateKey) throws SQLException {
     if (updateKey != this.update_key) {
       send(new MatchmakingResponse.UpdateComplete(this.update_key));
       return;
@@ -435,7 +436,7 @@ final class Client {
     }
   }
 
-  void close() {
+  void close() throws SQLException {
     if (closed) {
       return;
     }
@@ -448,18 +449,52 @@ final class Client {
     }
     tunnels.clear();
     channel.close();
-    closeProfile();
+    SQLException failure = null;
+    try {
+      closeProfile();
+    } catch (SQLException e) {
+      failure = e;
+    }
     server.logoutClient(this);
+    if (failure != null) {
+      throw failure;
+    }
   }
 
-  private void closeProfile() {
-    gameLostNotify();
+  private void closeProfile() throws SQLException {
+    SQLException failure = null;
+    try {
+      gameLostNotify();
+    } catch (SQLException e) {
+      failure = e;
+      current_session = null;
+    }
     leaveRoom();
-    unregisterGame();
-    if (active_profile != null) {
-      server.removeActiveClient(active_profile.nick());
-      database.profileOffline(active_profile.nick());
+    try {
+      unregisterGame();
+    } catch (SQLException e) {
+      if (failure == null) {
+        failure = e;
+      } else {
+        failure.addSuppressed(e);
+      }
+    }
+    Profile profile = active_profile;
+    if (profile != null) {
+      server.removeActiveClient(profile.nick());
       active_profile = null;
+      try {
+        database.profileOffline(profile.nick());
+      } catch (SQLException e) {
+        if (failure == null) {
+          failure = e;
+        } else {
+          failure.addSuppressed(e);
+        }
+      }
+    }
+    if (failure != null) {
+      throw failure;
     }
   }
 
@@ -494,7 +529,7 @@ final class Client {
     }
   }
 
-  private void registerGame(SerdePayload payload) {
+  private void registerGame(SerdePayload payload) throws SQLException {
     Game game;
     try {
       game = GAME_CODEC.decodePayload(payload);
@@ -516,7 +551,7 @@ final class Client {
     }
   }
 
-  private void unregisterGame() {
+  private void unregisterGame() throws SQLException {
     if (server.unregisterGameHost(this)) {
       if (current_game != null) {
         MatchmakingServer.getLogger().info("Game unregistered, name = " + current_game.name());

@@ -1,7 +1,6 @@
 package com.oddlabs.net;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.channels.ClosedChannelException;
@@ -123,16 +122,6 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
     return channel;
   }
 
-  private SelectionKey getNextConnectionKey() {
-    try {
-      SocketChannel channel = getNextConnection();
-      SelectionKey socket_key = channel.register(network.getSelector(), SelectionKey.OP_READ);
-      return socket_key;
-    } catch (ClosedChannelException e) {
-      throw new UncheckedIOException(e);
-    }
-  }
-
   public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
       MessageCodec<OUT> outCodec, MessageCodec<IN> inCodec, @Nullable MessageChannelHandler<OUT, IN> handler) {
     return acceptFramedConnection(outCodec, inCodec, _ -> handler);
@@ -142,7 +131,15 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
       Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
-    SelectionKey socketKey = !network.getDeterministic().isPlayback() ? getNextConnectionKey() : null;
+    SelectionKey socketKey = null;
+    if (!network.getDeterministic().isPlayback()) {
+      try {
+        SocketChannel channel = getNextConnection();
+        socketKey = channel.register(network.getSelector(), SelectionKey.OP_READ);
+      } catch (ClosedChannelException e) {
+        return FramedConnection.failed(network, outCodec, inCodec, handlerFactory, e);
+      }
+    }
     return new FramedConnection<>(network, socketKey, outCodec, inCodec, handlerFactory);
   }
 

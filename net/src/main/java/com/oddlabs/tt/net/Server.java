@@ -362,6 +362,12 @@ public final class Server implements ConnectionListenerInterface {
 
   private void acceptClientChannel(
       MessageChannel<LobbyEvent, LobbyCommand> channel, PlayerSlot playerSlot, short availableSlot) {
+    if (!channel.isConnected()) {
+      if (negotiating) {
+        resetSlotState(playerSlot, true);
+      }
+      return;
+    }
     channelToSlot.put(channel, playerSlot);
     channel.send(new LobbyEvent.SetWorldConfigAndPlayerSlot(game, islandConfig, availableSlot));
     broadcastPlayers(true);

@@ -13,6 +13,7 @@ import com.oddlabs.net.SocketConnectionListener;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -45,6 +46,7 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
   private final Map<String, ChatRoom> chat_rooms = new HashMap<>();
   private final Set<MatchmakingSession> sessions = new LinkedHashSet<>();
   private int current_id = 1;
+  private @Nullable IOException fatalError;
   private int guest_postfix = 1;
   private int current_random_seed = 1;
 
@@ -115,7 +117,8 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
       MessageChannel<MatchmakingResponse, MatchmakingRequest> channel,
       boolean guest,
       int revision,
-      int host_id) {
+      int host_id)
+      throws SQLException {
     Client old_logged_in = online_users.remove(username.toLowerCase(Locale.ROOT));
     if (old_logged_in != null) {
       old_logged_in.close();
@@ -134,8 +137,13 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
 
   @Override
   public void error(SocketConnectionListener conn_id, IOException e) {
-    logger.severe("Server socket failed!");
-    throw new RuntimeException(e);
+    logger.log(Level.SEVERE, "Server socket failed", e);
+    fatalError = e;
+    try {
+      close();
+    } catch (SQLException closeError) {
+      e.addSuppressed(closeError);
+    }
   }
 
   void logoutClient(Client client) {
@@ -197,10 +205,19 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
   }
 
   @Override
-  public void close() {
+  public void close() throws SQLException {
     connection_listener.close();
+    SQLException failure = null;
     for (MatchmakingSession session : List.copyOf(sessions)) {
-      session.close();
+      try {
+        session.close();
+      } catch (SQLException e) {
+        if (failure == null) {
+          failure = e;
+        } else {
+          failure.addSuppressed(e);
+        }
+      }
     }
     sessions.clear();
     online_users.clear();
@@ -208,6 +225,9 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
     game_hosts.clear();
     active_clients.clear();
     chat_rooms.clear();
+    if (failure != null) {
+      throw failure;
+    }
   }
 
   private static void postPanic() {
@@ -230,9 +250,10 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
         server.getDatabase().initDropGames();
         server.getDatabase().clearOnlineProfiles();
         logger.info("Matchmaking server started.");
-        while (true) {
+        while (server.fatalError == null) {
           network.tickBlocking();
         }
+        throw server.fatalError;
       }
     } catch (Throwable t) {
       logger.throwing("MatchmakingServer", "main", t);

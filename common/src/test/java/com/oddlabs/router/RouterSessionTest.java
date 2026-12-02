@@ -42,7 +42,7 @@ final class RouterSessionTest {
   }
 
   private static void tickUntil(NetworkSelector network, Router router, java.util.function.BooleanSupplier condition)
-      throws InterruptedException {
+      throws IOException, InterruptedException {
     long deadline = System.nanoTime() + 5_000_000_000L;
     while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
       network.tick();

@@ -7,7 +7,6 @@ import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -67,7 +66,8 @@ final class TunnelledConnection<OUT, IN> implements MessageChannel<OUT, IN> {
     try {
       payload = outCodec.encodePayload(message);
     } catch (IOException e) {
-      throw new UncheckedIOException("Failed to encode outbound tunnel message", e);
+      tunnelError(e);
+      return;
     }
     sendPayload(payload);
   }
@@ -81,7 +81,8 @@ final class TunnelledConnection<OUT, IN> implements MessageChannel<OUT, IN> {
     try {
       payload = outCodec.toPayload(encoded);
     } catch (IOException e) {
-      throw new UncheckedIOException("Failed to encode outbound tunnel message", e);
+      tunnelError(e);
+      return;
     }
     sendPayload(payload);
   }

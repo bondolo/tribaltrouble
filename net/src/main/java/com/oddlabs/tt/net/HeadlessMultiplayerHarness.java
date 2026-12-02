@@ -184,13 +184,13 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
   }
 
   /// Pumps network socket I/O and router message processing.
-  public void pumpNetwork() {
+  public void pumpNetwork() throws IOException {
     network.tick();
     router.process();
   }
 
   /// Waits until all instances have completed the network session handshake.
-  public void awaitSynchronized(Duration timeout) throws TimeoutException, InterruptedException {
+  public void awaitSynchronized(Duration timeout) throws TimeoutException, InterruptedException, IOException {
     Instant deadline = Instant.now().plus(timeout);
     while (!allSynchronized()) {
       pumpNetwork();
@@ -205,17 +205,17 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
   }
 
   /// Steps the simulation forward by the standard tick duration.
-  public void step() {
+  public void step() throws IOException {
     step(AnimationManager.ANIMATION_SECONDS_PER_TICK);
   }
 
   /// Steps the simulation forward concurrently across virtual threads by the standard tick duration.
-  public void stepConcurrent() {
+  public void stepConcurrent() throws IOException {
     stepConcurrent(AnimationManager.ANIMATION_SECONDS_PER_TICK);
   }
 
   /// Steps the simulation forward by the given delta time sequentially.
-  public void step(float dt) {
+  public void step(float dt) throws IOException {
     if (network.getTimeManager() instanceof TickTimeManager tickTimeManager) {
       tickTimeManager.advance();
     } else if (network.getTimeManager() instanceof JitterTimeManager jitterTimeManager) {
@@ -235,7 +235,7 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
   }
 
   /// Steps the simulation forward by the given delta time concurrently across virtual threads.
-  public void stepConcurrent(float dt) {
+  public void stepConcurrent(float dt) throws IOException {
     if (network.getTimeManager() instanceof TickTimeManager tickTimeManager) {
       tickTimeManager.advance();
     } else if (network.getTimeManager() instanceof JitterTimeManager jitterTimeManager) {
@@ -289,18 +289,20 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
   }
 
   /// Runs the harness until all instances reach at least the target tick count using sequential stepping.
-  public void runUntilTick(int targetTick, Duration timeout) throws TimeoutException, InterruptedException {
+  public void runUntilTick(int targetTick, Duration timeout)
+      throws TimeoutException, InterruptedException, IOException {
     runUntilTick(targetTick, timeout, false);
   }
 
   /// Runs the harness until all instances reach at least the target tick count using concurrent virtual thread
   /// stepping.
-  public void runUntilTickConcurrent(int targetTick, Duration timeout) throws TimeoutException, InterruptedException {
+  public void runUntilTickConcurrent(int targetTick, Duration timeout)
+      throws TimeoutException, InterruptedException, IOException {
     runUntilTick(targetTick, timeout, true);
   }
 
   private void runUntilTick(int targetTick, Duration timeout, boolean concurrent)
-      throws TimeoutException, InterruptedException {
+      throws TimeoutException, InterruptedException, IOException {
     Instant deadline = Instant.now().plus(timeout);
     boolean isVirtualClock =
         network.getTimeManager() instanceof TickTimeManager

@@ -17,7 +17,6 @@ import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerCommand;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -189,7 +188,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
       SerdePayload payload = COMMAND_CODEC.encodePayload(command);
       router_client.send(new RouterPacket.RelayGameStatePayload(payload));
     } catch (IOException e) {
-      throw new UncheckedIOException("Failed to encode PlayerCommand", e);
+      routerFailed(e);
     }
   }
 
@@ -411,7 +410,13 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   }
 
   private void sendChat(String text, boolean team_only) {
-    SerdePayload payload = encodePeerMessage(new PeerHubMessage.Chat(text, team_only));
+    SerdePayload payload;
+    try {
+      payload = encodePeerMessage(new PeerHubMessage.Chat(text, team_only));
+    } catch (IOException e) {
+      routerFailed(e);
+      return;
+    }
     if (!team_only) {
       router_client.send(new RouterPacket.RelayBroadcastPayload(payload));
       return;
@@ -425,7 +430,13 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
   }
 
   public void sendBeacon(float x, float y) {
-    SerdePayload payload = encodePeerMessage(new PeerHubMessage.Beacon(x, y));
+    SerdePayload payload;
+    try {
+      payload = encodePeerMessage(new PeerHubMessage.Beacon(x, y));
+    } catch (IOException e) {
+      routerFailed(e);
+      return;
+    }
     int local_team = local_player.getPlayerInfo().team();
     for (Peer peer : player_to_peer.values()) {
       if (local_team == peer.getPlayerInfo().team()) {
@@ -434,12 +445,8 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     }
   }
 
-  private static SerdePayload encodePeerMessage(PeerHubMessage message) {
-    try {
-      return PEER_MESSAGE_CODEC.encodePayload(message);
-    } catch (IOException e) {
-      throw new UncheckedIOException("Failed to encode PeerHubMessage", e);
-    }
+  private static SerdePayload encodePeerMessage(PeerHubMessage message) throws IOException {
+    return PEER_MESSAGE_CODEC.encodePayload(message);
   }
 
   public void receiveChat(String name, String text, boolean team) {

@@ -14,14 +14,19 @@ import com.oddlabs.tt.gui.GUIImage;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.LabelBox;
 import com.oddlabs.tt.gui.ProgressBar;
+import java.io.IOException;
+import java.nio.channels.ClosedSelectorException;
 import java.util.ResourceBundle;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /// Manages the visual representation of loading progress, displaying a background image, a progress bar, and optional
 /// loading tips to the user.
 public final class ProgressForm {
+  private static final Logger logger = Logger.getLogger(ProgressForm.class.getName());
   private static final int PROGRESSBAR_LOADINGTIP_SPACING = 45;
   private static final int NUM_TIPS = 39;
   private static final String TIP_PREFIX = "tip";
@@ -184,13 +189,22 @@ public final class ProgressForm {
   }
 
   private final class FormProgressListener implements ProgressListener {
+    private boolean networkFailed;
+
     @Override
     public void onProgress(float fraction) {
       currentProgress = Math.clamp(fraction, 0f, 1f);
       if (progress_bar != null) {
         progress_bar.setProgress(currentProgress);
       }
-      network.tick();
+      if (!networkFailed) {
+        try {
+          network.tick();
+        } catch (IOException | ClosedSelectorException e) {
+          networkFailed = true;
+          logger.log(Level.SEVERE, "Network selector failed during loading", e);
+        }
+      }
       long now = System.nanoTime();
       if (now - lastUpdateTime >= THROTTLE_INTERVAL_NANOS) {
         lastUpdateTime = now;

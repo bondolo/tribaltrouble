@@ -53,8 +53,13 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(20)
 final class MatchmakingIntegrationTest {
   private static final SerdeMessageCodec<Game> GAME_CODEC = new SerdeMessageCodec<>(Game.class);
-  private final DBUtils dbUtils = DBUtils.createInMemoryDatabase();
-  private final DBInterface database = new DBInterface(dbUtils);
+  private final DBUtils dbUtils;
+  private final DBInterface database;
+
+  MatchmakingIntegrationTest() throws SQLException {
+    this.dbUtils = DBUtils.createInMemoryDatabase();
+    this.database = new DBInterface(dbUtils);
+  }
 
   @BeforeEach
   void setUpDatabase() throws SQLException {

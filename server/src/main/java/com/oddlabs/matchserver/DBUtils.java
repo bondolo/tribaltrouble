@@ -20,24 +20,25 @@ public final class DBUtils implements AutoCloseable {
   private final DataSource dataSource;
   private final @Nullable Connection keepAliveConnection;
 
-  private DBUtils(DataSource dataSource, boolean keepAlive) {
+  private DBUtils(DataSource dataSource, boolean keepAlive) throws SQLException {
     this.dataSource = dataSource;
+    // Keep shared in-memory SQLite state alive for this instance.
+    keepAliveConnection = keepAlive ? dataSource.getConnection() : null;
     try {
-      // Keep shared in-memory SQLite state alive for this instance.
-      keepAliveConnection = keepAlive ? dataSource.getConnection() : null;
-    } catch (SQLException e) {
-      throw new RuntimeException("Failed to open SQLite in-memory keep-alive connection", e);
+      createDefaultSchema(dataSource);
+    } catch (RuntimeException e) {
+      close();
+      throw e;
     }
-    createDefaultSchema(dataSource);
   }
 
-  public static DBUtils createInMemoryDatabase() {
+  public static DBUtils createInMemoryDatabase() throws SQLException {
     SQLiteDataSource sqliteDs = new SQLiteDataSource();
     sqliteDs.setUrl("jdbc:sqlite:file:oddlabs-" + UUID.randomUUID() + "?mode=memory&cache=shared");
     return new DBUtils(sqliteDs, true);
   }
 
-  public static DBUtils connect(String address, @Nullable String user, @Nullable String password) {
+  public static DBUtils connect(String address, @Nullable String user, @Nullable String password) throws SQLException {
     String dbUrl = System.getProperty("tribaltrouble.db.url", address);
     if (dbUrl.contains(":memory:")
         || dbUrl.contains("mode=memory")

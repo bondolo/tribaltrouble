@@ -25,11 +25,7 @@ public final class DBInterface {
     this.dbUtils = dbUtils;
   }
 
-  private static IllegalStateException databaseFailure(String operation, SQLException cause) {
-    return new IllegalStateException("Database operation failed: " + operation, cause);
-  }
-
-  public boolean usernameExists(String username) {
+  public boolean usernameExists(String username) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("SELECT username FROM registrations R WHERE lower(R.username) = lower(?)")) {
@@ -38,12 +34,10 @@ public final class DBInterface {
         boolean user_exists = result.next();
         return user_exists;
       }
-    } catch (SQLException e) {
-      throw databaseFailure("usernameExists", e);
     }
   }
 
-  public void createUser(Login login, LoginDetails login_details, @Nullable String reg_key) {
+  public void createUser(Login login, LoginDetails login_details, @Nullable String reg_key) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)")) {
@@ -52,12 +46,10 @@ public final class DBInterface {
       stmt.setString(3, PasswordHasher.hash(login.passwordDigest()));
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
-    } catch (SQLException e) {
-      throw databaseFailure("createUser", e);
     }
   }
 
-  public boolean queryUser(String username, String password) {
+  public boolean queryUser(String username, String password) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement(
@@ -70,12 +62,10 @@ public final class DBInterface {
         }
         return PasswordHasher.verify(password, result.getString("password"));
       }
-    } catch (SQLException e) {
-      throw databaseFailure("queryUser", e);
     }
   }
 
-  public Profile[] getProfiles(String username, int revision) {
+  public Profile[] getProfiles(String username, int revision) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement(
@@ -97,16 +87,12 @@ public final class DBInterface {
 
         return profile_array;
       }
-    } catch (SQLException e) {
-      throw databaseFailure("getProfiles", e);
     }
   }
 
-  public @Nullable Profile getProfile(String username, String nick, int revision) {
+  public @Nullable Profile getProfile(String username, String nick, int revision) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection()) {
       return getProfile(conn, username, nick, revision);
-    } catch (SQLException e) {
-      throw databaseFailure("getProfile", e);
     }
   }
 
@@ -130,7 +116,7 @@ public final class DBInterface {
     }
   }
 
-  public void setLastUsedProfile(String username, String nick) {
+  public void setLastUsedProfile(String username, String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("UPDATE registrations SET last_used_profile = ? WHERE username = ?")) {
@@ -138,22 +124,19 @@ public final class DBInterface {
       stmt.setString(2, username);
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
-    } catch (SQLException e) {
-      throw databaseFailure("setLastUsedProfile", e);
     }
   }
 
-  public String getLastUsedProfile(String username) {
+  public String getLastUsedProfile(String username) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
-        PreparedStatement stmt = conn.prepareStatement("SELECT last_used_profile FROM registrations R WHERE R.username = ?")) {
+        PreparedStatement stmt =
+            conn.prepareStatement("SELECT last_used_profile FROM registrations R WHERE R.username = ?")) {
       stmt.setString(1, username);
       try (ResultSet result = stmt.executeQuery()) {
         result.next();
         String nick = result.getString("last_used_profile");
         return nick;
       }
-    } catch (SQLException e) {
-      throw databaseFailure("getLastUsedProfile", e);
     }
   }
 
@@ -167,7 +150,7 @@ public final class DBInterface {
     }
   }
 
-  public boolean nickExists(String nick) {
+  public boolean nickExists(String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("SELECT nick FROM profiles P WHERE lower(P.nick) = lower(?)")) {
       stmt.setString(1, nick);
@@ -175,12 +158,10 @@ public final class DBInterface {
         boolean nick_exists = result.next();
         return nick_exists;
       }
-    } catch (SQLException e) {
-      throw databaseFailure("nickExists", e);
     }
   }
 
-  public void saveGameReport(int game_id, int tick, int[] team_score) {
+  public void saveGameReport(int game_id, int tick, int[] team_score) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement(
@@ -196,41 +177,37 @@ public final class DBInterface {
       stmt.setInt(8, team_score[5]);
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
-    } catch (SQLException e) {
-      throw databaseFailure("saveGameReport", e);
     }
   }
 
-  public void logPriority(int game_id, String nick1, String nick2, int priority) {
+  public void logPriority(int game_id, String nick1, String nick2, int priority) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
-            conn.prepareStatement("INSERT INTO connections (game_id, nick1, nick2, priority) " + "VALUES (?, ?, ?, ?)")) {
+            conn.prepareStatement(
+                "INSERT INTO connections (game_id, nick1, nick2, priority) " + "VALUES (?, ?, ?, ?)")) {
       stmt.setInt(1, game_id);
       stmt.setString(2, nick1);
       stmt.setString(3, nick2);
       stmt.setInt(4, priority);
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
-    } catch (SQLException e) {
-      throw databaseFailure("logPriority", e);
     }
   }
 
-  public void createProfile(String username, String nick) {
+  public void createProfile(String username, String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement(
-                "INSERT INTO profiles (reg_id, nick, rating, wins, losses, invalid) " + "VALUES (?, ?, 1000, 0, 0, 0)")) {
+                "INSERT INTO profiles (reg_id, nick, rating, wins, losses, invalid) "
+                    + "VALUES (?, ?, 1000, 0, 0, 0)")) {
       stmt.setInt(1, getRegID(conn, username));
       stmt.setString(2, nick);
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
-    } catch (SQLException e) {
-      throw databaseFailure("createProfile", e);
     }
   }
 
-  public void deleteProfile(String username, String nick) {
+  public void deleteProfile(String username, String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection()) {
       conn.setAutoCommit(false);
       try {
@@ -263,80 +240,81 @@ public final class DBInterface {
         } catch (SQLException rollbackException) {
           e.addSuppressed(rollbackException);
         }
-        throw databaseFailure("deleteProfile", e);
+        throw e;
       }
-    } catch (SQLException e) {
-      throw databaseFailure("deleteProfile", e);
     }
   }
 
-  public void increaseLosses(String nick) {
+  public void increaseLosses(String nick) throws SQLException {
     increaseField("losses", nick);
   }
 
-  public void increaseWins(String nick) {
+  public void increaseWins(String nick) throws SQLException {
     increaseField("wins", nick);
   }
 
-  public void increaseInvalidGames(String nick) {
+  public void increaseInvalidGames(String nick) throws SQLException {
     increaseField("invalid", nick);
   }
 
-  public void increaseField(String field, String nick) {
+  private void increaseField(String field, String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("UPDATE profiles SET " + field + " = " + field + " + 1 WHERE nick = ?")) {
       stmt.setString(1, nick);
       int result = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("increaseField", e);
     }
   }
 
-  public void updateRating(String nick, int rating_delta) {
+  public void updateRating(String nick, int rating_delta) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("UPDATE profiles SET rating = rating + ? WHERE nick = ?")) {
       stmt.setInt(1, rating_delta);
       stmt.setString(2, nick);
       int result = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("updateRating", e);
     }
   }
 
-  public int getWins(String nick) throws SQLException {
+  /// Returns null when the nick has no profile.
+  public @Nullable Integer getWins(String nick) throws SQLException {
     return getIntField("wins", nick);
   }
 
   public int getRating(String nick) throws SQLException {
-    return getIntField("rating", nick);
+    Integer rating = getIntField("rating", nick);
+    if (rating == null) {
+      throw new SQLException("No profile exists for nick: " + nick);
+    }
+    return rating;
   }
 
-  public int getIntField(String int_field, String nick) throws SQLException {
+  private @Nullable Integer getIntField(String int_field, String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("SELECT " + int_field + " FROM profiles P WHERE P.nick = ?")) {
       stmt.setString(1, nick);
       try (ResultSet result = stmt.executeQuery()) {
-        result.next();
-        return result.getInt(int_field);
+        if (result.next()) {
+          return result.getInt(int_field);
+        }
+        return null;
       }
     }
   }
 
-  public String getSetting(String setting) {
+  public String getSetting(String setting) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("SELECT value FROM settings S WHERE S.property = ?")) {
       stmt.setString(1, setting);
       try (ResultSet result = stmt.executeQuery()) {
-        result.next();
+        if (!result.next()) {
+          throw new SQLException("Missing setting: " + setting);
+        }
         return result.getString("value");
       }
-    } catch (SQLException e) {
-      throw databaseFailure("getSetting", e);
     }
   }
 
-  public int getSettingsInt(String setting) {
+  public int getSettingsInt(String setting) throws SQLException {
     String value = getSetting(setting);
     try {
       return Integer.parseInt(value);
@@ -345,7 +323,7 @@ public final class DBInterface {
     }
   }
 
-  public RankingEntry[] getTopRankings(int number) {
+  public RankingEntry[] getTopRankings(int number) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement(
@@ -369,12 +347,10 @@ public final class DBInterface {
 
         return ranking_array;
       }
-    } catch (SQLException e) {
-      throw databaseFailure("getTopRankings", e);
     }
   }
 
-  public int createGame(Game game, String nick) {
+  public int createGame(Game game, String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection()) {
       try (PreparedStatement stmt =
           conn.prepareStatement(
@@ -401,23 +377,19 @@ public final class DBInterface {
         result.next();
         return result.getInt(1);
       }
-    } catch (SQLException e) {
-      throw databaseFailure("createGame", e);
     }
   }
 
-  public void initDropGames() {
+  public void initDropGames() throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("UPDATE games SET status = ? WHERE status = ?")) {
       stmt.setString(1, "dropped");
       stmt.setString(2, "created");
       int result = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("initDropGames", e);
     }
   }
 
-  public void dropGame(String nick) {
+  public void dropGame(String nick) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("UPDATE games SET status = ? WHERE player1_name = ? AND status = ?")) {
@@ -425,12 +397,10 @@ public final class DBInterface {
       stmt.setString(2, nick);
       stmt.setString(3, "created");
       int result = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("dropGame", e);
     }
   }
 
-  public void startGame(TimestampedGameSession tgs, MatchmakingServer server) {
+  public void startGame(TimestampedGameSession tgs, MatchmakingServer server) throws SQLException {
     GameSession session = tgs.getSession();
     List<Participant> participants = session.participants();
     String participant_sql = "";
@@ -448,32 +418,30 @@ public final class DBInterface {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("UPDATE games SET " + participant_sql + "time_start = ?, status = ? WHERE id = ?")) {
-        int index = 1;
-        for (Participant participant : participants) {
-            String nick = "Unknown";
-            Client client = server.getClientFromID(participant.matchId());
-            if (client != null) {
-                Profile profile = client.getProfile();
-                if (profile != null) {
-                    nick = profile.nick();
-                }
-            }
-            stmt.setString(index++, nick);
-            if (participant.faction() == 0) stmt.setString(index++, "N");
-            else stmt.setString(index++, "V");
-
-            stmt.setInt(index++, participant.team());
+      int index = 1;
+      for (Participant participant : participants) {
+        String nick = "Unknown";
+        Client client = server.getClientFromID(participant.matchId());
+        if (client != null) {
+          Profile profile = client.getProfile();
+          if (profile != null) {
+            nick = profile.nick();
+          }
         }
+        stmt.setString(index++, nick);
+        if (participant.faction() == 0) stmt.setString(index++, "N");
+        else stmt.setString(index++, "V");
+
+        stmt.setInt(index++, participant.team());
+      }
       stmt.setTimestamp(index++, new Timestamp(System.currentTimeMillis()));
       stmt.setString(index++, "started");
       stmt.setInt(index++, tgs.getDatabaseID());
       int result = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("startGame", e);
     }
   }
 
-  public void endGame(TimestampedGameSession tgs, long end_time, int winner) {
+  public void endGame(TimestampedGameSession tgs, long end_time, int winner) throws SQLException {
     GameSession session = tgs.getSession();
     List<Participant> participants = session.participants();
 
@@ -485,52 +453,42 @@ public final class DBInterface {
       stmt.setInt(3, winner);
       stmt.setInt(4, tgs.getDatabaseID());
       int result = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("endGame", e);
     }
   }
 
-  public void profileOnline(String nick) {
+  public void profileOnline(String nick) throws SQLException {
     MatchmakingServer.getLogger().info("profileOnline '" + nick + "'");
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("INSERT INTO online_profiles (nick) VALUES (?)")) {
       stmt.setString(1, nick);
       int row_count = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("profileOnline", e);
     }
   }
 
-  public void profileOffline(String nick) {
+  public void profileOffline(String nick) throws SQLException {
     MatchmakingServer.getLogger().info("profileOffline '" + nick + "'");
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("DELETE FROM online_profiles WHERE nick = ?")) {
       stmt.setString(1, nick);
       int row_count = stmt.executeUpdate();
       assert row_count == 1 : row_count;
-    } catch (SQLException e) {
-      throw databaseFailure("profileOffline", e);
     }
   }
 
-  public void profileSetGame(String nick, int game_id) {
+  public void profileSetGame(String nick, int game_id) throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("UPDATE online_profiles SET game_id = ? WHERE nick = ?")) {
       stmt.setInt(1, game_id);
       stmt.setString(2, nick);
       int row_count = stmt.executeUpdate();
       assert row_count == 1 : row_count + " nick = '" + nick + "' | game_id = " + game_id;
-    } catch (SQLException e) {
-      throw databaseFailure("profileSetGame", e);
     }
   }
 
-  public void clearOnlineProfiles() {
+  public void clearOnlineProfiles() throws SQLException {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt = conn.prepareStatement("DELETE FROM online_profiles")) {
       int row_count = stmt.executeUpdate();
-    } catch (SQLException e) {
-      throw databaseFailure("clearOnlineProfiles", e);
     }
   }
 }

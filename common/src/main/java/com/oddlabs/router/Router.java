@@ -7,7 +7,6 @@ import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SocketConnectionListener;
 import com.oddlabs.net.TimeManager;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
@@ -114,12 +113,8 @@ public final class Router implements ConnectionListenerInterface, AutoCloseable 
     handshakeDeadlines.remove(client);
   }
 
-  static EncodedMessage<RouterEvent> encodeEvent(RouterEvent event) {
-    try {
-      return EVENT_CODEC.encodeMessage(event);
-    } catch (IOException e) {
-      throw new UncheckedIOException("Failed to encode RouterEvent", e);
-    }
+  static EncodedMessage<RouterEvent> encodeEvent(RouterEvent event) throws IOException {
+    return EVENT_CODEC.encodeMessage(event);
   }
 
   void removeClient(RouterSessionClient client) {

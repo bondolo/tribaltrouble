@@ -52,7 +52,7 @@ final class FramedConnectionTest {
       };
 
   private static void tickUntil(NetworkSelector network, java.util.function.BooleanSupplier condition)
-      throws InterruptedException {
+      throws IOException, InterruptedException {
     long deadline = System.nanoTime() + 5_000_000_000L;
     while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
       network.tick();
@@ -938,6 +938,74 @@ final class FramedConnectionTest {
             elapsedMillis < 1_000L, "Expected tickBlocking() to wake on heartbeat deadline, took " + elapsedMillis);
 
         client.close();
+        serverConn.get().close();
+      }
+    }
+  }
+
+  @Test
+  void sendRoutesEncodeIOExceptionToErrorHandler() throws Exception {
+    MessageCodec<byte[]> failingEncoderCodec =
+        new MessageCodec<>() {
+          @Override
+          public WireFormat format() {
+            return WireFormat.RAW_V1;
+          }
+
+          @Override
+          public void encode(byte[] message, OutputStream out) throws IOException {
+            throw new IOException("simulated encode failure");
+          }
+
+          @Override
+          public byte[] decode(ByteBuffer in) throws IOException {
+            return RAW_CODEC.decode(in);
+          }
+        };
+
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+      AtomicBoolean clientConnected = new AtomicBoolean();
+      AtomicReference<IOException> clientError = new AtomicReference<>();
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
+      try (SocketConnectionListener listener =
+          acceptSingle(
+              network,
+              serverConn,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> conn, IOException e) {}
+              })) {
+        FramedConnection<byte[], byte[]> client =
+            new FramedConnection<>(
+                network,
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()),
+                failingEncoderCodec,
+                RAW_CODEC,
+                new MessageChannelHandler<>() {
+                  @Override
+                  public void connected(MessageChannel<byte[], byte[]> conn) {
+                    clientConnected.set(true);
+                  }
+
+                  @Override
+                  public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {}
+
+                  @Override
+                  public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                    clientError.set(e);
+                  }
+                });
+
+        tickUntil(network, () -> clientConnected.get() && serverConn.get() != null);
+
+        client.send(new byte[] {1, 2, 3});
+
+        assertNotNull(clientError.get());
+        assertEquals("simulated encode failure", clientError.get().getMessage());
+        assertFalse(client.isConnected());
         serverConn.get().close();
       }
     }
