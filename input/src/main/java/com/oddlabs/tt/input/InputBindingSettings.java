@@ -2,8 +2,6 @@ package com.oddlabs.tt.input;
 
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -24,9 +22,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// Configuration and persistence for game action input bindings (keys, mouse, controllers).
-public final class InputBindingSettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class InputBindingSettings implements PropertiesSerializer {
   public static InputBindingSettings from(SettingsRegistry settings) {
     return settings.get(InputBindingSettings.class);
   }

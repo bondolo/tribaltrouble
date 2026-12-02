@@ -7,11 +7,7 @@ import static com.oddlabs.tt.base.global.SettingsHelper.setProperty;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.OutputStream;
-import java.io.Serial;
-import java.io.Serializable;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -24,17 +20,15 @@ import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
 /// Global game settings coordinator and configuration persistence.
-public final class Settings implements Serializable, PropertiesSerializer, SettingsRegistry {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class Settings implements PropertiesSerializer, SettingsRegistry {
   private static final Logger logger = Logger.getLogger(Settings.class.getName());
 
   private final ConcurrentMap<Class<? extends PropertiesSerializer>, PropertiesSerializer> serializers =
       new ConcurrentHashMap<>();
 
-  private final transient @Nullable Path game_dir;
+  private final @Nullable Path game_dir;
 
-  private transient Path last_event_log_dir = Path.of("");
+  private Path last_event_log_dir = Path.of("");
   // FIXME: Replace with build version metadata
   private int last_revision = -1;
 
@@ -206,17 +200,5 @@ public final class Settings implements Serializable, PropertiesSerializer, Setti
     for (PropertiesSerializer serializer : serializers.values()) {
       serializer.loadFromProperties(props);
     }
-  }
-
-  @Serial
-  private void writeObject(ObjectOutputStream out) throws IOException {
-    out.defaultWriteObject();
-    out.writeObject(last_event_log_dir.toString());
-  }
-
-  @Serial
-  private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
-    in.defaultReadObject();
-    last_event_log_dir = Path.of((String) in.readObject());
   }
 }

@@ -3,14 +3,10 @@ package com.oddlabs.tt.client;
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsHelper;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Properties;
 
 /// Player gameplay and unit command behavior preferences.
-public final class GameplaySettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class GameplaySettings implements PropertiesSerializer {
   public static GameplaySettings from(SettingsRegistry settings) {
     return settings.get(GameplaySettings.class);
   }

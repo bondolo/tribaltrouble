@@ -3,14 +3,10 @@ package com.oddlabs.tt.client.camera;
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsHelper;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Properties;
 
 /// Camera inversion and delay parameters.
-public final class CameraSettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class CameraSettings implements PropertiesSerializer {
   public static CameraSettings from(SettingsRegistry settings) {
     return settings.get(CameraSettings.class);
   }

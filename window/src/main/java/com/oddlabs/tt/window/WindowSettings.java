@@ -6,14 +6,10 @@ import static com.oddlabs.tt.base.global.SettingsHelper.setProperty;
 
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Properties;
 
 /// Display, resolution, window mode, and presentation settings.
-public final class WindowSettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class WindowSettings implements PropertiesSerializer {
   public static WindowSettings from(SettingsRegistry settings) {
     return settings.get(WindowSettings.class);
   }

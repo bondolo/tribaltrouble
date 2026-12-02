@@ -406,7 +406,6 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     settings.setPlayback(deterministic.isPlayback());
     var game_dir = deterministic.log(gamePaths.dataDir());
     event_log_dir = deterministic.log(event_log_dir);
-    deterministic.log(settings);
     LocaleSettings locale = LocaleSettings.from(settings);
     Locale language =
         "default".equals(locale.language)

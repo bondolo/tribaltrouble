@@ -5,14 +5,10 @@ import static com.oddlabs.tt.base.global.SettingsHelper.setProperty;
 
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Properties;
 
 /// User account credentials and authentication persistence settings.
-public final class AccountSettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class AccountSettings implements PropertiesSerializer {
   public static AccountSettings from(SettingsRegistry settings) {
     return settings.get(AccountSettings.class);
   }

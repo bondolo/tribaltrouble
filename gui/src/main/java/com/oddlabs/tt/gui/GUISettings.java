@@ -3,14 +3,10 @@ package com.oddlabs.tt.gui;
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsHelper;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Properties;
 
 /// User interface scaling and tooltip delay configuration.
-public final class GUISettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class GUISettings implements PropertiesSerializer {
   public static GUISettings from(SettingsRegistry settings) {
     return settings.get(GUISettings.class);
   }

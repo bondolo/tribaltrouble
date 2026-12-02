@@ -8,8 +8,6 @@ import static com.oddlabs.tt.base.global.SettingsHelper.setProperty;
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsRegistry;
 import com.oddlabs.util.Color;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
@@ -17,9 +15,7 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /// Visual accessibility, colour vision deficiency corrections, and player colour settings.
-public final class AccessibilitySettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class AccessibilitySettings implements PropertiesSerializer {
   public static AccessibilitySettings from(SettingsRegistry settings) {
     return settings.get(AccessibilitySettings.class);
   }
@@ -47,7 +43,7 @@ public final class AccessibilitySettings implements Serializable, PropertiesSeri
 
   public Color.Standard[] player_colours = DEFAULT_PLAYER_COLOURS.toArray(Color.Standard[]::new);
 
-  public transient Color.Linear[] linear_player_colours =
+  public Color.Linear[] linear_player_colours =
       Arrays.stream(player_colours).map(Color.Linear::new).toArray(Color.Linear[]::new);
 
   public void setPlayerColour(int index, Color.Standard colour) {
@@ -56,7 +52,7 @@ public final class AccessibilitySettings implements Serializable, PropertiesSeri
   }
 
   public void updateLinearColors() {
-    if (linear_player_colours == null || linear_player_colours.length != player_colours.length) {
+    if (linear_player_colours.length != player_colours.length) {
       linear_player_colours = new Color.Linear[player_colours.length];
     }
     for (int i = 0; i < player_colours.length; i++) {

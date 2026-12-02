@@ -3,14 +3,10 @@ package com.oddlabs.tt.gui;
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsHelper;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Properties;
 
 /// User interface language and locale preferences.
-public final class LocaleSettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class LocaleSettings implements PropertiesSerializer {
   public static LocaleSettings from(SettingsRegistry settings) {
     return settings.get(LocaleSettings.class);
   }

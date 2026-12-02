@@ -6,14 +6,10 @@ import static com.oddlabs.tt.base.global.SettingsHelper.setProperty;
 
 import com.oddlabs.tt.base.global.PropertiesSerializer;
 import com.oddlabs.tt.base.global.SettingsRegistry;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Properties;
 
 /// Audio subsystem configuration, volume levels, and output modes.
-public final class AudioSettings implements Serializable, PropertiesSerializer {
-  @Serial private static final long serialVersionUID = 1L;
-
+public final class AudioSettings implements PropertiesSerializer {
   public static AudioSettings from(SettingsRegistry settings) {
     return settings.get(AudioSettings.class);
   }
