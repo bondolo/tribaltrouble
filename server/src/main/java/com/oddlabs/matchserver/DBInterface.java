@@ -8,6 +8,7 @@ import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
 import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.util.PasswordHasher;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -25,20 +26,13 @@ public final class DBInterface {
   }
 
   public boolean usernameExists(String username) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("SELECT username FROM registrations R WHERE lower(R.username) = lower(?)");
-      try {
-        stmt.setString(1, username);
-        ResultSet result = stmt.executeQuery();
-        try {
-          boolean user_exists = result.next();
-          return user_exists;
-        } finally {
-          result.close();
-        }
-      } finally {
-        stmt.getConnection().close();
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("SELECT username FROM registrations R WHERE lower(R.username) = lower(?)")) {
+      stmt.setString(1, username);
+      try (ResultSet result = stmt.executeQuery()) {
+        boolean user_exists = result.next();
+        return user_exists;
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "queryUser", e);
@@ -47,18 +41,14 @@ public final class DBInterface {
   }
 
   public void createUser(Login login, LoginDetails login_details, @Nullable String reg_key) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)");
-      try {
-        stmt.setString(1, login.username());
-        stmt.setString(2, login_details.email());
-        stmt.setString(3, PasswordHasher.hash(login.passwordDigest()));
-        int row_count = stmt.executeUpdate();
-        assert row_count == 1;
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)")) {
+      stmt.setString(1, login.username());
+      stmt.setString(2, login_details.email());
+      stmt.setString(3, PasswordHasher.hash(login.passwordDigest()));
+      int row_count = stmt.executeUpdate();
+      assert row_count == 1;
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createUser", e);
       throw new RuntimeException(e);
@@ -66,24 +56,17 @@ public final class DBInterface {
   }
 
   public boolean queryUser(String username, String password) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement(
-              "SELECT password FROM registrations R WHERE lower(R.username) = lower(?) AND NOT R.disabled AND NOT R.banned");
-      try {
-        stmt.setString(1, username);
-        ResultSet result = stmt.executeQuery();
-        try {
-          if (!result.next()) {
-            PasswordHasher.dummyVerify(password);
-            return false;
-          }
-          return PasswordHasher.verify(password, result.getString("password"));
-        } finally {
-          result.close();
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement(
+                "SELECT password FROM registrations R WHERE lower(R.username) = lower(?) AND NOT R.disabled AND NOT R.banned")) {
+      stmt.setString(1, username);
+      try (ResultSet result = stmt.executeQuery()) {
+        if (!result.next()) {
+          PasswordHasher.dummyVerify(password);
+          return false;
         }
-      } finally {
-        stmt.getConnection().close();
+        return PasswordHasher.verify(password, result.getString("password"));
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "queryUser", e);
@@ -92,33 +75,26 @@ public final class DBInterface {
   }
 
   public Profile[] getProfiles(String username, int revision) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement(
-              "SELECT nick, rating, wins, losses, invalid FROM profiles P, registrations R WHERE P.reg_id = R.id AND R.username = ?");
-      try {
-        stmt.setString(1, username);
-        ResultSet result = stmt.executeQuery();
-        try {
-          List<Profile> profiles = new ArrayList<>();
-          int index = 1;
-          while (result.next()) {
-            String nick = result.getString("nick").trim();
-            int rating = result.getInt("rating");
-            int wins = result.getInt("wins");
-            int losses = result.getInt("losses");
-            int invalid = result.getInt("invalid");
-            profiles.add(new Profile(nick, rating, wins, losses, invalid, revision));
-          }
-          Profile[] profile_array = new Profile[profiles.size()];
-          for (int i = 0; i < profile_array.length; i++) profile_array[i] = profiles.get(i);
-
-          return profile_array;
-        } finally {
-          result.close();
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement(
+                "SELECT nick, rating, wins, losses, invalid FROM profiles P, registrations R WHERE P.reg_id = R.id AND R.username = ?")) {
+      stmt.setString(1, username);
+      try (ResultSet result = stmt.executeQuery()) {
+        List<Profile> profiles = new ArrayList<>();
+        int index = 1;
+        while (result.next()) {
+          String nick = result.getString("nick").trim();
+          int rating = result.getInt("rating");
+          int wins = result.getInt("wins");
+          int losses = result.getInt("losses");
+          int invalid = result.getInt("invalid");
+          profiles.add(new Profile(nick, rating, wins, losses, invalid, revision));
         }
-      } finally {
-        stmt.getConnection().close();
+        Profile[] profile_array = new Profile[profiles.size()];
+        for (int i = 0; i < profile_array.length; i++) profile_array[i] = profiles.get(i);
+
+        return profile_array;
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getProfiles", e);
@@ -126,47 +102,42 @@ public final class DBInterface {
     }
   }
 
-  public Profile getProfile(String username, String nick, int revision) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement(
-              "SELECT rating, wins, losses, invalid FROM profiles P, registrations R WHERE P.reg_id = R.id AND R.username = ? AND P.nick = ?");
-      try {
-        stmt.setString(1, username);
-        stmt.setString(2, nick);
-        ResultSet result = stmt.executeQuery();
-        try {
-          if (result.next()) {
-            int rating = result.getInt("rating");
-            int wins = result.getInt("wins");
-            int losses = result.getInt("losses");
-            int invalid = result.getInt("invalid");
-            return new Profile(nick, rating, wins, losses, invalid, revision);
-          }
-          return null;
-        } finally {
-          result.close();
-        }
-      } finally {
-        stmt.getConnection().close();
-      }
+  public @Nullable Profile getProfile(String username, String nick, int revision) {
+    try (Connection conn = dbUtils.createDatabaseConnection()) {
+      return getProfile(conn, username, nick, revision);
     } catch (SQLException e) {
       return null;
     }
   }
 
-  public void setLastUsedProfile(String username, String nick) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("UPDATE registrations SET last_used_profile = ? WHERE username = ?");
-      try {
-        stmt.setString(1, nick);
-        stmt.setString(2, username);
-        int row_count = stmt.executeUpdate();
-        assert row_count == 1;
-      } finally {
-        stmt.getConnection().close();
+  private @Nullable Profile getProfile(Connection conn, String username, String nick, int revision)
+      throws SQLException {
+    try (PreparedStatement stmt =
+        conn.prepareStatement(
+            "SELECT rating, wins, losses, invalid FROM profiles P, registrations R WHERE P.reg_id = R.id AND R.username = ? AND P.nick = ?")) {
+      stmt.setString(1, username);
+      stmt.setString(2, nick);
+      try (ResultSet result = stmt.executeQuery()) {
+        if (result.next()) {
+          int rating = result.getInt("rating");
+          int wins = result.getInt("wins");
+          int losses = result.getInt("losses");
+          int invalid = result.getInt("invalid");
+          return new Profile(nick, rating, wins, losses, invalid, revision);
+        }
+        return null;
       }
+    }
+  }
+
+  public void setLastUsedProfile(String username, String nick) {
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("UPDATE registrations SET last_used_profile = ? WHERE username = ?")) {
+      stmt.setString(1, nick);
+      stmt.setString(2, username);
+      int row_count = stmt.executeUpdate();
+      assert row_count == 1;
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "setLastUsedProfile", e);
       throw new RuntimeException(e);
@@ -174,21 +145,13 @@ public final class DBInterface {
   }
 
   public String getLastUsedProfile(String username) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("SELECT last_used_profile FROM registrations R WHERE R.username = ?");
-      try {
-        stmt.setString(1, username);
-        ResultSet result = stmt.executeQuery();
-        try {
-          result.next();
-          String nick = result.getString("last_used_profile");
-          return nick;
-        } finally {
-          result.close();
-        }
-      } finally {
-        stmt.getConnection().close();
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("SELECT last_used_profile FROM registrations R WHERE R.username = ?")) {
+      stmt.setString(1, username);
+      try (ResultSet result = stmt.executeQuery()) {
+        result.next();
+        String nick = result.getString("last_used_profile");
+        return nick;
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getLastUsedProfile", e);
@@ -196,41 +159,23 @@ public final class DBInterface {
     }
   }
 
-  private int getRegID(String username) {
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("SELECT id FROM registrations R WHERE R.username = ?");
-      try {
-        stmt.setString(1, username);
-        ResultSet result = stmt.executeQuery();
-        try {
-          result.next();
-          return result.getInt("id");
-        } finally {
-          result.close();
-        }
-      } finally {
-        stmt.getConnection().close();
+  private int getRegID(Connection conn, String username) throws SQLException {
+    try (PreparedStatement stmt = conn.prepareStatement("SELECT id FROM registrations R WHERE R.username = ?")) {
+      stmt.setString(1, username);
+      try (ResultSet result = stmt.executeQuery()) {
+        result.next();
+        return result.getInt("id");
       }
-    } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "private getRegID", e);
-      throw new RuntimeException(e);
     }
   }
 
   public boolean nickExists(String nick) {
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("SELECT nick FROM profiles P WHERE lower(P.nick) = lower(?)");
-      try {
-        stmt.setString(1, nick);
-        ResultSet result = stmt.executeQuery();
-        try {
-          boolean nick_exists = result.next();
-          return nick_exists;
-        } finally {
-          result.close();
-        }
-      } finally {
-        stmt.getConnection().close();
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("SELECT nick FROM profiles P WHERE lower(P.nick) = lower(?)")) {
+      stmt.setString(1, nick);
+      try (ResultSet result = stmt.executeQuery()) {
+        boolean nick_exists = result.next();
+        return nick_exists;
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "queryUser", e);
@@ -239,25 +184,21 @@ public final class DBInterface {
   }
 
   public void saveGameReport(int game_id, int tick, int[] team_score) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement(
-              "INSERT INTO game_reports (game_id, tick, team1, team2, team3, team4, team5, team6) "
-                  + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-      try {
-        stmt.setInt(1, game_id);
-        stmt.setInt(2, tick);
-        stmt.setInt(3, team_score[0]);
-        stmt.setInt(4, team_score[1]);
-        stmt.setInt(5, team_score[2]);
-        stmt.setInt(6, team_score[3]);
-        stmt.setInt(7, team_score[4]);
-        stmt.setInt(8, team_score[5]);
-        int row_count = stmt.executeUpdate();
-        assert row_count == 1;
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement(
+                "INSERT INTO game_reports (game_id, tick, team1, team2, team3, team4, team5, team6) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+      stmt.setInt(1, game_id);
+      stmt.setInt(2, tick);
+      stmt.setInt(3, team_score[0]);
+      stmt.setInt(4, team_score[1]);
+      stmt.setInt(5, team_score[2]);
+      stmt.setInt(6, team_score[3]);
+      stmt.setInt(7, team_score[4]);
+      stmt.setInt(8, team_score[5]);
+      int row_count = stmt.executeUpdate();
+      assert row_count == 1;
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createProfile", e);
       throw new RuntimeException(e);
@@ -265,19 +206,15 @@ public final class DBInterface {
   }
 
   public void logPriority(int game_id, String nick1, String nick2, int priority) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("INSERT INTO connections (game_id, nick1, nick2, priority) " + "VALUES (?, ?, ?, ?)");
-      try {
-        stmt.setInt(1, game_id);
-        stmt.setString(2, nick1);
-        stmt.setString(3, nick2);
-        stmt.setInt(4, priority);
-        int row_count = stmt.executeUpdate();
-        assert row_count == 1;
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("INSERT INTO connections (game_id, nick1, nick2, priority) " + "VALUES (?, ?, ?, ?)")) {
+      stmt.setInt(1, game_id);
+      stmt.setString(2, nick1);
+      stmt.setString(3, nick2);
+      stmt.setInt(4, priority);
+      int row_count = stmt.executeUpdate();
+      assert row_count == 1;
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "logPriority", e);
       throw new RuntimeException(e);
@@ -285,19 +222,14 @@ public final class DBInterface {
   }
 
   public void createProfile(String username, String nick) {
-    int reg_id = getRegID(username);
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement(
-              "INSERT INTO profiles (reg_id, nick, rating, wins, losses, invalid) " + "VALUES (?, ?, 1000, 0, 0, 0)");
-      try {
-        stmt.setInt(1, reg_id);
-        stmt.setString(2, nick);
-        int row_count = stmt.executeUpdate();
-        assert row_count == 1;
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement(
+                "INSERT INTO profiles (reg_id, nick, rating, wins, losses, invalid) " + "VALUES (?, ?, 1000, 0, 0, 0)")) {
+      stmt.setInt(1, getRegID(conn, username));
+      stmt.setString(2, nick);
+      int row_count = stmt.executeUpdate();
+      assert row_count == 1;
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createProfile", e);
       throw new RuntimeException(e);
@@ -305,42 +237,42 @@ public final class DBInterface {
   }
 
   public void deleteProfile(String username, String nick) {
-    Profile profile = getProfile(username, nick, -1);
-    if (profile != null) {
-      int reg_id = getRegID(username);
+    try (Connection conn = dbUtils.createDatabaseConnection()) {
+      conn.setAutoCommit(false);
       try {
-        PreparedStatement stmt =
-            dbUtils.createStatement(
-                "INSERT INTO deleted_profiles (reg_id, nick, rating, wins, losses, invalid) "
-                    + "VALUES (?, ?, ?, ?, ?, ?)");
-        try {
-          stmt.setInt(1, reg_id);
-          stmt.setString(2, profile.nick());
-          stmt.setInt(3, profile.rating());
-          stmt.setInt(4, profile.wins());
-          stmt.setInt(5, profile.losses());
-          stmt.setInt(6, profile.invalid());
-          int row_count = stmt.executeUpdate();
-          assert row_count == 1 : row_count;
-        } finally {
-          stmt.getConnection().close();
+        Profile profile = getProfile(conn, username, nick, -1);
+        if (profile != null) {
+          int reg_id = getRegID(conn, username);
+          try (PreparedStatement stmt =
+              conn.prepareStatement(
+                  "INSERT INTO deleted_profiles (reg_id, nick, rating, wins, losses, invalid) "
+                      + "VALUES (?, ?, ?, ?, ?, ?)")) {
+            stmt.setInt(1, reg_id);
+            stmt.setString(2, profile.nick());
+            stmt.setInt(3, profile.rating());
+            stmt.setInt(4, profile.wins());
+            stmt.setInt(5, profile.losses());
+            stmt.setInt(6, profile.invalid());
+            int row_count = stmt.executeUpdate();
+            assert row_count == 1 : row_count;
+          }
+          try (PreparedStatement stmt = conn.prepareStatement("DELETE FROM profiles WHERE nick = ?")) {
+            stmt.setString(1, nick);
+            int row_count = stmt.executeUpdate();
+            assert row_count == 1 : row_count;
+          }
         }
+        conn.commit();
       } catch (SQLException e) {
-        MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "deleteProfile INSERT", e);
-      }
-      // drop profile
-      try {
-        PreparedStatement stmt = dbUtils.createStatement("DELETE FROM profiles WHERE nick = ?");
         try {
-          stmt.setString(1, nick);
-          int row_count = stmt.executeUpdate();
-          assert row_count == 1 : row_count;
-        } finally {
-          stmt.getConnection().close();
+          conn.rollback();
+        } catch (SQLException rollbackException) {
+          e.addSuppressed(rollbackException);
         }
-      } catch (SQLException e) {
-        MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "deleteProfile DELETE", e);
+        MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "deleteProfile", e);
       }
+    } catch (SQLException e) {
+      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "deleteProfile", e);
     }
   }
 
@@ -357,30 +289,22 @@ public final class DBInterface {
   }
 
   public void increaseField(String field, String nick) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("UPDATE profiles SET " + field + " = " + field + " + 1 WHERE nick = ?");
-      try {
-        stmt.setString(1, nick);
-        int result = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("UPDATE profiles SET " + field + " = " + field + " + 1 WHERE nick = ?")) {
+      stmt.setString(1, nick);
+      int result = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "update" + field, e);
     }
   }
 
   public void updateRating(String nick, int rating_delta) {
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("UPDATE profiles SET rating = rating + ? WHERE nick = ?");
-      try {
-        stmt.setInt(1, rating_delta);
-        stmt.setString(2, nick);
-        int result = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("UPDATE profiles SET rating = rating + ? WHERE nick = ?")) {
+      stmt.setInt(1, rating_delta);
+      stmt.setString(2, nick);
+      int result = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "updateRating", e);
     }
@@ -395,40 +319,23 @@ public final class DBInterface {
   }
 
   public int getIntField(String int_field, String nick) throws SQLException {
-    //		try {
-    PreparedStatement stmt = dbUtils.createStatement("SELECT " + int_field + " FROM profiles P WHERE P.nick = ?");
-    try {
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("SELECT " + int_field + " FROM profiles P WHERE P.nick = ?")) {
       stmt.setString(1, nick);
-      ResultSet result = stmt.executeQuery();
-      try {
+      try (ResultSet result = stmt.executeQuery()) {
         result.next();
         return result.getInt(int_field);
-      } finally {
-        result.close();
       }
-    } finally {
-      stmt.getConnection().close();
     }
-    /*		} catch (SQLException e) {
-    	MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getIntField", e);
-    	return 0;
-    }*/
   }
 
   public String getSetting(String setting) {
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("SELECT value FROM settings S WHERE S.property = ?");
-      try {
-        stmt.setString(1, setting);
-        ResultSet result = stmt.executeQuery();
-        try {
-          result.next();
-          return result.getString("value");
-        } finally {
-          result.close();
-        }
-      } finally {
-        stmt.getConnection().close();
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("SELECT value FROM settings S WHERE S.property = ?")) {
+      stmt.setString(1, setting);
+      try (ResultSet result = stmt.executeQuery()) {
+        result.next();
+        return result.getString("value");
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getSetting", e);
@@ -447,35 +354,28 @@ public final class DBInterface {
   }
 
   public RankingEntry[] getTopRankings(int number) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement(
-              "SELECT nick, rating, wins, losses, invalid FROM profiles P WHERE P.wins >= "
-                  + GameSession.MIN_WINS_FOR_RANKING
-                  + " ORDER BY rating DESC, (wins - losses) DESC, wins DESC LIMIT ?");
-      try {
-        stmt.setInt(1, number);
-        ResultSet result = stmt.executeQuery();
-        try {
-          List<RankingEntry> rankings = new ArrayList<>();
-          int index = 1;
-          while (result.next()) {
-            String nick = result.getString("nick").trim();
-            int rating = result.getInt("rating");
-            int wins = result.getInt("wins");
-            int losses = result.getInt("losses");
-            int invalid = result.getInt("invalid");
-            rankings.add(new RankingEntry(index++, nick, rating, wins, losses, invalid));
-          }
-          RankingEntry[] ranking_array = new RankingEntry[rankings.size()];
-          for (int i = 0; i < ranking_array.length; i++) ranking_array[i] = (RankingEntry) rankings.get(i);
-
-          return ranking_array;
-        } finally {
-          result.close();
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement(
+                "SELECT nick, rating, wins, losses, invalid FROM profiles P WHERE P.wins >= "
+                    + GameSession.MIN_WINS_FOR_RANKING
+                    + " ORDER BY rating DESC, (wins - losses) DESC, wins DESC LIMIT ?")) {
+      stmt.setInt(1, number);
+      try (ResultSet result = stmt.executeQuery()) {
+        List<RankingEntry> rankings = new ArrayList<>();
+        int index = 1;
+        while (result.next()) {
+          String nick = result.getString("nick").trim();
+          int rating = result.getInt("rating");
+          int wins = result.getInt("wins");
+          int losses = result.getInt("losses");
+          int invalid = result.getInt("invalid");
+          rankings.add(new RankingEntry(index++, nick, rating, wins, losses, invalid));
         }
-      } finally {
-        stmt.getConnection().close();
+        RankingEntry[] ranking_array = new RankingEntry[rankings.size()];
+        for (int i = 0; i < ranking_array.length; i++) ranking_array[i] = (RankingEntry) rankings.get(i);
+
+        return ranking_array;
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getTopRankings", e);
@@ -484,12 +384,11 @@ public final class DBInterface {
   }
 
   public int createGame(Game game, String nick) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement(
+    try (Connection conn = dbUtils.createDatabaseConnection()) {
+      try (PreparedStatement stmt =
+          conn.prepareStatement(
               "INSERT INTO games (player1_name, time_create, name, rated, speed, size, hills, trees, resources, mapcode, status) "
-                  + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-      try {
+                  + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
         stmt.setString(1, nick);
         stmt.setTimestamp(2, new Timestamp(System.currentTimeMillis()));
         stmt.setString(3, game.name());
@@ -504,27 +403,12 @@ public final class DBInterface {
         stmt.setString(11, "created");
 
         int row_count = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
+        assert row_count == 1 : row_count;
       }
-    } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createGame", e);
-      return -1;
-    }
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("SELECT id FROM games WHERE player1_name = ? AND status = ?");
-      try {
-        stmt.setString(1, nick);
-        stmt.setString(2, "created");
-        ResultSet result = stmt.executeQuery();
-        try {
-          result.next();
-          return result.getInt("id");
-        } finally {
-          result.close();
-        }
-      } finally {
-        stmt.getConnection().close();
+      try (PreparedStatement stmt = conn.prepareStatement("SELECT last_insert_rowid()");
+          ResultSet result = stmt.executeQuery()) {
+        result.next();
+        return result.getInt(1);
       }
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createGame", e);
@@ -533,32 +417,24 @@ public final class DBInterface {
   }
 
   public void initDropGames() {
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("UPDATE games SET status = ? WHERE status = ?");
-      try {
-        stmt.setString(1, "dropped");
-        stmt.setString(2, "created");
-        int result = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("UPDATE games SET status = ? WHERE status = ?")) {
+      stmt.setString(1, "dropped");
+      stmt.setString(2, "created");
+      int result = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "initDropGames", e);
     }
   }
 
   public void dropGame(String nick) {
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("UPDATE games SET status = ? WHERE player1_name = ? AND status = ?");
-      try {
-        stmt.setString(1, "dropped");
-        stmt.setString(2, nick);
-        stmt.setString(3, "created");
-        int result = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("UPDATE games SET status = ? WHERE player1_name = ? AND status = ?")) {
+      stmt.setString(1, "dropped");
+      stmt.setString(2, nick);
+      stmt.setString(3, "created");
+      int result = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "dropGame", e);
     }
@@ -579,34 +455,30 @@ public final class DBInterface {
               + (i + 1)
               + "_team = ?, ";
 
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("UPDATE games SET " + participant_sql + "time_start = ?, status = ? WHERE id = ?");
-      try {
-        int index = 1;
-        for (int i = 0; i < participants.size(); i++) {
-          Participant participant = participants.get(i);
-          String nick = "Unknown";
-          Client client = server.getClientFromID(participant.matchId());
-          if (client != null) {
-            Profile profile = client.getProfile();
-            if (profile != null) {
-              nick = profile.nick();
-            }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("UPDATE games SET " + participant_sql + "time_start = ?, status = ? WHERE id = ?")) {
+      int index = 1;
+      for (int i = 0; i < participants.size(); i++) {
+        Participant participant = participants.get(i);
+        String nick = "Unknown";
+        Client client = server.getClientFromID(participant.matchId());
+        if (client != null) {
+          Profile profile = client.getProfile();
+          if (profile != null) {
+            nick = profile.nick();
           }
-          stmt.setString(index++, nick);
-          if (participant.faction() == 0) stmt.setString(index++, "N");
-          else stmt.setString(index++, "V");
-
-          stmt.setInt(index++, participant.team());
         }
-        stmt.setTimestamp(index++, new Timestamp(System.currentTimeMillis()));
-        stmt.setString(index++, "started");
-        stmt.setInt(index++, tgs.getDatabaseID());
-        int result = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
+        stmt.setString(index++, nick);
+        if (participant.faction() == 0) stmt.setString(index++, "N");
+        else stmt.setString(index++, "V");
+
+        stmt.setInt(index++, participant.team());
       }
+      stmt.setTimestamp(index++, new Timestamp(System.currentTimeMillis()));
+      stmt.setString(index++, "started");
+      stmt.setInt(index++, tgs.getDatabaseID());
+      int result = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "startGame", e);
     }
@@ -616,18 +488,14 @@ public final class DBInterface {
     GameSession session = tgs.getSession();
     List<Participant> participants = session.participants();
 
-    try {
-      PreparedStatement stmt =
-          dbUtils.createStatement("UPDATE games SET time_stop = ?, status = ?, winner = ? WHERE id = ?");
-      try {
-        stmt.setTimestamp(1, new Timestamp(end_time));
-        stmt.setString(2, "completed");
-        stmt.setInt(3, winner);
-        stmt.setInt(4, tgs.getDatabaseID());
-        int result = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("UPDATE games SET time_stop = ?, status = ?, winner = ? WHERE id = ?")) {
+      stmt.setTimestamp(1, new Timestamp(end_time));
+      stmt.setString(2, "completed");
+      stmt.setInt(3, winner);
+      stmt.setInt(4, tgs.getDatabaseID());
+      int result = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "endGame", e);
     }
@@ -635,14 +503,10 @@ public final class DBInterface {
 
   public void profileOnline(String nick) {
     MatchmakingServer.getLogger().info("profileOnline '" + nick + "'");
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("INSERT INTO online_profiles (nick) VALUES (?)");
-      try {
-        stmt.setString(1, nick);
-        int row_count = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("INSERT INTO online_profiles (nick) VALUES (?)")) {
+      stmt.setString(1, nick);
+      int row_count = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "profileOnline", e);
     }
@@ -650,44 +514,32 @@ public final class DBInterface {
 
   public void profileOffline(String nick) {
     MatchmakingServer.getLogger().info("profileOffline '" + nick + "'");
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("DELETE FROM online_profiles WHERE nick = ?");
-      try {
-        stmt.setString(1, nick);
-        int row_count = stmt.executeUpdate();
-        assert row_count == 1 : row_count;
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("DELETE FROM online_profiles WHERE nick = ?")) {
+      stmt.setString(1, nick);
+      int row_count = stmt.executeUpdate();
+      assert row_count == 1 : row_count;
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "profileOffline", e);
     }
   }
 
   public void profileSetGame(String nick, int game_id) {
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("UPDATE online_profiles SET game_id = ? WHERE nick = ?");
-      try {
-        stmt.setInt(1, game_id);
-        stmt.setString(2, nick);
-        int row_count = stmt.executeUpdate();
-        assert row_count == 1 : row_count + " nick = '" + nick + "' | game_id = " + game_id;
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("UPDATE online_profiles SET game_id = ? WHERE nick = ?")) {
+      stmt.setInt(1, game_id);
+      stmt.setString(2, nick);
+      int row_count = stmt.executeUpdate();
+      assert row_count == 1 : row_count + " nick = '" + nick + "' | game_id = " + game_id;
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "profileOffline", e);
     }
   }
 
   public void clearOnlineProfiles() {
-    try {
-      PreparedStatement stmt = dbUtils.createStatement("DELETE FROM online_profiles");
-      try {
-        int row_count = stmt.executeUpdate();
-      } finally {
-        stmt.getConnection().close();
-      }
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt = conn.prepareStatement("DELETE FROM online_profiles")) {
+      int row_count = stmt.executeUpdate();
     } catch (SQLException e) {
       MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "clearOnlineProfiles", e);
     }

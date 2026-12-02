@@ -10,6 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.Profile;
+import com.oddlabs.tt.base.matchmaking.Game;
+import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.MapSize;
+import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.util.PasswordHasher;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -154,6 +158,29 @@ final class DBInterfaceTest {
   }
 
   @Test
+  void createGameReturnsIdOfInsertedGame() {
+    Game game =
+        new Game(
+            "Test Game",
+            MapSize.MEDIUM,
+            Terrain.NATIVE,
+            (byte) 5,
+            (byte) 5,
+            (byte) 5,
+            false,
+            GameSpeed.NORMAL,
+            "MM-CODE",
+            0.5f,
+            250);
+
+    int firstGameId = database.createGame(game, "Host");
+    int secondGameId = database.createGame(game, "Host");
+
+    assertTrue(firstGameId > 0);
+    assertTrue(secondGameId > firstGameId);
+  }
+
+  @Test
   void profileLifecycleAndStats() throws SQLException {
     Login login = new Login("eve", "password123");
     LoginDetails details = new LoginDetails("eve@example.com");
@@ -174,6 +201,35 @@ final class DBInterfaceTest {
     database.deleteProfile("eve", "EveChamp");
     assertFalse(database.nickExists("EveChamp"));
     assertNull(database.getProfile("eve", "EveChamp", 1116));
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("SELECT rating, wins, losses FROM deleted_profiles WHERE nick = ?")) {
+      stmt.setString(1, "EveChamp");
+      try (ResultSet rs = stmt.executeQuery()) {
+        assertTrue(rs.next());
+        assertEquals(1025, rs.getInt("rating"));
+        assertEquals(1, rs.getInt("wins"));
+        assertEquals(0, rs.getInt("losses"));
+      }
+    }
+  }
+
+  @Test
+  void deleteProfileLeavesProfileWhenArchivalFails() throws SQLException {
+    database.createUser(new Login("frank", "password123"), new LoginDetails("frank@example.com"), null);
+    database.createProfile("frank", "FrankHero");
+
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        Statement stmt = conn.createStatement()) {
+      stmt.execute(
+          "CREATE TRIGGER reject_profile_archive BEFORE INSERT ON deleted_profiles "
+              + "BEGIN SELECT RAISE(ABORT, 'archive rejected'); END");
+    }
+
+    database.deleteProfile("frank", "FrankHero");
+
+    assertTrue(database.nickExists("FrankHero"));
+    assertNotNull(database.getProfile("frank", "FrankHero", 1116));
   }
 
   @Test

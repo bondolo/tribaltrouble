@@ -65,10 +65,6 @@ public final class DBUtils implements AutoCloseable {
     return dataSource.getConnection();
   }
 
-  public PreparedStatement createStatement(String sql) throws SQLException {
-    return createDatabaseConnection().prepareStatement(sql);
-  }
-
   public void postSystemMessage(String message) throws SQLException {
     try (Connection conn = createDatabaseConnection();
         PreparedStatement stmt =
