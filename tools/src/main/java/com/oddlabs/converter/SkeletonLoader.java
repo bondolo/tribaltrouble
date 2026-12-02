@@ -1,5 +1,6 @@
 package com.oddlabs.converter;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -8,15 +9,18 @@ import java.util.List;
 import java.util.Map;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
 
-public final class SkeletonLoader {
+/// Loads bone hierarchies and initial poses from skeleton XML files.
+final class SkeletonLoader {
   private SkeletonLoader() {}
 
-  public static Skeleton loadSkeleton(Path file) {
+  static Skeleton loadSkeleton(Path file) throws IOException, ParserConfigurationException, SAXException {
     try (var input_stream = Files.newInputStream(file)) {
       DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
       factory.setValidating(true);
@@ -25,8 +29,6 @@ public final class SkeletonLoader {
       Document document = builder.parse(input_stream);
       Element root = document.getDocumentElement();
       return parseSkeleton(root);
-    } catch (Exception e) {
-      throw new RuntimeException(e);
     }
   }
 
@@ -41,7 +43,6 @@ public final class SkeletonLoader {
       if (bone_node.getNodeName().equals("bone")) {
         String bone_name = bone_node.getAttributes().getNamedItem("name").getNodeValue();
         String bone_parent_name = bone_node.getAttributes().getNamedItem("parent").getNodeValue();
-        // System.out.println("bone name = " + bone_name + " parent name = " + bone_parent_name);
         bone_parent_map.put(bone_name, bone_parent_name);
       }
     }

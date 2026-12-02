@@ -16,12 +16,14 @@ import java.util.NoSuchElementException;
 import java.util.stream.IntStream;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
 
 /// CLI tool for parsing XML geometry definitions and converting them to binary sprite format.
 public final class ConvertToBinary {
@@ -48,7 +50,8 @@ public final class ConvertToBinary {
     }
   }
 
-  private static void parseGeometry(Node n, Path src_dir, Path build_dir, Path xml_file) {
+  private static void parseGeometry(Node n, Path src_dir, Path build_dir, Path xml_file)
+      throws IOException, ParserConfigurationException, SAXException {
     if (n.hasChildNodes()) {
       NodeList nl = n.getChildNodes();
       for (int i = 0; i < nl.getLength(); i++) {
@@ -57,7 +60,8 @@ public final class ConvertToBinary {
     }
   }
 
-  private static void parseGroup(Node n, Path src_dir, Path build_dir, Path xml_file) {
+  private static void parseGroup(Node n, Path src_dir, Path build_dir, Path xml_file)
+      throws IOException, ParserConfigurationException, SAXException {
     if (n.hasChildNodes()) {
       Path new_build_dir = build_dir.resolve(getName(n));
       NodeList nl = n.getChildNodes();
@@ -130,7 +134,8 @@ public final class ConvertToBinary {
     return object_infos.toArray(infos);
   }
 
-  private static void parseSprite(Node n, Path src_dir, Path build_dir, Path xml_file) {
+  private static void parseSprite(Node n, Path src_dir, Path build_dir, Path xml_file)
+      throws IOException, ParserConfigurationException, SAXException {
     String name = getName(n);
     AnimObjectInfo[] anim_object_infos = getAnimObjectInfos(n, src_dir);
     ModelObjectInfo model_object_info = getModelObjectInfo(n, src_dir);
@@ -290,7 +295,7 @@ public final class ConvertToBinary {
         .orElse(null);
   }
 
-  public static Node getNodeByName(String name, Node n) {
+  static Node getNodeByName(String name, Node n) {
     NodeList nl = n.getChildNodes();
     for (int i = 0; i < nl.getLength(); i++) {
       if (nl.item(i).getNodeName().equals(name)) return nl.item(i);
@@ -319,16 +324,12 @@ public final class ConvertToBinary {
     return n.getFirstChild().getNodeValue().trim();
   }
 
-  private static void write(Object output, Path file) {
+  private static void write(Object output, Path file) throws IOException {
     System.err.println("Saving to " + file);
 
-    try {
-      Files.createDirectories(file.getParent());
-      try (var obj_stream = new ObjectOutputStream(new BufferedOutputStream(Files.newOutputStream(file)))) {
-        obj_stream.writeObject(output);
-      }
-    } catch (Exception e) {
-      throw new RuntimeException(e);
+    Files.createDirectories(file.getParent());
+    try (var obj_stream = new ObjectOutputStream(new BufferedOutputStream(Files.newOutputStream(file)))) {
+      obj_stream.writeObject(output);
     }
   }
 }

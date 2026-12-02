@@ -14,10 +14,12 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
-public final class MeshLoader {
+/// Loads and optimizes triangulated mesh geometry from XML files.
+final class MeshLoader {
   private MeshLoader() {}
 
-  public static ModelInfo loadMesh(Path file, @Nullable Map<String, Bone> name_to_bone_map, float scale) {
+  static ModelInfo loadMesh(Path file, @Nullable Map<String, Bone> name_to_bone_map, float scale)
+      throws IOException, ParserConfigurationException, SAXException {
     try (var input_stream = Files.newInputStream(file)) {
       DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
       factory.setValidating(true);
@@ -26,8 +28,6 @@ public final class MeshLoader {
       Document document = builder.parse(input_stream);
       Element root = document.getDocumentElement();
       return createModelInfo(root, name_to_bone_map, scale);
-    } catch (IOException | ParserConfigurationException | SAXException e) {
-      throw new RuntimeException(e);
     }
   }
 
@@ -110,17 +110,7 @@ public final class MeshLoader {
       }
     }
     assert polygon_index == num_polygons;
-    return Optimizer.optimize(
-        /*texture_name, */ num_vertices, vertices, normals, colors, uvs, uvs2, skin_names, skin_weights);
-  }
-
-  private static String cutTextureName(String name) {
-    if (name.isEmpty()) return name;
-    String result = name.replaceAll("\\\\", "/");
-    int last_slash = result.lastIndexOf('/');
-    int dot_index = result.lastIndexOf('.');
-    if (dot_index != -1) result = result.substring(last_slash + 1, dot_index);
-    return result;
+    return Optimizer.optimize(num_vertices, vertices, normals, colors, uvs, uvs2, skin_names, skin_weights);
   }
 
   private static int countPolys(NodeList polygon_list) {

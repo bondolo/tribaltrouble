@@ -1,5 +1,6 @@
 package com.oddlabs.converter;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -7,15 +8,19 @@ import java.util.Map;
 import java.util.stream.IntStream;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
 
-public final class AnimationLoader {
+/// Loads skeletal animation frame transforms from geometry XML files.
+final class AnimationLoader {
   private AnimationLoader() {}
 
-  public static Map<String, float[]>[] loadAnimation(Path file) {
+  static Map<String, float[]>[] loadAnimation(Path file)
+      throws IOException, ParserConfigurationException, SAXException {
     try (var input_stream = Files.newInputStream(file)) {
       DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
       factory.setValidating(true);
@@ -24,8 +29,6 @@ public final class AnimationLoader {
       Document document = builder.parse(input_stream);
       Element root = document.getDocumentElement();
       return parseAnimation(root);
-    } catch (Exception e) {
-      throw new RuntimeException(e);
     }
   }
 
@@ -53,7 +56,7 @@ public final class AnimationLoader {
     return anim_infos;
   }
 
-  public static Map<String, float[]> parseFrame(Node node) {
+  static Map<String, float[]> parseFrame(Node node) {
     NodeList bones = node.getChildNodes();
     Map<String, float[]> bone_infos = new HashMap<>();
     IntStream.range(0, bones.getLength())
