@@ -39,21 +39,21 @@ public final class DBUtils implements AutoCloseable {
 
   public static DBUtils connect(String address, @Nullable String user, @Nullable String password) {
     String dbUrl = System.getProperty("tribaltrouble.db.url", address);
-    if (dbUrl.isEmpty()
-        || dbUrl.contains(":memory:")
+    if (dbUrl.contains(":memory:")
         || dbUrl.contains("mode=memory")
         || "memory".equalsIgnoreCase(System.getProperty("tribaltrouble.db.type"))) {
       return createInMemoryDatabase();
     }
+    if (dbUrl.isBlank()) {
+      throw new IllegalArgumentException("Matchmaking database URL must not be blank");
+    }
+
+    SQLiteDataSource sqliteDs = new SQLiteDataSource();
+    sqliteDs.setUrl(dbUrl);
     try {
-      SQLiteDataSource sqliteDs = new SQLiteDataSource();
-      sqliteDs.setUrl(dbUrl);
-      try (Connection c = sqliteDs.getConnection()) {
-        // Verify connection
-      }
       return new DBUtils(sqliteDs, false);
-    } catch (Exception e) {
-      return createInMemoryDatabase();
+    } catch (RuntimeException e) {
+      throw new IllegalStateException("Failed to initialize matchmaking database at " + dbUrl, e);
     }
   }
 
