@@ -4,36 +4,32 @@ import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.MatchmakingError;
 import com.oddlabs.matchmaking.MatchmakingRequest;
-import com.oddlabs.matchmaking.MatchmakingResponse;
-import com.oddlabs.net.MessageChannel;
-import java.io.IOException;
-import java.net.InetAddress;
+import com.oddlabs.util.PasswordHashOverloadedException;
 import java.sql.SQLException;
 import org.jspecify.annotations.Nullable;
 
 /// Authentication handler for incoming matchmaking connections.
 final class Authenticator {
   private final MatchmakingServer server;
-  private final MessageChannel<MatchmakingResponse, MatchmakingRequest> channel;
-  private final InetAddress remote_address;
-  private final int host_id;
-  private boolean closing;
 
-  Authenticator(
-      MatchmakingServer server,
-      MessageChannel<MatchmakingResponse, MatchmakingRequest> channel,
-      InetAddress remote_address,
-      int host_id) {
+  Authenticator(MatchmakingServer server) {
     this.server = server;
-    this.channel = channel;
-    this.remote_address = remote_address;
-    this.host_id = host_id;
   }
 
-  void handleError(IOException e) {
-    channel.close();
-    MatchmakingServer.getLogger().warning("Exception e = " + e);
-  }
+  /// Result delivered from an authentication worker to the selector thread.
+  sealed interface AuthOutcome permits Authenticated, Rejected, Overloaded, DatabaseFailure {}
+
+  /// Successful authentication result, with a null username reserved for guest sessions.
+  record Authenticated(@Nullable String username, boolean guest, int revision) implements AuthOutcome {}
+
+  /// Protocol-level authentication rejection returned to the client.
+  record Rejected(MatchmakingError error) implements AuthOutcome {}
+
+  /// Authentication failure caused by bounded password-hash capacity.
+  record Overloaded(String reason) implements AuthOutcome {}
+
+  /// Database failure that must be handled on the selector thread.
+  record DatabaseFailure(SQLException cause, String operation) implements AuthOutcome {}
 
   static void checkUsername(String name, DBInterface database) throws InvalidUsernameException, SQLException {
     int min_username_length = database.getSettingsInt("min_username_length");
@@ -55,95 +51,76 @@ final class Authenticator {
     }
   }
 
-  @Nullable Client createUser(MatchmakingRequest.CreateUser request) throws SQLException {
-    if (!protocolVersionOK(request.protocolVersion())) {
-      return null;
-    }
-    if (!revisionOK(request.revision())) {
-      return null;
-    }
+  AuthOutcome authenticate(MatchmakingRequest request) {
+    return switch (request) {
+      case MatchmakingRequest.LoginRequest loginRequest -> authenticateLogin(loginRequest);
+      case MatchmakingRequest.CreateUser createUser -> authenticateCreateUser(createUser);
+      case MatchmakingRequest.LoginAsGuest loginAsGuest -> authenticateGuest(loginAsGuest);
+      default -> throw new IllegalArgumentException("Not an authentication request");
+    };
+  }
+
+  private AuthOutcome authenticateCreateUser(MatchmakingRequest.CreateUser request) {
     Login login = request.login();
     LoginDetails loginDetails = request.loginDetails();
     try {
+      if (!revisionOK(request.revision())) {
+        return new Rejected(MatchmakingError.USER_VERSION_TOO_OLD);
+      }
       checkUsername(login.username(), server.getDatabase());
     } catch (InvalidUsernameException e) {
-      channel.send(new MatchmakingResponse.LoginError(e.getError()));
-      return null;
-    }
-    if (login.passwordDigest().isEmpty()) {
-      channel.close();
-      return null;
+      return new Rejected(e.getError());
+    } catch (SQLException e) {
+      return new DatabaseFailure(e, "registration validation");
     }
     if (!loginDetails.isValid()) {
-      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_INVALID_EMAIL));
-      return null;
+      return new Rejected(MatchmakingError.USER_INVALID_EMAIL);
     }
-    if (server.getDatabase().usernameExists(login.username())) {
-      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USERNAME_ALREADY_EXISTS));
-      return null;
+    try {
+      if (server.getDatabase().usernameExists(login.username())) {
+        return new Rejected(MatchmakingError.USERNAME_ALREADY_EXISTS);
+      }
+      if (!server.getDatabase().createUserIfAbsent(login, loginDetails, null)) {
+        return new Rejected(MatchmakingError.USERNAME_ALREADY_EXISTS);
+      }
+      return new Authenticated(login.username(), false, request.revision());
+    } catch (PasswordHashOverloadedException e) {
+      return new Overloaded("Password hash admission unavailable");
+    } catch (SQLException e) {
+      return new DatabaseFailure(e, "account registration");
     }
-    server.getDatabase().createUser(login, loginDetails, null);
-    MatchmakingServer.getLogger()
-        .info("Created user " + login.username() + " with email address " + loginDetails.email());
-    return doLogin(login.username(), false, request.revision());
   }
 
-  @Nullable Client login(MatchmakingRequest.LoginRequest request) throws SQLException {
-    if (!protocolVersionOK(request.protocolVersion())) {
-      return null;
-    }
+  private AuthOutcome authenticateLogin(MatchmakingRequest.LoginRequest request) {
     Login login = request.login();
-    if (!login.isValid()) {
-      channel.close();
-      return null;
-    }
-    if (!revisionOK(request.revision())) {
-      return null;
-    }
     String username = login.username().trim();
-    if (!server.getDatabase().queryUser(username, login.passwordDigest())) {
-      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_NO_SUCH_USER));
-      return null;
+    try {
+      if (!revisionOK(request.revision())) {
+        return new Rejected(MatchmakingError.USER_VERSION_TOO_OLD);
+      }
+      if (!server.getDatabase().queryUser(username, login.passwordDigest())) {
+        return new Rejected(MatchmakingError.USER_NO_SUCH_USER);
+      }
+      return new Authenticated(username, false, request.revision());
+    } catch (PasswordHashOverloadedException e) {
+      return new Overloaded("Password hash admission unavailable");
+    } catch (SQLException e) {
+      return new DatabaseFailure(e, "account login");
     }
-    return doLogin(username, false, request.revision());
   }
 
-  @Nullable Client loginAsGuest(MatchmakingRequest.LoginAsGuest request) throws SQLException {
-    if (!protocolVersionOK(request.protocolVersion())) {
-      return null;
+  private AuthOutcome authenticateGuest(MatchmakingRequest.LoginAsGuest request) {
+    try {
+      if (!revisionOK(request.revision())) {
+        return new Rejected(MatchmakingError.USER_VERSION_TOO_OLD);
+      }
+      return new Authenticated(null, true, request.revision());
+    } catch (SQLException e) {
+      return new DatabaseFailure(e, "guest revision lookup");
     }
-    if (!revisionOK(request.revision())) {
-      return null;
-    }
-    String username = server.nextGuestUsername();
-    return doLogin(username, true, request.revision());
-  }
-
-  boolean isClosing() {
-    return closing;
-  }
-
-  private boolean protocolVersionOK(int actualVersion) {
-    if (actualVersion != MatchmakingRequest.PROTOCOL_VERSION) {
-      closing = true;
-      channel.send(
-          new MatchmakingResponse.UnsupportedProtocolVersion(MatchmakingRequest.PROTOCOL_VERSION, actualVersion));
-      return false;
-    }
-    return true;
   }
 
   private boolean revisionOK(int revision) throws SQLException {
-    if (revision < server.getDatabase().getSettingsInt("revision")) {
-      channel.send(new MatchmakingResponse.LoginError(MatchmakingError.USER_VERSION_TOO_OLD));
-      return false;
-    }
-    return true;
-  }
-
-  private Client doLogin(String username, boolean guest, int revision) throws SQLException {
-    Client client = server.loginClient(remote_address, username, channel, guest, revision, host_id);
-    channel.send(new MatchmakingResponse.LoginOk(username, host_id));
-    return client;
+    return revision >= server.getDatabase().getSettingsInt("revision");
   }
 }

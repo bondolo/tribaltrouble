@@ -1,6 +1,7 @@
 package com.oddlabs.matchdb;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
@@ -16,6 +17,17 @@ import org.sqlite.SQLiteDataSource;
 /// Tests for Flyway matchmaking database migration initialization.
 @NullMarked
 final class MatchmakingDatabaseTest {
+
+  @Test
+  void usernameConstraintClassificationRequiresSpecificColumn() {
+    SQLException usernameViolation = new SQLException("UNIQUE constraint failed: registrations.username", null, 2067);
+    SQLException emailViolation = new SQLException("UNIQUE constraint failed: registrations.email", null, 2067);
+    SQLException genericViolation = new SQLException("UNIQUE constraint failed", null, 19);
+
+    assertTrue(RegistrationConstraints.isUsernameUniqueViolation(usernameViolation));
+    assertFalse(RegistrationConstraints.isUsernameUniqueViolation(emailViolation));
+    assertFalse(RegistrationConstraints.isUsernameUniqueViolation(genericViolation));
+  }
 
   @Test
   void migrateCreatesTablesAndDefaultSettingsIdempotently() throws SQLException {

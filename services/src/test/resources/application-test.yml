@@ -1,3 +1,9 @@
 micronaut:
   server:
     port: -1
+
+tribaltrouble:
+  auth:
+    pbkdf2:
+      max-concurrent: 1
+      max-pending: 0

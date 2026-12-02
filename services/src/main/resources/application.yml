@@ -3,6 +3,14 @@ micronaut:
     name: tt-services
   server:
     port: 8080
+  executors:
+    blocking:
+      virtual: true
+
+tribaltrouble:
+  auth:
+    pbkdf2:
+      acquire-timeout-ms: ${PBKDF2_ACQUIRE_TIMEOUT_MS:5000}
 
 datasources:
   default:
@@ -11,6 +19,8 @@ datasources:
     username: ${DATASOURCES_DEFAULT_USERNAME:}
     password: ${DATASOURCES_DEFAULT_PASSWORD:}
     schema-generate: NONE
+    # SQLite default; override DATASOURCES_DEFAULT_CONNECTION_INIT_SQL when using another RDBMS
+    connection-init-sql: ${DATASOURCES_DEFAULT_CONNECTION_INIT_SQL:PRAGMA busy_timeout=5000}
 
 flyway:
   datasources:

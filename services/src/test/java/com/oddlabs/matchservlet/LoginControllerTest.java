@@ -1,11 +1,16 @@
 package com.oddlabs.matchservlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.util.PasswordHashLimiter;
 import com.oddlabs.util.PasswordHasher;
+import com.zaxxer.hikari.HikariDataSource;
+import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -14,8 +19,11 @@ import io.micronaut.http.client.BlockingHttpClient;
 import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.annotation.Client;
 import io.micronaut.http.client.exceptions.HttpClientResponseException;
+import io.micronaut.scheduling.TaskExecutors;
+import io.micronaut.scheduling.annotation.ExecuteOn;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -23,7 +31,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +51,14 @@ final class LoginControllerTest {
   @Inject private DataSource dataSource;
 
   @Inject private AuthTokenSigner tokenSigner;
+
+  @Inject private PasswordHashGate passwordHashGate;
+
+  @Inject private PasswordHashLimiterConfig hashLimiterConfig;
+
+  @Inject
+  @Named(TaskExecutors.BLOCKING)
+  private ExecutorService blockingExecutor;
 
   private BlockingHttpClient client;
 
@@ -69,6 +90,112 @@ final class LoginControllerTest {
       try (ResultSet rs = stmt.executeQuery()) {
         assertTrue(rs.next());
         assertEquals("5", rs.getString("value"));
+      }
+    }
+  }
+
+  @Test
+  void pooledSqliteConnectionsUseBusyTimeout() throws SQLException {
+    try (Connection conn = dataSource.getConnection();
+        Statement statement = conn.createStatement();
+        ResultSet result = statement.executeQuery("PRAGMA busy_timeout")) {
+      assertTrue(result.next());
+      assertEquals(5_000, result.getInt(1));
+    }
+  }
+
+  @Test
+  void registrationUsesVirtualBlockingExecutor() throws Exception {
+    ExecuteOn executeOn =
+        LoginController.class
+            .getDeclaredMethod("register", HttpRequest.class, Map.class)
+            .getAnnotation(ExecuteOn.class);
+
+    assertNotNull(executeOn);
+    assertEquals(TaskExecutors.BLOCKING, executeOn.value());
+    assertTrue(blockingExecutor.submit(() -> Thread.currentThread().isVirtual()).get(5, TimeUnit.SECONDS));
+  }
+
+  @Test
+  void limiterConfigurationUsesDefaultsAndAllowsZeroPending() {
+    PasswordHashLimiterConfig defaults = new PasswordHashLimiterConfig(null, null, 5_000);
+    PasswordHashLimiterConfig zeroPending = new PasswordHashLimiterConfig(1, 0, 5_000);
+
+    assertEquals(PasswordHashLimiter.DEFAULT_MAX_CONCURRENT, defaults.resolvedMaxConcurrent());
+    assertEquals(PasswordHashLimiter.DEFAULT_MAX_PENDING, defaults.resolvedMaxPending());
+    assertEquals(0, zeroPending.resolvedMaxPending());
+    assertEquals(0, hashLimiterConfig.resolvedMaxPending());
+  }
+
+  @Test
+  void saturatedRegistrationReturnsBusyAndDoesNotBlockGraphRequests() throws Exception {
+    PasswordHashGate.Gate gate = passwordHashGate.blockNextHash();
+    AtomicReference<HttpResponse<byte[]>> firstResponse = new AtomicReference<>();
+    AtomicReference<Throwable> firstFailure = new AtomicReference<>();
+    Map<String, String> firstForm =
+        Map.of("username", "helduser", "password", "secretpass", "email", "held@example.com");
+    HttpRequest<?> firstRequest =
+        HttpRequest.POST("/matchservlet/login", firstForm).contentType(MediaType.APPLICATION_FORM_URLENCODED);
+    Thread registrationThread =
+        Thread.startVirtualThread(() -> {
+          try {
+            firstResponse.set(client.exchange(firstRequest, byte[].class));
+          } catch (Throwable e) {
+            firstFailure.set(e);
+          }
+        });
+
+    try {
+      assertTrue(gate.awaitStarted());
+      HikariDataSource hikariDataSource = dataSource.unwrap(HikariDataSource.class);
+      assertEquals(0, hikariDataSource.getHikariPoolMXBean().getActiveConnections());
+      Map<String, String> secondForm =
+          Map.of("username", "busyuser", "password", "secretpass", "email", "busy@example.com");
+      HttpRequest<?> secondRequest =
+          HttpRequest.POST("/matchservlet/login", secondForm).contentType(MediaType.APPLICATION_FORM_URLENCODED);
+      HttpClientResponseException busy =
+          assertThrows(HttpClientResponseException.class, () -> client.exchange(secondRequest, byte[].class));
+
+      assertEquals(HttpStatus.SERVICE_UNAVAILABLE, busy.getStatus());
+      assertEquals("1", busy.getResponse().getHeaders().get(HttpHeaders.RETRY_AFTER));
+      assertEquals("SERVER_BUSY", busy.getResponse().getBody(String.class).orElseThrow());
+
+      CountDownLatch graphCompleted = new CountDownLatch(1);
+      AtomicReference<HttpResponse<byte[]>> graphResponse = new AtomicReference<>();
+      AtomicReference<Throwable> graphFailure = new AtomicReference<>();
+      Thread graphThread =
+          Thread.startVirtualThread(() -> {
+            try {
+              graphResponse.set(client.exchange(HttpRequest.GET("/graphservlet/graph?game_id=0"), byte[].class));
+            } catch (Throwable e) {
+              graphFailure.set(e);
+            } finally {
+              graphCompleted.countDown();
+            }
+          });
+      try {
+        assertTrue(graphCompleted.await(5, TimeUnit.SECONDS));
+        assertNull(graphFailure.get());
+        assertEquals(HttpStatus.OK, graphResponse.get().getStatus());
+      } finally {
+        gate.release();
+        graphThread.join(5_000);
+      }
+    } finally {
+      gate.release();
+      registrationThread.join(10_000);
+    }
+
+    assertFalse(registrationThread.isAlive());
+    assertNull(firstFailure.get());
+    assertEquals(HttpStatus.OK, firstResponse.get().getStatus());
+    try (Connection conn = dataSource.getConnection();
+        PreparedStatement stmt = conn.prepareStatement("SELECT count(*) FROM registrations WHERE username IN (?, ?)")) {
+      stmt.setString(1, "helduser");
+      stmt.setString(2, "busyuser");
+      try (ResultSet rs = stmt.executeQuery()) {
+        assertTrue(rs.next());
+        assertEquals(1, rs.getInt(1));
       }
     }
   }

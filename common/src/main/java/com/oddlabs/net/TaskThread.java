@@ -20,15 +20,23 @@ public final class TaskThread implements AutoCloseable {
   private final Map<Integer, TaskCallback<?>> id_to_callback = new ConcurrentHashMap<>();
   private final Queue<BlockingTask> finished_tasks = new ConcurrentLinkedQueue<>();
   private final AtomicInteger current_id = new AtomicInteger();
+  private final Object lifecycleLock = new Object();
   private final @Nullable Runnable notification_action;
   private final Deterministic deterministic;
   private final @Nullable ExecutorService executor;
-  private volatile boolean finished;
+  private boolean finished;
 
   public TaskThread(Deterministic deterministic, @Nullable Runnable notification_action) {
+    this(
+        deterministic,
+        notification_action,
+        deterministic.isPlayback() ? null : Executors.newVirtualThreadPerTaskExecutor());
+  }
+
+  TaskThread(Deterministic deterministic, @Nullable Runnable notification_action, @Nullable ExecutorService executor) {
     this.deterministic = deterministic;
     this.notification_action = notification_action;
-    this.executor = deterministic.isPlayback() ? null : Executors.newVirtualThreadPerTaskExecutor();
+    this.executor = deterministic.isPlayback() ? null : executor;
   }
 
   static final class BlockingTask implements Task, Serializable {
@@ -38,9 +46,11 @@ public final class TaskThread implements AutoCloseable {
     volatile boolean cancelled;
     @Nullable TaskResult<?> result;
     private transient @Nullable Future<?> future;
+    private final transient @Nullable Runnable cancelCleanup;
 
-    BlockingTask(int id) {
+    BlockingTask(int id, @Nullable Runnable cancelCleanup) {
       this.id = id;
+      this.cancelCleanup = cancelCleanup;
     }
 
     void setFuture(Future<?> future) {
@@ -50,6 +60,10 @@ public final class TaskThread implements AutoCloseable {
     @Override
     public void cancel() {
       cancelled = true;
+      Runnable cleanup = cancelCleanup;
+      if (cleanup != null) {
+        cleanup.run();
+      }
       Future<?> f = future;
       if (f != null) {
         f.cancel(true);
@@ -81,13 +95,23 @@ public final class TaskThread implements AutoCloseable {
 
   public <T> Task addTask(Callable<T> callable, TaskCallback<T> callback) {
     int task_id = current_id.getAndIncrement();
-    id_to_callback.put(task_id, callback);
-    BlockingTask task = new BlockingTask(task_id);
-    if (executor != null && !finished) {
-      Future<?> future = executor.submit(() -> runTask(task, callable));
-      task.setFuture(future);
+    BlockingTask task = new BlockingTask(task_id, () -> id_to_callback.remove(task_id));
+    synchronized (lifecycleLock) {
+      if (finished) {
+        task.cancel();
+        return task;
+      }
+      id_to_callback.put(task_id, callback);
+      if (executor != null) {
+        Future<?> future = executor.submit(() -> runTask(task, callable));
+        task.setFuture(future);
+      }
     }
     return task;
+  }
+
+  int pendingCallbackCount() {
+    return id_to_callback.size();
   }
 
   private void runTask(BlockingTask task, Callable<?> callable) {
@@ -98,11 +122,13 @@ public final class TaskThread implements AutoCloseable {
     } catch (Throwable t) {
       result = new TaskFailed<>(t);
     }
-    if (finished) {
-      return;
+    synchronized (lifecycleLock) {
+      if (finished) {
+        return;
+      }
+      task.result = result;
+      finished_tasks.add(task);
     }
-    task.result = result;
-    finished_tasks.add(task);
     if (notification_action != null) {
       notification_action.run();
     }
@@ -132,7 +158,9 @@ public final class TaskThread implements AutoCloseable {
 
   @Override
   public void close() {
-    finished = true;
+    synchronized (lifecycleLock) {
+      finished = true;
+    }
     if (executor != null) {
       executor.shutdown();
       // briefly wait for clean shutdown

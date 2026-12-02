@@ -1,5 +1,6 @@
 package com.oddlabs.matchserver;
 
+import com.oddlabs.matchdb.RegistrationConstraints;
 import com.oddlabs.matchmaking.GameSession;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
@@ -7,7 +8,8 @@ import com.oddlabs.matchmaking.Participant;
 import com.oddlabs.matchmaking.Profile;
 import com.oddlabs.matchmaking.RankingEntry;
 import com.oddlabs.tt.base.matchmaking.Game;
-import com.oddlabs.util.PasswordHasher;
+import com.oddlabs.util.PasswordHashLimiter;
+import com.oddlabs.util.PasswordHashOverloadedException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -20,9 +22,19 @@ import org.jspecify.annotations.Nullable;
 /// Database queries and persistence operations for matchmaking services.
 public final class DBInterface {
   private final DBUtils dbUtils;
+  private final PasswordHashLimiter hashLimiter;
 
   public DBInterface(DBUtils dbUtils) {
+    this(dbUtils, PasswordHashLimiter.defaultLimiter());
+  }
+
+  public DBInterface(DBUtils dbUtils, PasswordHashLimiter hashLimiter) {
     this.dbUtils = dbUtils;
+    this.hashLimiter = hashLimiter;
+  }
+
+  PasswordHashLimiter.Stats passwordHashStats() {
+    return hashLimiter.stats();
   }
 
   public boolean usernameExists(String username) throws SQLException {
@@ -37,32 +49,59 @@ public final class DBInterface {
     }
   }
 
-  public void createUser(Login login, LoginDetails login_details, @Nullable String reg_key) throws SQLException {
-    try (Connection conn = dbUtils.createDatabaseConnection();
-        PreparedStatement stmt =
-            conn.prepareStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)")) {
-      stmt.setString(1, login.username());
-      stmt.setString(2, login_details.email());
-      stmt.setString(3, PasswordHasher.hash(login.passwordDigest()));
-      int row_count = stmt.executeUpdate();
-      assert row_count == 1;
+  public void createUser(Login login, LoginDetails login_details, @Nullable String reg_key)
+      throws SQLException, PasswordHashOverloadedException {
+    if (!createUserIfAbsent(login, login_details, reg_key)) {
+      throw new SQLException("Username already exists");
     }
   }
 
-  public boolean queryUser(String username, String password) throws SQLException {
+  public boolean createUserIfAbsent(Login login, LoginDetails login_details, @Nullable String reg_key)
+      throws SQLException, PasswordHashOverloadedException {
+    String passwordHash = hashLimiter.hash(login.passwordDigest());
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement(
+                "INSERT INTO registrations (username, email, password) "
+                    + "SELECT ?, ?, ? WHERE NOT EXISTS "
+                    + "(SELECT 1 FROM registrations R WHERE lower(R.username) = lower(?))")) {
+      stmt.setString(1, login.username());
+      stmt.setString(2, login_details.email());
+      stmt.setString(3, passwordHash);
+      stmt.setString(4, login.username());
+      try {
+        int row_count = stmt.executeUpdate();
+        return row_count == 1;
+      } catch (SQLException e) {
+        if (isUsernameUniqueViolation(e)) {
+          return false;
+        }
+        throw e;
+      }
+    }
+  }
+
+  static boolean isUsernameUniqueViolation(SQLException exception) {
+    return RegistrationConstraints.isUsernameUniqueViolation(exception);
+  }
+
+  public boolean queryUser(String username, String password) throws SQLException, PasswordHashOverloadedException {
+    String storedHash;
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement(
                 "SELECT password FROM registrations R WHERE lower(R.username) = lower(?) AND NOT R.disabled AND NOT R.banned")) {
       stmt.setString(1, username);
       try (ResultSet result = stmt.executeQuery()) {
-        if (!result.next()) {
-          PasswordHasher.dummyVerify(password);
-          return false;
-        }
-        return PasswordHasher.verify(password, result.getString("password"));
+        storedHash = result.next() ? result.getString("password") : null;
       }
     }
+    if (storedHash == null) {
+      // for timing reasons verify the password anyway
+      hashLimiter.dummyVerify(password);
+      return false;
+    }
+    return hashLimiter.verify(password, storedHash);
   }
 
   public Profile[] getProfiles(String username, int revision) throws SQLException {

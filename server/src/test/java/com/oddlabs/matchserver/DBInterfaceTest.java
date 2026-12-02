@@ -15,14 +15,18 @@ import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.MapSize;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.util.PasswordHasher;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /// Tests for database schema creation, user registration, and query operations.
 @NullMarked
@@ -62,7 +66,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void databaseInstancesDoNotShareState() throws SQLException {
+  void databaseInstancesDoNotShareState() throws Exception {
     database.createUser(new Login("isolated", "secret123"), new LoginDetails("isolated@example.com"), null);
 
     try (DBUtils otherDbUtils = DBUtils.createInMemoryDatabase()) {
@@ -76,7 +80,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void createUserDirectInsertion() throws SQLException {
+  void createUserDirectInsertion() throws Exception {
     Login login = new Login("alice", "secret123");
     LoginDetails details = new LoginDetails("alice@example.com");
 
@@ -105,7 +109,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void queryUserRejectsLegacyUnsaltedSha1Hash() throws SQLException {
+  void queryUserRejectsLegacyUnsaltedSha1Hash() throws Exception {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)")) {
@@ -120,7 +124,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void duplicateUsernameThrowsException() throws SQLException {
+  void duplicateUsernameThrowsException() throws Exception {
     Login login1 = new Login("bob", "password123");
     LoginDetails details1 = new LoginDetails("bob@example.com");
     database.createUser(login1, details1, null);
@@ -131,7 +135,25 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void usernameExistsCaseInsensitive() throws SQLException {
+  void sqliteUsernameUniqueConstraintReportsItsActualDriverMetadata() throws Exception {
+    database.createUser(new Login("constraint_user", "password123"), new LoginDetails("constraint@example.com"), null);
+    SQLException failure;
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        PreparedStatement stmt =
+            conn.prepareStatement("INSERT INTO registrations (username, email, password) VALUES (?, ?, ?)")) {
+      stmt.setString(1, "constraint_user");
+      stmt.setString(2, "duplicate@example.com");
+      stmt.setString(3, "unused");
+      failure = assertThrows(SQLException.class, stmt::executeUpdate);
+    }
+
+    assertEquals(19, failure.getErrorCode());
+    assertTrue(failure.getMessage().contains("registrations.username"));
+    assertTrue(DBInterface.isUsernameUniqueViolation(failure));
+  }
+
+  @Test
+  void usernameExistsCaseInsensitive() throws Exception {
     Login login = new Login("charlie", "password123");
     LoginDetails details = new LoginDetails("charlie@example.com");
     database.createUser(login, details, null);
@@ -143,7 +165,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void profileCreationAndLookup() throws SQLException {
+  void profileCreationAndLookup() throws Exception {
     Login login = new Login("david", "password123");
     LoginDetails details = new LoginDetails("david@example.com");
     database.createUser(login, details, null);
@@ -219,7 +241,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void profileLifecycleAndStats() throws SQLException {
+  void profileLifecycleAndStats() throws Exception {
     Login login = new Login("eve", "password123");
     LoginDetails details = new LoginDetails("eve@example.com");
     database.createUser(login, details, null);
@@ -253,7 +275,7 @@ final class DBInterfaceTest {
   }
 
   @Test
-  void deleteProfileLeavesProfileWhenArchivalFails() throws SQLException {
+  void deleteProfileLeavesProfileWhenArchivalFails() throws Exception {
     database.createUser(new Login("frank", "password123"), new LoginDetails("frank@example.com"), null);
     database.createProfile("frank", "FrankHero");
 
@@ -268,6 +290,66 @@ final class DBInterfaceTest {
 
     assertTrue(database.nickExists("FrankHero"));
     assertNotNull(database.getProfile("frank", "FrankHero", 1116));
+  }
+
+  @Test
+  void unrelatedUniqueConstraintIsNotClassifiedAsUsernameConflict() throws Exception {
+    database.createUser(new Login("competing", "password123"), new LoginDetails("shared@example.com"), null);
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        Statement stmt = conn.createStatement()) {
+      stmt.execute("CREATE UNIQUE INDEX registrations_email_unique ON registrations (email)");
+    }
+
+    SQLException failure =
+        assertThrows(
+            SQLException.class,
+            () ->
+                database.createUserIfAbsent(
+                    new Login("different-user", "password123"), new LoginDetails("shared@example.com"), null));
+
+    assertFalse(DBInterface.isUsernameUniqueViolation(failure));
+    assertTrue(database.usernameExists("competing"));
+  }
+
+  @Test
+  void concurrentCaseInsensitiveRegistrationCreatesOnlyOneAccount(@TempDir Path directory) throws Exception {
+    try (DBUtils concurrentDbUtils = DBUtils.connect("jdbc:sqlite:" + directory.resolve("race.db"), null, null)) {
+      DBInterface concurrentDatabase = new DBInterface(concurrentDbUtils);
+      CountDownLatch start = new CountDownLatch(1);
+      AtomicReference<Boolean> firstResult = new AtomicReference<>();
+      AtomicReference<Boolean> secondResult = new AtomicReference<>();
+      AtomicReference<Throwable> failure = new AtomicReference<>();
+      Thread first =
+          Thread.startVirtualThread(() ->
+              createUserAfterStart(start, concurrentDatabase, "Racer", "first@example.com", firstResult, failure));
+      Thread second =
+          Thread.startVirtualThread(() ->
+              createUserAfterStart(start, concurrentDatabase, "racer", "second@example.com", secondResult, failure));
+      start.countDown();
+      first.join(15_000);
+      second.join(15_000);
+
+      assertFalse(first.isAlive());
+      assertFalse(second.isAlive());
+      assertNull(failure.get());
+      assertEquals(1, (firstResult.get() ? 1 : 0) + (secondResult.get() ? 1 : 0));
+      assertTrue(concurrentDatabase.usernameExists("RACER"));
+    }
+  }
+
+  private static void createUserAfterStart(
+      CountDownLatch start,
+      DBInterface database,
+      String username,
+      String email,
+      AtomicReference<Boolean> result,
+      AtomicReference<Throwable> failure) {
+    try {
+      start.await();
+      result.set(database.createUserIfAbsent(new Login(username, "password123"), new LoginDetails(email), null));
+    } catch (Throwable e) {
+      failure.compareAndSet(null, e);
+    }
   }
 
   @Test

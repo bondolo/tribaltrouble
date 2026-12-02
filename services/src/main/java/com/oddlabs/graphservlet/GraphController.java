@@ -5,6 +5,8 @@ import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.annotation.Get;
 import io.micronaut.http.annotation.QueryValue;
+import io.micronaut.scheduling.TaskExecutors;
+import io.micronaut.scheduling.annotation.ExecuteOn;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -25,7 +27,9 @@ public final class GraphController {
   }
 
   @Get(value = "/graph", produces = "image/png")
+  @ExecuteOn(TaskExecutors.BLOCKING)
   HttpResponse<byte[]> graph(@QueryValue("game_id") int gameId) {
+    assert Thread.currentThread().isVirtual();
     int[][] data = getGameData(gameId);
     byte[] imageBytes = graphRenderer.renderPng(data);
     return HttpResponse.ok(imageBytes).contentType(MediaType.IMAGE_PNG);

@@ -38,7 +38,6 @@ final class PasswordHasherTest {
     String valid = PasswordHasher.hash("secret", 1_000);
     assertTrue(PasswordHasher.verify("secret", valid));
 
-    assertFalse(PasswordHasher.verify("secret", null));
     assertFalse(PasswordHasher.verify("secret", ""));
     assertFalse(PasswordHasher.verify("secret", "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"));
     assertFalse(PasswordHasher.verify("secret", "$argon2id$i=600000$AAAA$BBBB"));

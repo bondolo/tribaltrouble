@@ -11,14 +11,19 @@ import io.micronaut.http.MediaType;
 import io.micronaut.http.client.BlockingHttpClient;
 import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.annotation.Client;
+import io.micronaut.scheduling.TaskExecutors;
+import io.micronaut.scheduling.annotation.ExecuteOn;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +37,10 @@ final class GraphControllerTest {
   private HttpClient httpClient;
 
   @Inject private DataSource dataSource;
+
+  @Inject
+  @Named(TaskExecutors.BLOCKING)
+  private ExecutorService blockingExecutor;
 
   private BlockingHttpClient client;
 
@@ -82,5 +91,14 @@ final class GraphControllerTest {
     assertNotNull(img);
     assertEquals(GraphRenderer.IMAGE_WIDTH, img.getWidth());
     assertEquals(GraphRenderer.IMAGE_HEIGHT, img.getHeight());
+  }
+
+  @Test
+  void graphRenderingUsesVirtualBlockingExecutor() throws Exception {
+    ExecuteOn executeOn = GraphController.class.getDeclaredMethod("graph", int.class).getAnnotation(ExecuteOn.class);
+
+    assertNotNull(executeOn);
+    assertEquals(TaskExecutors.BLOCKING, executeOn.value());
+    assertTrue(blockingExecutor.submit(() -> Thread.currentThread().isVirtual()).get(5, TimeUnit.SECONDS));
   }
 }

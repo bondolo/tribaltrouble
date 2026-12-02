@@ -48,29 +48,39 @@ public final class PasswordHasher {
         + encoder.encodeToString(derived);
   }
 
-  public static boolean verify(String password, @Nullable String storedHash) {
-    if (storedHash == null) {
+  public static boolean verify(String password, String storedHash) {
+    ParsedHash parsedHash = parseHash(storedHash);
+    if (parsedHash == null) {
       return false;
     }
+    byte[] actualHash =
+        pbkdf2(password, parsedHash.salt(), parsedHash.iterations(), parsedHash.hash().length * Byte.SIZE);
+    return MessageDigest.isEqual(parsedHash.hash(), actualHash);
+  }
+
+  public static boolean isSupportedHash(String storedHash) {
+    return parseHash(storedHash) != null;
+  }
+
+  private static @Nullable ParsedHash parseHash(String storedHash) {
     String[] parts = storedHash.split("\\$", -1);
     if (parts.length != 5 || !parts[0].isEmpty() || !parts[1].equals(FORMAT_ID) || !parts[2].startsWith("i=")) {
-      return false;
+      return null;
     }
     try {
       int iterations = Integer.parseInt(parts[2].substring(2));
       if (iterations < 1 || iterations > MAX_ITERATIONS) {
-        return false;
+        return null;
       }
       Base64.Decoder decoder = Base64.getDecoder();
       byte[] salt = decoder.decode(parts[3]);
-      byte[] expectedHash = decoder.decode(parts[4]);
-      if (salt.length == 0 || expectedHash.length == 0) {
-        return false;
+      byte[] hash = decoder.decode(parts[4]);
+      if (salt.length == 0 || hash.length == 0) {
+        return null;
       }
-      byte[] actualHash = pbkdf2(password, salt, iterations, expectedHash.length * Byte.SIZE);
-      return MessageDigest.isEqual(expectedHash, actualHash);
+      return new ParsedHash(iterations, salt, hash);
     } catch (IllegalArgumentException _) {
-      return false;
+      return null;
     }
   }
 
@@ -92,6 +102,9 @@ public final class PasswordHasher {
       Arrays.fill(passwordChars, '\0');
     }
   }
+
+  /// Parsed components of a supported PBKDF2 hash.
+  private record ParsedHash(int iterations, byte[] salt, byte[] hash) {}
 
   private PasswordHasher() {}
 }

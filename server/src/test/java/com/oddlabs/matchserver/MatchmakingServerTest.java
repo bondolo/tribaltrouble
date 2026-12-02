@@ -9,6 +9,7 @@ import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchmaking.GameHost;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
+import com.oddlabs.matchmaking.MatchmakingError;
 import com.oddlabs.matchmaking.MatchmakingListType;
 import com.oddlabs.matchmaking.MatchmakingRequest;
 import com.oddlabs.matchmaking.MatchmakingResponse;
@@ -330,6 +331,72 @@ final class MatchmakingServerTest {
       tickUntil(network, () -> duplicateAuthClient.has(MatchmakingResponse.LoginOk.class));
       duplicateAuthClient.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
       tickUntil(network, () -> duplicateAuthClient.error.get() != null);
+    }
+  }
+
+  @Test
+  void preAuthPerIpLimitRejectsSocketsAndReleasesCapacityOnDisconnect() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database, 2, 1);
+        RecordingClient firstClient = new RecordingClient(network, server.getPort());
+        RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
+      tickUntil(network, () -> server.preAuthSessionCount() == 1 && rejectedClient.error.get() != null);
+
+      assertEquals(1, server.preAuthSessionCount());
+
+      firstClient.close();
+      tickUntil(network, () -> server.preAuthSessionCount() == 0);
+
+      try (RecordingClient replacementClient = new RecordingClient(network, server.getPort())) {
+        tickUntil(network, () -> server.preAuthSessionCount() == 1);
+        assertNull(replacementClient.error.get());
+      }
+    }
+  }
+
+  @Test
+  void preAuthGlobalLimitRejectsSocketsAndReleasesCapacityOnDisconnect() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database, 1, 2);
+        RecordingClient firstClient = new RecordingClient(network, server.getPort());
+        RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
+      tickUntil(network, () -> server.preAuthSessionCount() == 1 && rejectedClient.error.get() != null);
+
+      assertEquals(1, server.preAuthSessionCount());
+
+      firstClient.close();
+      tickUntil(network, () -> server.preAuthSessionCount() == 0);
+
+      try (RecordingClient replacementClient = new RecordingClient(network, server.getPort())) {
+        tickUntil(network, () -> server.preAuthSessionCount() == 1);
+        assertNull(replacementClient.error.get());
+      }
+    }
+  }
+
+  @Test
+  void failedLoginCanRetryOnSameConnection() throws Exception {
+    database.createUser(new Login("retryuser", "secretpass"), new LoginDetails("retry@example.com"), null);
+
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+        MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
+        RecordingClient client = new RecordingClient(network, server.getPort())) {
+      client.channel.send(
+          new MatchmakingRequest.LoginRequest(
+              MatchmakingRequest.PROTOCOL_VERSION, new Login("retryuser", "wrongpass"), REVISION));
+      tickUntil(network, () -> client.has(MatchmakingResponse.LoginError.class));
+      MatchmakingResponse.LoginError loginError = client.findFirst(MatchmakingResponse.LoginError.class);
+      assertEquals(MatchmakingError.USER_NO_SUCH_USER, loginError.error());
+      assertEquals(1, server.preAuthSessionCount());
+
+      client.channel.send(
+          new MatchmakingRequest.LoginRequest(
+              MatchmakingRequest.PROTOCOL_VERSION, new Login("retryuser", "secretpass"), REVISION));
+      tickUntil(network, () -> client.has(MatchmakingResponse.LoginOk.class));
+
+      assertEquals("retryuser", client.findFirst(MatchmakingResponse.LoginOk.class).username());
+      assertEquals(0, server.preAuthSessionCount());
+      assertNull(client.error.get());
     }
   }
 
