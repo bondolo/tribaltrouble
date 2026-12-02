@@ -25,6 +25,10 @@ public final class DBInterface {
     this.dbUtils = dbUtils;
   }
 
+  private static IllegalStateException databaseFailure(String operation, SQLException cause) {
+    return new IllegalStateException("Database operation failed: " + operation, cause);
+  }
+
   public boolean usernameExists(String username) {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
@@ -35,8 +39,7 @@ public final class DBInterface {
         return user_exists;
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "queryUser", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("usernameExists", e);
     }
   }
 
@@ -50,8 +53,7 @@ public final class DBInterface {
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createUser", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("createUser", e);
     }
   }
 
@@ -69,8 +71,7 @@ public final class DBInterface {
         return PasswordHasher.verify(password, result.getString("password"));
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "queryUser", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("queryUser", e);
     }
   }
 
@@ -97,8 +98,7 @@ public final class DBInterface {
         return profile_array;
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getProfiles", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("getProfiles", e);
     }
   }
 
@@ -106,7 +106,7 @@ public final class DBInterface {
     try (Connection conn = dbUtils.createDatabaseConnection()) {
       return getProfile(conn, username, nick, revision);
     } catch (SQLException e) {
-      return null;
+      throw databaseFailure("getProfile", e);
     }
   }
 
@@ -139,8 +139,7 @@ public final class DBInterface {
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "setLastUsedProfile", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("setLastUsedProfile", e);
     }
   }
 
@@ -154,8 +153,7 @@ public final class DBInterface {
         return nick;
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getLastUsedProfile", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("getLastUsedProfile", e);
     }
   }
 
@@ -178,8 +176,7 @@ public final class DBInterface {
         return nick_exists;
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "queryUser", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("nickExists", e);
     }
   }
 
@@ -200,8 +197,7 @@ public final class DBInterface {
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createProfile", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("saveGameReport", e);
     }
   }
 
@@ -216,8 +212,7 @@ public final class DBInterface {
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "logPriority", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("logPriority", e);
     }
   }
 
@@ -231,8 +226,7 @@ public final class DBInterface {
       int row_count = stmt.executeUpdate();
       assert row_count == 1;
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createProfile", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("createProfile", e);
     }
   }
 
@@ -269,10 +263,10 @@ public final class DBInterface {
         } catch (SQLException rollbackException) {
           e.addSuppressed(rollbackException);
         }
-        MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "deleteProfile", e);
+        throw databaseFailure("deleteProfile", e);
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "deleteProfile", e);
+      throw databaseFailure("deleteProfile", e);
     }
   }
 
@@ -295,7 +289,7 @@ public final class DBInterface {
       stmt.setString(1, nick);
       int result = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "update" + field, e);
+      throw databaseFailure("increaseField", e);
     }
   }
 
@@ -306,7 +300,7 @@ public final class DBInterface {
       stmt.setString(2, nick);
       int result = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "updateRating", e);
+      throw databaseFailure("updateRating", e);
     }
   }
 
@@ -338,17 +332,15 @@ public final class DBInterface {
         return result.getString("value");
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getSetting", e);
-      throw new RuntimeException(e);
+      throw databaseFailure("getSetting", e);
     }
   }
 
   public int getSettingsInt(String setting) {
+    String value = getSetting(setting);
     try {
-      String value = getSetting(setting);
       return Integer.parseInt(value);
-    } catch (Exception e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getSettingsInt", e);
+    } catch (NumberFormatException e) {
       throw new IllegalStateException("Configuration error for setting: " + setting, e);
     }
   }
@@ -373,13 +365,12 @@ public final class DBInterface {
           rankings.add(new RankingEntry(index++, nick, rating, wins, losses, invalid));
         }
         RankingEntry[] ranking_array = new RankingEntry[rankings.size()];
-        for (int i = 0; i < ranking_array.length; i++) ranking_array[i] = (RankingEntry) rankings.get(i);
+        for (int i = 0; i < ranking_array.length; i++) ranking_array[i] = rankings.get(i);
 
         return ranking_array;
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "getTopRankings", e);
-      return new RankingEntry[0];
+      throw databaseFailure("getTopRankings", e);
     }
   }
 
@@ -411,8 +402,7 @@ public final class DBInterface {
         return result.getInt(1);
       }
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "createGame", e);
-      return -1;
+      throw databaseFailure("createGame", e);
     }
   }
 
@@ -423,7 +413,7 @@ public final class DBInterface {
       stmt.setString(2, "created");
       int result = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "initDropGames", e);
+      throw databaseFailure("initDropGames", e);
     }
   }
 
@@ -436,7 +426,7 @@ public final class DBInterface {
       stmt.setString(3, "created");
       int result = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "dropGame", e);
+      throw databaseFailure("dropGame", e);
     }
   }
 
@@ -458,29 +448,28 @@ public final class DBInterface {
     try (Connection conn = dbUtils.createDatabaseConnection();
         PreparedStatement stmt =
             conn.prepareStatement("UPDATE games SET " + participant_sql + "time_start = ?, status = ? WHERE id = ?")) {
-      int index = 1;
-      for (int i = 0; i < participants.size(); i++) {
-        Participant participant = participants.get(i);
-        String nick = "Unknown";
-        Client client = server.getClientFromID(participant.matchId());
-        if (client != null) {
-          Profile profile = client.getProfile();
-          if (profile != null) {
-            nick = profile.nick();
-          }
-        }
-        stmt.setString(index++, nick);
-        if (participant.faction() == 0) stmt.setString(index++, "N");
-        else stmt.setString(index++, "V");
+        int index = 1;
+        for (Participant participant : participants) {
+            String nick = "Unknown";
+            Client client = server.getClientFromID(participant.matchId());
+            if (client != null) {
+                Profile profile = client.getProfile();
+                if (profile != null) {
+                    nick = profile.nick();
+                }
+            }
+            stmt.setString(index++, nick);
+            if (participant.faction() == 0) stmt.setString(index++, "N");
+            else stmt.setString(index++, "V");
 
-        stmt.setInt(index++, participant.team());
-      }
+            stmt.setInt(index++, participant.team());
+        }
       stmt.setTimestamp(index++, new Timestamp(System.currentTimeMillis()));
       stmt.setString(index++, "started");
       stmt.setInt(index++, tgs.getDatabaseID());
       int result = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "startGame", e);
+      throw databaseFailure("startGame", e);
     }
   }
 
@@ -497,7 +486,7 @@ public final class DBInterface {
       stmt.setInt(4, tgs.getDatabaseID());
       int result = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "endGame", e);
+      throw databaseFailure("endGame", e);
     }
   }
 
@@ -508,7 +497,7 @@ public final class DBInterface {
       stmt.setString(1, nick);
       int row_count = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "profileOnline", e);
+      throw databaseFailure("profileOnline", e);
     }
   }
 
@@ -520,7 +509,7 @@ public final class DBInterface {
       int row_count = stmt.executeUpdate();
       assert row_count == 1 : row_count;
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "profileOffline", e);
+      throw databaseFailure("profileOffline", e);
     }
   }
 
@@ -532,7 +521,7 @@ public final class DBInterface {
       int row_count = stmt.executeUpdate();
       assert row_count == 1 : row_count + " nick = '" + nick + "' | game_id = " + game_id;
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "profileOffline", e);
+      throw databaseFailure("profileSetGame", e);
     }
   }
 
@@ -541,7 +530,7 @@ public final class DBInterface {
         PreparedStatement stmt = conn.prepareStatement("DELETE FROM online_profiles")) {
       int row_count = stmt.executeUpdate();
     } catch (SQLException e) {
-      MatchmakingServer.getLogger().throwing(DBInterface.class.getName(), "clearOnlineProfiles", e);
+      throw databaseFailure("clearOnlineProfiles", e);
     }
   }
 }

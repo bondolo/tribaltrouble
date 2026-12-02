@@ -181,6 +181,36 @@ final class DBInterfaceTest {
   }
 
   @Test
+  void databaseErrorsPropagateInsteadOfLookingLikeMissingData() throws SQLException {
+    try (Connection conn = dbUtils.createDatabaseConnection();
+        Statement stmt = conn.createStatement()) {
+      stmt.execute("DROP TABLE profiles");
+      stmt.execute("DROP TABLE games");
+      stmt.execute("DROP TABLE online_profiles");
+    }
+
+    assertThrows(IllegalStateException.class, () -> database.getProfile("unknown", "Unknown", 1116));
+    assertThrows(IllegalStateException.class, () -> database.getTopRankings(50));
+    assertThrows(IllegalStateException.class, () -> database.increaseWins("Unknown"));
+    assertThrows(IllegalStateException.class, () -> database.profileOnline("Unknown"));
+
+    Game game =
+        new Game(
+            "Test Game",
+            MapSize.MEDIUM,
+            Terrain.NATIVE,
+            (byte) 5,
+            (byte) 5,
+            (byte) 5,
+            false,
+            GameSpeed.NORMAL,
+            "MM-CODE",
+            0.5f,
+            250);
+    assertThrows(IllegalStateException.class, () -> database.createGame(game, "Host"));
+  }
+
+  @Test
   void profileLifecycleAndStats() throws SQLException {
     Login login = new Login("eve", "password123");
     LoginDetails details = new LoginDetails("eve@example.com");
@@ -226,7 +256,7 @@ final class DBInterfaceTest {
               + "BEGIN SELECT RAISE(ABORT, 'archive rejected'); END");
     }
 
-    database.deleteProfile("frank", "FrankHero");
+    assertThrows(IllegalStateException.class, () -> database.deleteProfile("frank", "FrankHero"));
 
     assertTrue(database.nickExists("FrankHero"));
     assertNotNull(database.getProfile("frank", "FrankHero", 1116));
