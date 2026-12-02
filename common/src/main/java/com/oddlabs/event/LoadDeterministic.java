@@ -23,20 +23,39 @@ public final class LoadDeterministic extends Deterministic {
   private int total_bytes_read;
   private int num_defaults = MIN_DEFAULTS;
 
-  public LoadDeterministic(Path logging_file, boolean zipped) {
+  public LoadDeterministic(Path logging_file, boolean zipped) throws IOException {
+    buffer = ByteBuffer.allocateDirect(BUFFER_SIZE);
+    buffer.limit(0);
+    channel = openChannel(logging_file, zipped);
     try {
-      buffer = ByteBuffer.allocateDirect(BUFFER_SIZE);
-      buffer.limit(0);
-      channel =
-          zipped
-              ? Channels.newChannel(new GZIPInputStream(Files.newInputStream(logging_file)))
-              : Files.newByteChannel(logging_file);
       IO.println("Reading log from " + logging_file);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      isDefault(0);
+      getDefaults();
+    } catch (Throwable t) {
+      try {
+        channel.close();
+      } catch (IOException closeError) {
+        t.addSuppressed(closeError);
+      }
+      throw t;
     }
-    isDefault(0);
-    getDefaults();
+  }
+
+  private static ReadableByteChannel openChannel(Path logging_file, boolean zipped) throws IOException {
+    if (!zipped) {
+      return Files.newByteChannel(logging_file);
+    }
+    InputStream raw = Files.newInputStream(logging_file);
+    try {
+      return Channels.newChannel(new GZIPInputStream(raw));
+    } catch (Throwable t) {
+      try {
+        raw.close();
+      } catch (IOException closeError) {
+        t.addSuppressed(closeError);
+      }
+      throw t;
+    }
   }
 
   @Override
@@ -45,13 +64,8 @@ public final class LoadDeterministic extends Deterministic {
   }
 
   @Override
-  public void endLog() {
-    //		assert isEndOfLog();
-    try {
-      channel.close();
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+  public void endLog() throws IOException {
+    channel.close();
   }
 
   private boolean isDefault(int num_bytes) {

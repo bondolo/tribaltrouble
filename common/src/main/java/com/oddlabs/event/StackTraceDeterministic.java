@@ -1,9 +1,11 @@
 package com.oddlabs.event;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import org.jspecify.annotations.Nullable;
 
+/// Wraps a deterministic stream with per-event caller stack hashes to detect divergence.
 public final class StackTraceDeterministic extends Deterministic {
   private final Deterministic deterministic;
   private final Deterministic stack_deterministic;
@@ -19,9 +21,25 @@ public final class StackTraceDeterministic extends Deterministic {
   }
 
   @Override
-  public void endLog() {
-    deterministic.endLog();
-    stack_deterministic.endLog();
+  public void endLog() throws IOException {
+    IOException failure = null;
+    try {
+      deterministic.endLog();
+    } catch (IOException e) {
+      failure = e;
+    }
+    try {
+      stack_deterministic.endLog();
+    } catch (IOException e) {
+      if (failure == null) {
+        failure = e;
+      } else {
+        failure.addSuppressed(e);
+      }
+    }
+    if (failure != null) {
+      throw failure;
+    }
   }
 
   private void logTrace() {

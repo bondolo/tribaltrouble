@@ -3,6 +3,7 @@ package com.oddlabs.tt.engine.image;
 import com.oddlabs.procedural.Channel;
 import com.oddlabs.procedural.Layer;
 import com.oddlabs.tt.base.util.Utils;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -439,7 +440,7 @@ public abstract class GLImage {
     return new Layer(r, g, b, a);
   }
 
-  public final void saveAsPNG(String filename) {
+  public final void saveAsPNG(String filename) throws IOException {
     toLayer().saveAsPNG(filename);
   }
 

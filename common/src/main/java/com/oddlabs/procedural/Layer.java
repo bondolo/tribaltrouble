@@ -2,16 +2,12 @@ package com.oddlabs.procedural;
 
 import com.oddlabs.util.PNGWriter;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
 /// Represents a multichannel image, typically RGBA, where each channel is a 2D grid of floating-point values. This
 /// class is used for procedural image generation and manipulation.
 public final class Layer {
-  private static final Logger logger = Logger.getLogger(Layer.class.getSimpleName());
   private static final float GAMMA_EXPONENT = 2.2f;
   private static final float INV_GAMMA_EXPONENT = 1f / GAMMA_EXPONENT;
 
@@ -110,14 +106,8 @@ public final class Layer {
     return byte_pixel_data;
   }
 
-  public void saveAsPNG(String filename) {
-    Path file = Path.of(filename + ".png");
-    try {
-      saveAsPNG(file);
-    } catch (IOException ioe) {
-      logger.log(Level.SEVERE, "Failed writing image to " + file, ioe);
-      throw new UncheckedIOException(ioe);
-    }
+  public void saveAsPNG(String filename) throws IOException {
+    saveAsPNG(Path.of(filename + ".png"));
   }
 
   public void saveAsPNG(Path file) throws IOException {

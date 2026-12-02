@@ -19,6 +19,7 @@ import java.awt.image.Raster;
 import java.awt.image.WritableRaster;
 import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -309,7 +310,8 @@ public final class FontRenderer {
       List<String> graphemes,
       boolean saveFontInfo,
       int x_border,
-      int y_border) {
+      int y_border)
+      throws IOException {
     BufferedImage image = createSrgbAbgrImage(image_width, image_height);
     Graphics2D g2d = (Graphics2D) image.getGraphics();
     g2d.setFont(src_font);

@@ -2,6 +2,7 @@ package com.oddlabs.tt.procedural.erosion;
 
 import com.oddlabs.procedural.Channel;
 import com.oddlabs.tt.procedural.landscape.Analyzer;
+import java.io.IOException;
 
 /// Thermal weathering and talus angle slippage erosion for terrain heightmaps.
 public final class ErosionThermal {
@@ -15,7 +16,7 @@ public final class ErosionThermal {
   private static Channel height_d;
   private static Channel old;
 
-  public static Channel erodeReference(Channel channel, int iterations) {
+  public static Channel erodeReference(Channel channel, int iterations) throws IOException {
     height = channel;
     height_d = new Channel(channel.width, channel.height);
     float talus = 4f / channel.width;
@@ -117,7 +118,7 @@ public final class ErosionThermal {
     return channel;
   }
 
-  public static Channel erodeFast(Channel channel, int iterations) {
+  public static Channel erodeFast(Channel channel, int iterations) throws IOException {
     height = channel;
     float talus = 3.75f / channel.width;
     long start = System.currentTimeMillis();
@@ -201,7 +202,7 @@ public final class ErosionThermal {
     return channel;
   }
 
-  public static Channel erodeFast2(Channel channel, int iterations) {
+  public static Channel erodeFast2(Channel channel, int iterations) throws IOException {
     height = channel;
     float talus = 12f / channel.width;
     long start = System.currentTimeMillis();
@@ -255,7 +256,7 @@ public final class ErosionThermal {
     return channel;
   }
 
-  public static Channel erodeFast3(Channel channel, int iterations) {
+  public static Channel erodeFast3(Channel channel, int iterations) throws IOException {
     height = channel;
     float talus = 16f / channel.width;
     long start = System.currentTimeMillis();
@@ -309,7 +310,7 @@ public final class ErosionThermal {
     return channel;
   }
 
-  private static void save(int i) {
+  private static void save(int i) throws IOException {
     IO.println("height " + i + " checksum: " + height.sum());
     if (i < 10) {
       height.toLayer().saveAsPNG("height00" + i);

@@ -3,6 +3,7 @@ package com.oddlabs.tt.engine.util;
 import com.oddlabs.tt.engine.image.GLImage;
 import com.oddlabs.tt.engine.image.GLIntImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.logging.Logger;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryStack;
 
+/// OpenGL error checking, screenshot capture, and texture export utilities.
 public final class GLUtils {
   private static final boolean DEBUG = Boolean.getBoolean("com.oddlabs.tt.developer");
   private static final Logger logger = Logger.getLogger(GLUtils.class.getSimpleName());
@@ -55,7 +57,7 @@ public final class GLUtils {
     return filename;
   }
 
-  public static void saveTexture(int mipmap_level, String filename) {
+  public static void saveTexture(int mipmap_level, String filename) throws IOException {
     try (MemoryStack stack = MemoryStack.stackPush()) {
       IntBuffer int_buf = stack.mallocInt(16);
       GL11.glGetTexLevelParameteriv(GL11.GL_TEXTURE_2D, mipmap_level, GL11.GL_TEXTURE_WIDTH, int_buf);
@@ -65,7 +67,6 @@ public final class GLUtils {
       GLImage pixel_data = new GLIntImage(width, height, GL11.GL_RGBA);
       GL11.glGetTexImage(
           GL11.GL_TEXTURE_2D, mipmap_level, pixel_data.getGLFormat(), pixel_data.getGLType(), pixel_data.getPixels());
-      //		swizzleColors(pixel_data.getPixels());
       com.oddlabs.util.Utils.flip(pixel_data.getPixels(), width * 4, height);
       pixel_data.saveAsPNG(filename);
     }

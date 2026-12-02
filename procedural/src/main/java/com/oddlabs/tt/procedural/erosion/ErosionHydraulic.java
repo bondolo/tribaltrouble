@@ -2,6 +2,7 @@ package com.oddlabs.tt.procedural.erosion;
 
 import com.oddlabs.procedural.Channel;
 import com.oddlabs.tt.procedural.landscape.Analyzer;
+import java.io.IOException;
 
 /// Hydraulic simulation and water droplet erosion for terrain heightmaps.
 public final class ErosionHydraulic {
@@ -25,7 +26,7 @@ public final class ErosionHydraulic {
   private static Channel deposition;
   private static Channel old;
 
-  public static Channel erodeReference(Channel channel, int iterations) {
+  public static Channel erodeReference(Channel channel, int iterations) throws IOException {
     height = channel;
     height_d = new Channel(height.width, height.height);
     water = new Channel(height.width, height.height);
@@ -246,7 +247,7 @@ public final class ErosionHydraulic {
     height.channelAdd(deposition);
   }
 
-  private static void save(int i) {
+  private static void save(int i) throws IOException {
     if (i % 10 == 0) {
       IO.println("height   " + i + " checksum: " + height.sum());
       IO.println("water    " + i + " checksum: " + water.sum());
@@ -281,7 +282,7 @@ public final class ErosionHydraulic {
     old = height.copy();
   }
 
-  public static Channel erodeFast(Channel channel, int iterations) {
+  public static Channel erodeFast(Channel channel, int iterations) throws IOException {
     height = channel;
     water = new Channel(channel.width, channel.height);
     deposition = new Channel(channel.width, channel.height);

@@ -1,9 +1,11 @@
 package com.oddlabs.event;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import org.jspecify.annotations.Nullable;
 
+/// Records or replays deterministic event streams for lockstep execution and debugging.
 public abstract class Deterministic {
   protected static final int BUFFER_SIZE = 4096;
   protected static final int DEFAULTS_SIZE = 2;
@@ -78,7 +80,7 @@ public abstract class Deterministic {
 
   protected abstract void logBuffer(ByteBuffer o);
 
-  public abstract void endLog();
+  public abstract void endLog() throws IOException;
 
   public abstract boolean isPlayback();
 
@@ -93,19 +95,16 @@ public abstract class Deterministic {
   public final void checkpoint(long value) {
     long logged_value = log(value);
     assert logged_value == value : logged_value + " != " + value;
-    //	assert logged_value == value: "0x" + Long.toHexString(logged_value) + " != 0x" + Long.toHexString(value);
   }
 
   public final void checkpoint(boolean value) {
     boolean logged_value = log(value);
     assert logged_value == value : logged_value + " != " + value;
-    //	assert logged_value == value: "0x" + Long.toHexString(logged_value) + " != 0x" + Long.toHexString(value);
   }
 
   public final void checkpoint(float value) {
     float logged_value = log(value);
     assert logged_value == value : logged_value + " != " + value;
-    //	assert logged_value == value: "0x" + Long.toHexString(logged_value) + " != 0x" + Long.toHexString(value);
   }
 
   protected static int getTraceId() {

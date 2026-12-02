@@ -12,11 +12,15 @@ import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.util.Color;
+import java.io.IOException;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /// Generates procedural texture splatting layers, normal maps, and blend definitions for landscape rendering.
 final class LandscapeVisualGenerator {
+  private static final Logger logger = Logger.getLogger(LandscapeVisualGenerator.class.getName());
   private static final boolean DEBUG = false;
   private static final int STRUCTURE_SIZE = 256;
   static final int DETAIL_SIZE = 256;
@@ -263,7 +267,7 @@ final class LandscapeVisualGenerator {
             empty.copy().fill(NATIVE_SAND_COLOR.b()));
     Channel bump = sand_bump1.channelAdd(sand_bump2);
     sand.bump(bump, size / 1024f, 0f, 0.1f, 1f, 1f, 1f, 0f, 0f, 0f);
-    if (DEBUG) sand.saveAsPNG("structure_sand");
+    if (DEBUG) debugSavePNG(sand, "structure_sand");
 
     return new StructureLayers(toLayerWithAlpha(sand, 1.0f), toNormalMapWithSpecular(bump, 0.3f, 0.15f, size));
   }
@@ -279,7 +283,7 @@ final class LandscapeVisualGenerator {
             empty.copy().fill(VIKING_GRAVEL_COLOR.b()));
     Channel bump = gravel_bump1.channelAdd(gravel_bump2);
     gravel.bump(bump, size / 1024f, 0f, 0.1f, 1f, 1f, 1f, 0f, 0f, 0f);
-    if (DEBUG) gravel.saveAsPNG("structure_gravel");
+    if (DEBUG) debugSavePNG(gravel, "structure_gravel");
 
     return new StructureLayers(toLayerWithAlpha(gravel, 1.0f), toNormalMapWithSpecular(bump, 0.6f, 0.1f, size));
   }
@@ -297,7 +301,7 @@ final class LandscapeVisualGenerator {
     Channel dirt_bump = dirt_bump1.channelAdd(dirt_bump2).channelAdd(dirt_bump3);
     dirt_bump.perturb(noise8, 0.05f);
     dirt.bump(dirt_bump, size / 128f, 0f, 0.5f, 1f, 1f, 1f, 0f, 0f, 0f);
-    if (DEBUG) dirt.saveAsPNG("structure_dirt");
+    if (DEBUG) debugSavePNG(dirt, "structure_dirt");
 
     return new StructureLayers(toLayerWithAlpha(dirt, 1.0f), toNormalMapWithSpecular(dirt_bump, 0.6f, 0.1f, size));
   }
@@ -315,7 +319,7 @@ final class LandscapeVisualGenerator {
     Channel soil_bump = soil_bump1.channelAdd(soil_bump2).channelAdd(soil_bump3);
     soil_bump.perturb(noise8, 0.05f);
     soil.bump(soil_bump, size / 128f, 0f, 0.5f, 1f, 1f, 1f, 0f, 0f, 0f);
-    if (DEBUG) soil.saveAsPNG("structure_soil");
+    if (DEBUG) debugSavePNG(soil, "structure_soil");
 
     return new StructureLayers(toLayerWithAlpha(soil, 1.0f), toNormalMapWithSpecular(soil_bump, 1.5f, 0.1f, size));
   }
@@ -328,7 +332,7 @@ final class LandscapeVisualGenerator {
             empty.copy().fill(grassColor.r()), empty.copy().fill(grassColor.g()), empty.copy().fill(grassColor.b()));
     grass.r.channelAdd(noise8.brightness(0.20f));
     grass.bump(grass_bump, size / 256f, 0f, 0.6f, 1f, 1f, 1f, 0f, 0f, 0f);
-    if (DEBUG) grass.saveAsPNG("structure_grass");
+    if (DEBUG) debugSavePNG(grass, "structure_grass");
 
     return new StructureLayers(toLayerWithAlpha(grass, 1.0f), getFlatNormal(size));
   }
@@ -341,7 +345,7 @@ final class LandscapeVisualGenerator {
     Channel rubble_bump = rubble_bump1.channelAdd(rubble_bump2).channelAdd(rubble_bump3).dynamicRange();
     rubble_bump.perturb(noise8, 0.1f);
     rubble.multiply(.9f).bump(rubble_bump, size / 128f, 0f, 0f, 1f, 1f, 1f, 0f, 0f, 0f);
-    if (DEBUG) rubble.saveAsPNG("structure_rubble");
+    if (DEBUG) debugSavePNG(rubble, "structure_rubble");
 
     return new StructureLayers(toLayerWithAlpha(rubble, 1.0f), toNormalMapWithSpecular(rubble_bump, 1.5f, 0.35f, size));
   }
@@ -370,7 +374,7 @@ final class LandscapeVisualGenerator {
     rock.layerBlend(grass.multiply(0.5f), noise8.rotate(90).multiply(0.5f)); // grass tint
     rock.bump(rock_bump, size / 192f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f);
     rock.gamma2().multiply(0.9f);
-    if (DEBUG) rock.saveAsPNG("structure_rock");
+    if (DEBUG) debugSavePNG(rock, "structure_rock");
 
     return new StructureLayers(toLayerWithAlpha(rock, 1.0f), toNormalMapWithSpecular(rock_bump, 2.5f, 0.35f, size));
   }
@@ -399,7 +403,7 @@ final class LandscapeVisualGenerator {
     cliff.layerBlend(grass, noise8.rotate(90).multiply(0.75f));
     cliff.bump(cliff_bump, size / 192f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f);
     cliff.gamma2().multiply(0.9f);
-    if (DEBUG) cliff.saveAsPNG("structure_cliff");
+    if (DEBUG) debugSavePNG(cliff, "structure_cliff");
 
     return new StructureLayers(toLayerWithAlpha(cliff, 1.0f), toNormalMapWithSpecular(cliff_bump, 2.5f, 0.35f, size));
   }
@@ -415,7 +419,7 @@ final class LandscapeVisualGenerator {
             empty.copy().fill(VIKING_SNOW_COLOR.b()));
     Channel bump = snow_bump1.channelAdd(snow_bump2);
     snow.bump(bump, size / 1024f, 0f, 0.1f, 1f, 1f, 1f, 0f, 0f, 0f);
-    if (DEBUG) snow.saveAsPNG("structure_snow");
+    if (DEBUG) debugSavePNG(snow, "structure_snow");
 
     return new StructureLayers(toLayerWithAlpha(snow, 0.05f), toNormalMapWithSpecular(bump, 0.2f, 0.8f, size));
   }
@@ -443,7 +447,7 @@ final class LandscapeVisualGenerator {
     detail_grey.bump(detail_noise, size / 64f, 0f, 0f, 1f, 0f).dynamicRange();
     Channel detail_alpha = new Channel(size, size).fill(detail_alpha_value);
     Layer detail = new Layer(detail_grey, detail_grey, detail_grey, detail_alpha);
-    if (DEBUG) detail.saveAsPNG("structure_detail");
+    if (DEBUG) debugSavePNG(detail, "structure_detail");
     return new StructureLayers(detail, getFlatNormal(size));
   }
 
@@ -478,14 +482,14 @@ final class LandscapeVisualGenerator {
     switch (terrain) {
       case NATIVE -> {
         alpha0 = generateDirtAlpha(height, relheight);
-        if (DEBUG) alpha0.toLayer().saveAsPNG("alpha_dirt");
+        if (DEBUG) debugSavePNG(alpha0.toLayer(), "alpha_dirt");
         alpha1 = generateRubbleAlpha(height, slope, relheight, buildThreshold, accessThreshold);
-        if (DEBUG) alpha1.toLayer().saveAsPNG("alpha_rubble");
+        if (DEBUG) debugSavePNG(alpha1.toLayer(), "alpha_rubble");
         alpha2 = generateRockAlpha(slope, accessThreshold);
-        if (DEBUG) alpha2.toLayer().saveAsPNG("alpha_rock");
+        if (DEBUG) debugSavePNG(alpha2.toLayer(), "alpha_rock");
         alpha3 =
             generateGrassAlpha(unitGridsPerWorld, seed, height, slope, relheight, vegetationAmount, accessThreshold);
-        if (DEBUG) alpha3.toLayer().saveAsPNG("alpha_grass");
+        if (DEBUG) debugSavePNG(alpha3.toLayer(), "alpha_grass");
         alphaMaps[0] = alpha0;
         alphaMaps[1] = alpha1;
         alphaMaps[2] = alpha2;
@@ -493,14 +497,14 @@ final class LandscapeVisualGenerator {
       }
       case VIKING -> {
         alpha0 = generateSoilAlpha(height, relheight);
-        if (DEBUG) alpha0.toLayer().saveAsPNG("alpha_soil");
+        if (DEBUG) debugSavePNG(alpha0.toLayer(), "alpha_soil");
         alpha1 = generateCliffAlpha(slope, accessThreshold);
-        if (DEBUG) alpha1.toLayer().saveAsPNG("alpha_cliff");
+        if (DEBUG) debugSavePNG(alpha1.toLayer(), "alpha_cliff");
         alpha2 =
             generateGrassAlpha(unitGridsPerWorld, seed, height, slope, relheight, vegetationAmount, accessThreshold);
-        if (DEBUG) alpha2.toLayer().saveAsPNG("alpha_grass");
+        if (DEBUG) debugSavePNG(alpha2.toLayer(), "alpha_grass");
         alpha3 = generateSnowAlpha(height, alpha1.copy());
-        if (DEBUG) alpha3.toLayer().saveAsPNG("alpha_snow");
+        if (DEBUG) debugSavePNG(alpha3.toLayer(), "alpha_snow");
         alphaMaps[0] = alpha0;
         alphaMaps[1] = alpha1;
         alphaMaps[2] = alpha2;
@@ -509,7 +513,7 @@ final class LandscapeVisualGenerator {
     }
 
     Channel seabottomAlpha = generateSeabottomAlpha(terrain, height);
-    if (DEBUG) seabottomAlpha.toLayer().saveAsPNG("alpha_seabottom");
+    if (DEBUG) debugSavePNG(seabottomAlpha.toLayer(), "alpha_seabottom");
 
     // Generate shadow and highlight alpha
     Channel shadow = new Channel(unitGridsPerWorld, unitGridsPerWorld);
@@ -567,10 +571,18 @@ final class LandscapeVisualGenerator {
       }
     }
     shadow.channelBrightest(shadowcast.smooth(1).brightness(0.67f));
-    if (DEBUG) shadow.toLayer().saveAsPNG("alpha_shadow");
+    if (DEBUG) debugSavePNG(shadow.toLayer(), "alpha_shadow");
     alphaMaps[4] = highlight;
     alphaMaps[5] = shadow;
     alphaMaps[6] = seabottomAlpha;
+  }
+
+  private static void debugSavePNG(Layer layer, String name) {
+    try {
+      layer.saveAsPNG(name);
+    } catch (IOException e) {
+      logger.log(Level.WARNING, "Failed to write debug PNG " + name, e);
+    }
   }
 
   private static Channel generateDirtAlpha(Channel height, Channel relheight) {

@@ -1,6 +1,7 @@
 package com.oddlabs.tt.procedural.landscape;
 
 import com.oddlabs.procedural.Channel;
+import com.oddlabs.procedural.Layer;
 import com.oddlabs.procedural.Tools;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.base.model.Terrain;
@@ -19,14 +20,18 @@ import com.oddlabs.tt.simulation.landscape.SupplyPlacement;
 import com.oddlabs.tt.simulation.landscape.TreePlacement;
 import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.util.Utils;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.IntStream;
 
 /// Procedurally generates and manages terrain elevation, flora, and resource placements.
 public final class ProceduralLandscape implements Landscape {
+  private static final Logger logger = Logger.getLogger(ProceduralLandscape.class.getName());
   private static final boolean DEBUG = false;
   private static final int VEGETATION_NOISE_SEED = 1;
 
@@ -50,6 +55,14 @@ public final class ProceduralLandscape implements Landscape {
       float accessThreshold,
       float buildThreshold,
       Random random) {}
+
+  private static void debugSavePNG(Layer layer, String name) {
+    try {
+      layer.saveAsPNG(name);
+    } catch (IOException e) {
+      logger.log(Level.WARNING, "Failed to write debug PNG " + name, e);
+    }
+  }
 
   private record TerrainData(
       Channel height, Channel slope, Channel relheight, Channel access, byte[][] build, boolean[][] accessGrid) {}
@@ -177,7 +190,7 @@ public final class ProceduralLandscape implements Landscape {
     this.build = terrainData.build();
     this.access_grid = terrainData.accessGrid();
 
-    if (DEBUG) heightMap.toLayer().saveAsPNG("height");
+    if (DEBUG) debugSavePNG(heightMap.toLayer(), "height");
     ProgressListener.progress();
     Channel grass_alpha =
         generateGrassAlpha(
@@ -206,7 +219,7 @@ public final class ProceduralLandscape implements Landscape {
     }
     this.height = heightMap.getPixels();
 
-    if (DEBUG) access.toLayer().saveAsPNG("access_connected");
+    if (DEBUG) debugSavePNG(access.toLayer(), "access_connected");
   }
 
   // ***********
@@ -252,13 +265,13 @@ public final class ProceduralLandscape implements Landscape {
     }
 
     Channel slope = heightMap.copy().lineart();
-    if (DEBUG) slope.copy().dynamicRange().toLayer().saveAsPNG("slope");
+    if (DEBUG) debugSavePNG(slope.copy().dynamicRange().toLayer(), "slope");
     Channel relheight = heightMap.copy().relativeIntensityNormalized(Math.max(1, unit_grids_per_world >> 5));
-    if (DEBUG) relheight.toLayer().saveAsPNG("relheight");
+    if (DEBUG) debugSavePNG(relheight.toLayer(), "relheight");
     Channel access =
         generateThresholdMap(heightMap, slope, ctx.accessThreshold, unit_grids_per_world).largestConnected(1f);
     boolean[][] accessGrid = createAccessGrid(access);
-    if (DEBUG) access.toLayer().saveAsPNG("access");
+    if (DEBUG) debugSavePNG(access.toLayer(), "access");
     byte[][] buildGrid =
         generateBuildMap(
             generateThresholdMap(heightMap, slope, ctx.buildThreshold, unit_grids_per_world).channelMultiply(access));
@@ -322,13 +335,13 @@ public final class ProceduralLandscape implements Landscape {
     }
 
     slope = heightMap.copy().lineart();
-    if (DEBUG) slope.copy().dynamicRange().toLayer().saveAsPNG("slope");
+    if (DEBUG) debugSavePNG(slope.copy().dynamicRange().toLayer(), "slope");
     Channel relheight = heightMap.copy().relativeIntensityNormalized(Math.max(1, unit_grids_per_world >> 5));
-    if (DEBUG) relheight.toLayer().saveAsPNG("relheight");
+    if (DEBUG) debugSavePNG(relheight.toLayer(), "relheight");
     Channel access =
         generateThresholdMap(heightMap, slope, ctx.accessThreshold, unit_grids_per_world).largestConnected(1f);
     boolean[][] accessGrid = createAccessGrid(access);
-    if (DEBUG) access.toLayer().saveAsPNG("access");
+    if (DEBUG) debugSavePNG(access.toLayer(), "access");
     byte[][] buildGrid =
         generateBuildMap(
             generateThresholdMap(heightMap, slope, ctx.buildThreshold, unit_grids_per_world).channelMultiply(access));
@@ -391,7 +404,7 @@ public final class ProceduralLandscape implements Landscape {
 
   // generate build map
   private static byte[][] generateBuildMap(Channel thresholdmap) {
-    if (DEBUG) thresholdmap.toLayer().saveAsPNG("build_tresholdmap");
+    if (DEBUG) debugSavePNG(thresholdmap.toLayer(), "build_tresholdmap");
     int size = thresholdmap.getWidth();
     boolean[][] build_grid = new boolean[size][size];
     for (int y = 0; y < size; y++) {
@@ -501,8 +514,8 @@ public final class ProceduralLandscape implements Landscape {
       }
     }
 
-    if (DEBUG) tree_channel.toLayer().saveAsPNG("supplies_trees");
-    if (DEBUG) palmtree_channel.toLayer().saveAsPNG("supplies_palmtrees");
+    if (DEBUG) debugSavePNG(tree_channel.toLayer(), "supplies_trees");
+    if (DEBUG) debugSavePNG(palmtree_channel.toLayer(), "supplies_palmtrees");
     ProgressListener.progress(1 / 14f);
 
     // generate rock and iron supplies map
@@ -519,8 +532,8 @@ public final class ProceduralLandscape implements Landscape {
     }
 
     Channel iron_channel = rock_channel.copy().rotate(90).flipV();
-    if (DEBUG) rock_channel.toLayer().saveAsPNG("supplies_rocks");
-    if (DEBUG) iron_channel.toLayer().saveAsPNG("supplies_iron");
+    if (DEBUG) debugSavePNG(rock_channel.toLayer(), "supplies_rocks");
+    if (DEBUG) debugSavePNG(iron_channel.toLayer(), "supplies_iron");
 
     Channel supplies = access.copy();
     float accessible = supplies.sum();
@@ -530,24 +543,24 @@ public final class ProceduralLandscape implements Landscape {
         placeSupplies(
             tree_channel, supplies, 64, (int) (ctx.vegetationAmount * ctx.maxTrees * (accessible / ctx.area)));
     access.channelSubtract(placedTrees);
-    if (DEBUG) placedTrees.toLayer().saveAsPNG("supplies_trees_placed");
+    if (DEBUG) debugSavePNG(placedTrees.toLayer(), "supplies_trees_placed");
 
     // place palmtrees
     Channel placedPalmtrees =
         placeSupplies(
             palmtree_channel, supplies, 64, (int) (ctx.vegetationAmount * ctx.maxPalmtrees * (accessible / ctx.area)));
     access.channelSubtract(placedPalmtrees);
-    if (DEBUG) placedPalmtrees.toLayer().saveAsPNG("supplies_palmtrees_placed");
+    if (DEBUG) debugSavePNG(placedPalmtrees.toLayer(), "supplies_palmtrees_placed");
 
     // place rock
     Channel placedRock = placeSupplies(rock_channel, supplies, 64, (int) (ctx.suppliesAmount * ctx.maxRock));
     access.channelSubtract(placedRock);
-    if (DEBUG) placedRock.toLayer().saveAsPNG("supplies_rock_placed");
+    if (DEBUG) debugSavePNG(placedRock.toLayer(), "supplies_rock_placed");
 
     // place iron
     Channel placedIron = placeSupplies(iron_channel, supplies, 64, (int) (ctx.suppliesAmount * ctx.maxIron));
     access.channelSubtract(placedIron);
-    if (DEBUG) placedIron.toLayer().saveAsPNG("supplies_iron_placed");
+    if (DEBUG) debugSavePNG(placedIron.toLayer(), "supplies_iron_placed");
 
     if (DEBUG) {
       IO.println("Number of trees placed: " + placedTrees.count(1f));
@@ -697,8 +710,8 @@ public final class ProceduralLandscape implements Landscape {
         if (DEBUG && buildmap_debug != null) buildmap_debug.putPixel(x, y, .2f * build[y][x]);
       }
     }
-    if (DEBUG) buildmap.toLayer().saveAsPNG("buildmap");
-    if (DEBUG && buildmap_debug != null) buildmap_debug.toLayer().saveAsPNG("buildmap_debug");
+    if (DEBUG) debugSavePNG(buildmap.toLayer(), "buildmap");
+    if (DEBUG && buildmap_debug != null) debugSavePNG(buildmap_debug.toLayer(), "buildmap_debug");
     // find initial starting locations
     List<List<SpawnLocation>> playerLocations = new ArrayList<>(ctx.numPlayers);
     int[][] supplyLocations = new int[ctx.numPlayers][2];

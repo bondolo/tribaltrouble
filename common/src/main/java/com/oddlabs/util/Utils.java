@@ -14,10 +14,12 @@ import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
+/// Provides shared network, serialization, power-of-two, resource, and image-buffer utilities.
 public final class Utils {
   private static final Logger logger = Logger.getLogger(Utils.class.getSimpleName());
 
@@ -32,7 +34,8 @@ public final class Utils {
     try {
       return tryGetLoopbackAddress();
     } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      logger.log(Level.WARNING, "Failed to enumerate loopback network interfaces; falling back to default", e);
+      return InetAddress.getLoopbackAddress();
     }
   }
 

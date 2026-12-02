@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.io.Serializable;
-import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,11 +67,9 @@ public final class FontInfo implements Serializable {
     return max_descension;
   }
 
-  public void saveToFile(Path file_name) {
+  public void saveToFile(Path file_name) throws IOException {
     try (ObjectOutputStream os = new ObjectOutputStream(new BufferedOutputStream(Files.newOutputStream(file_name)))) {
       os.writeObject(this);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
     }
   }
 

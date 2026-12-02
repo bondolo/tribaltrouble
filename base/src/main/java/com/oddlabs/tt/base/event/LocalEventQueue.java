@@ -5,6 +5,7 @@ import com.oddlabs.event.LoadDeterministic;
 import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.event.SaveDeterministic;
 import com.oddlabs.tt.base.animation.AnimationManager;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.logging.Logger;
 
@@ -26,28 +27,21 @@ public final class LocalEventQueue implements AutoCloseable {
     return high_precision_manager.getTick() * AnimationManager.ANIMATION_MILLISECONDS_PER_PRECISION_TICK;
   }
 
-  public void setEventsLogged(Path log_file) {
+  public void setEventsLogged(Path log_file) throws IOException {
     assert deterministic instanceof NotDeterministic;
     this.deterministic = new SaveDeterministic(log_file);
   }
 
   @Override
-  public void close() {
+  public void close() throws IOException {
     logger.info("LocalEventQueue disposing...");
     logger.info("Ending deterministic log...");
     deterministic.endLog();
     logger.info("LocalEventQueue disposed.");
   }
 
-  // public static Deterministic stack_deterministic;
-  public void loadEvents(Path log_file, boolean zipped) {
+  public void loadEvents(Path log_file, boolean zipped) throws IOException {
     this.deterministic = new LoadDeterministic(log_file, zipped);
-    /*		File stack_file = new File("stack.log");
-    if (stack_file.exists())
-    	stack_deterministic = new LoadDeterministic(stack_file, false);
-    else
-    	stack_deterministic = new SaveDeterministic(stack_file);
-    this.deterministic = new StackTraceDeterministic(deterministic, stack_deterministic);*/
   }
 
   public AnimationManager getHighPrecisionManager() {

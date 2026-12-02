@@ -27,14 +27,10 @@ public final class SaveDeterministic extends Deterministic {
   private int total_bytes_written;
   private short num_defaults = MIN_DEFAULTS;
 
-  public SaveDeterministic(Path logging_file) {
-    try {
-      buffer = ByteBuffer.allocateDirect(BUFFER_SIZE);
-      channel = Files.newByteChannel(logging_file, EnumSet.of(CREATE, TRUNCATE_EXISTING, WRITE));
-      IO.println("Logging to " + logging_file);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+  public SaveDeterministic(Path logging_file) throws IOException {
+    buffer = ByteBuffer.allocateDirect(BUFFER_SIZE);
+    channel = Files.newByteChannel(logging_file, EnumSet.of(CREATE, TRUNCATE_EXISTING, WRITE));
+    IO.println("Logging to " + logging_file);
   }
 
   @Override
@@ -55,15 +51,12 @@ public final class SaveDeterministic extends Deterministic {
   }
 
   @Override
-  public void endLog() {
-    startLog(0, false);
-    try {
+  public void endLog() throws IOException {
+    try (channel) {
+      startLog(0, false);
       flushBuffer();
-      channel.close();
-      IO.println("Closed log file, bytes written: " + total_bytes_written);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
     }
+    IO.println("Closed log file, bytes written: " + total_bytes_written);
   }
 
   private boolean startLog(int num_bytes, boolean def) {
@@ -72,10 +65,7 @@ public final class SaveDeterministic extends Deterministic {
       return false;
     }
     num_bytes += DEFAULTS_SIZE;
-    //		int stack_trace_hash = getTraceId();
-    //		num_bytes += 4;
     if (num_bytes > buffer.remaining()) flushBuffer();
-    //		buffer.putInt(stack_trace_hash);
     buffer.putShort(num_defaults);
     num_defaults = MIN_DEFAULTS;
     return true;

@@ -1,11 +1,12 @@
 package com.oddlabs.tt.procedural.erosion;
 
 import com.oddlabs.procedural.Channel;
+import java.io.IOException;
 
 /// Velocity field based fluid transport erosion for terrain heightmaps.
 public final class ErosionVelocity {
 
-  public Channel velocityFieldErosion1(Channel channel, int iterations) {
+  public Channel velocityFieldErosion1(Channel channel, int iterations) throws IOException {
     float water_particle = 1f;
     float erosion_factor = 0.1f;
 
@@ -134,7 +135,7 @@ public final class ErosionVelocity {
     return channel;
   }
 
-  public Channel velocityFieldErosion2(Channel channel, int iterations) {
+  public Channel velocityFieldErosion2(Channel channel, int iterations) throws IOException {
     float erosion_factor = 0.001f;
 
     // step 0 - prepare arrays
@@ -306,7 +307,7 @@ public final class ErosionVelocity {
     return channel;
   }
 
-  public Channel velocityFieldErosion3(Channel channel, int iterations) {
+  public Channel velocityFieldErosion3(Channel channel, int iterations) throws IOException {
     int s_iters = 1;
     float erosion_factor = 0.01f;
 
@@ -471,7 +472,7 @@ public final class ErosionVelocity {
     return channel;
   }
 
-  public Channel velocityFieldErosion4(Channel channel, int iterations) {
+  public Channel velocityFieldErosion4(Channel channel, int iterations) throws IOException {
     int s_iters = 10;
     float erosion_factor = 0.01f;
 
