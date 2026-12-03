@@ -2,6 +2,7 @@ package com.oddlabs.tt.client;
 
 import com.oddlabs.event.Deterministic;
 import com.oddlabs.net.NetworkSelector;
+import com.oddlabs.net.TlsConfig;
 import com.oddlabs.tt.audio.AudioManager;
 import com.oddlabs.tt.audio.AudioProvider;
 import com.oddlabs.tt.audio.AudioSettings;
@@ -81,7 +82,9 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     this.window = window;
     this.event_queue = eventQueue;
     this.startSafeMode = startSafeMode;
-    this.network = new Network(new NetworkSelector(eventQueue.getDeterministic(), eventQueue::getMillis));
+    this.network =
+        new Network(
+            new NetworkSelector(eventQueue.getDeterministic(), eventQueue::getMillis, TlsConfig.systemDefault()));
     boolean networkAvailable;
     try {
       com.oddlabs.util.Utils.tryGetLoopbackAddress();

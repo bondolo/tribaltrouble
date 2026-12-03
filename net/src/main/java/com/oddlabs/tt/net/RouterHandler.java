@@ -7,4 +7,6 @@ interface RouterHandler {
   void handleRouterEvent(RouterEvent event);
 
   void routerFailed(Exception e);
+
+  void routerClosed();
 }

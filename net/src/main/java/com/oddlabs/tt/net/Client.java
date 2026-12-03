@@ -77,7 +77,12 @@ public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEv
         host_id != -1
             ? new TunnelledConnection<>(matchmaking_client, host_id, COMMAND_CODEC, EVENT_CODEC, this)
             : new FramedConnection<>(
-                network, new InetSocketAddress(Utils.getLoopbackAddress(), port), COMMAND_CODEC, EVENT_CODEC, this);
+                network,
+                new InetSocketAddress(Utils.getLoopbackAddress(), port),
+                COMMAND_CODEC,
+                EVENT_CODEC,
+                this,
+                null);
   }
 
   public void setConfigurationListener(ConfigurationListener listener) {

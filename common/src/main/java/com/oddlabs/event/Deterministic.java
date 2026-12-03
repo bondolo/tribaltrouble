@@ -84,6 +84,13 @@ public abstract class Deterministic {
 
   public abstract boolean isPlayback();
 
+  /// Returns whether this instance may write events to a deterministic log.
+  ///
+  /// Non-playback implementations default to recording; no-op implementations should override this method.
+  public boolean isRecording() {
+    return !isPlayback();
+  }
+
   public final void setEnabled(boolean enable) {
     this.enabled = enable;
   }

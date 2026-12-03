@@ -192,6 +192,22 @@ final class MatchmakingSession implements MessageChannelHandler<MatchmakingRespo
 
   @Override
   public void error(MessageChannel<MatchmakingResponse, MatchmakingRequest> channel, IOException e) {
+    handleDisconnect(e);
+  }
+
+  @Override
+  public void closed(MessageChannel<MatchmakingResponse, MatchmakingRequest> channel) {
+    if (closed) {
+      return;
+    }
+    try {
+      close();
+    } catch (SQLException e) {
+      handleDatabaseFailure(e, "clean connection close");
+    }
+  }
+
+  private void handleDisconnect(IOException e) {
     if (closed) {
       return;
     }

@@ -15,10 +15,14 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -70,6 +74,164 @@ final class FramedConnectionTest {
       }
     }
     assertEquals(0, buf.remaining(), "Timed out writing frame bytes");
+  }
+
+  @Test
+  void earlierHeartbeatDeadlineDoesNotDelayTlsHandshakeTimeout() throws Exception {
+    AtomicLong now = new AtomicLong();
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+      MessageChannelHandler<byte[], byte[]> noOpHandler =
+          new MessageChannelHandler<>() {
+            @Override
+            public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+
+            @Override
+            public void error(MessageChannel<byte[], byte[]> channel, IOException e) {}
+          };
+      FramedConnection<byte[], byte[]> heartbeatConnection =
+          new FramedConnection<>(network, (SelectionKey) null, RAW_CODEC, RAW_CODEC, noOpHandler);
+      network.registerForHeartbeat(heartbeatConnection);
+      AtomicReference<IOException> timeout = new AtomicReference<>();
+      AtomicReference<IOException> shutdownTimeout = new AtomicReference<>();
+      FramedConnection<byte[], byte[]> handshakingConnection =
+          new FramedConnection<>(
+              network,
+              (SelectionKey) null,
+              RAW_CODEC,
+              RAW_CODEC,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
+                  timeout.set(e);
+                }
+              });
+      network.registerForHeartbeat(handshakingConnection);
+      FramedConnection<byte[], byte[]> shuttingDownConnection =
+          new FramedConnection<>(
+              network,
+              (SelectionKey) null,
+              RAW_CODEC,
+              RAW_CODEC,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
+                  shutdownTimeout.set(e);
+                }
+              });
+      network.registerForHeartbeat(shuttingDownConnection);
+      now.set(100L);
+      network.registerForTlsHandshake(handshakingConnection);
+      now.set(200L);
+      network.registerForTlsShutdown(shuttingDownConnection);
+      now.set(100L + NetworkSelector.TLS_HANDSHAKE_TIMEOUT_MILLIS);
+
+      network.tick();
+
+      assertNotNull(timeout.get());
+      assertEquals("Connection timed out", timeout.get().getMessage());
+      assertNull(shutdownTimeout.get());
+
+      now.addAndGet(NetworkSelector.TLS_SHUTDOWN_TIMEOUT_MILLIS - NetworkSelector.TLS_HANDSHAKE_TIMEOUT_MILLIS + 100L);
+      network.tick();
+
+      assertNotNull(shutdownTimeout.get());
+      assertEquals("Connection timed out", shutdownTimeout.get().getMessage());
+    }
+  }
+
+  @Test
+  void selectorCloseWaitsForActiveCallback() throws Exception {
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConnection = new AtomicReference<>();
+      CountDownLatch callbackEntered = new CountDownLatch(1);
+      CountDownLatch releaseCallback = new CountDownLatch(1);
+      CountDownLatch closeCompleted = new CountDownLatch(1);
+      AtomicReference<Throwable> failure = new AtomicReference<>();
+      try (SocketConnectionListener listener =
+          acceptSingle(
+              network,
+              serverConnection,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {
+                  callbackEntered.countDown();
+                  try {
+                    if (!releaseCallback.await(5, TimeUnit.SECONDS)) {
+                      throw new AssertionError("Timed out waiting to release message callback");
+                    }
+                  } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(e);
+                  }
+                }
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> channel, IOException e) {}
+              })) {
+        AtomicInteger connected = new AtomicInteger();
+        FramedConnection<byte[], byte[]> client =
+            new FramedConnection<>(
+                network,
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()),
+                RAW_CODEC,
+                RAW_CODEC,
+                new MessageChannelHandler<>() {
+                  @Override
+                  public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+
+                  @Override
+                  public void connected(MessageChannel<byte[], byte[]> channel) {
+                    connected.incrementAndGet();
+                  }
+
+                  @Override
+                  public void error(MessageChannel<byte[], byte[]> channel, IOException e) {}
+                });
+        tickUntil(network, () -> connected.get() == 1 && serverConnection.get() != null);
+        client.send(new byte[] {1});
+
+        Thread ticker =
+            new Thread(() -> {
+              try {
+                while (callbackEntered.getCount() > 0) {
+                  network.tick();
+                }
+              } catch (Throwable e) {
+                failure.compareAndSet(null, e);
+              }
+            });
+        Thread closer =
+            new Thread(() -> {
+              try {
+                network.close();
+              } catch (Throwable e) {
+                failure.compareAndSet(null, e);
+              } finally {
+                closeCompleted.countDown();
+              }
+            });
+        ticker.start();
+        assertTrue(callbackEntered.await(5, TimeUnit.SECONDS), "Message callback was not entered");
+        closer.start();
+
+        boolean closedDuringCallback = closeCompleted.await(100, TimeUnit.MILLISECONDS);
+        releaseCallback.countDown();
+        ticker.join(TimeUnit.SECONDS.toMillis(5));
+        closer.join(TimeUnit.SECONDS.toMillis(5));
+
+        assertFalse(closedDuringCallback, "Selector closed during its callback");
+
+        assertFalse(ticker.isAlive(), "Selector tick did not finish");
+        assertFalse(closer.isAlive(), "Selector close did not finish");
+        assertNull(failure.get());
+      }
+    }
   }
 
   private static SocketConnectionListener acceptSingle(
@@ -151,6 +313,120 @@ final class FramedConnectionTest {
         if (serverConn.get() != null) {
           serverConn.get().close();
         }
+      }
+    }
+  }
+
+  @Test
+  void concurrentSendsAndClosesAreSerializedOnSelectorThread() throws Exception {
+    int workerCount = 4;
+    int messagesPerWorker = 128;
+    int messageCount = workerCount * messagesPerWorker;
+    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+      List<byte[]> received = new ArrayList<>();
+      AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
+      AtomicBoolean serverDisconnected = new AtomicBoolean();
+      try (SocketConnectionListener listener =
+          acceptSingle(
+              network,
+              serverConn,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {
+                  received.add(message);
+                }
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                  serverDisconnected.set(true);
+                }
+              })) {
+        AtomicInteger connected = new AtomicInteger();
+        FramedConnection<byte[], byte[]> client =
+            new FramedConnection<>(
+                network,
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getPort()),
+                RAW_CODEC,
+                RAW_CODEC,
+                new MessageChannelHandler<>() {
+                  @Override
+                  public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {}
+
+                  @Override
+                  public void connected(MessageChannel<byte[], byte[]> conn) {
+                    connected.incrementAndGet();
+                  }
+
+                  @Override
+                  public void error(MessageChannel<byte[], byte[]> conn, IOException e) {}
+                });
+        tickUntil(network, () -> connected.get() == 1 && serverConn.get() != null);
+
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicReference<Throwable> senderFailure = new AtomicReference<>();
+        List<Thread> senders = new ArrayList<>();
+        for (int worker = 0; worker < workerCount; worker++) {
+          int workerId = worker;
+          Thread sender =
+              new Thread(() -> {
+                try {
+                  start.await();
+                  for (int message = 0; message < messagesPerWorker; message++) {
+                    byte[] payload = ByteBuffer.allocate(Long.BYTES).putInt(workerId).putInt(message).array();
+                    client.send(payload);
+                  }
+                } catch (Throwable e) {
+                  senderFailure.compareAndSet(null, e);
+                }
+              });
+          senders.add(sender);
+          sender.start();
+        }
+        start.countDown();
+        for (Thread sender : senders) {
+          sender.join(TimeUnit.SECONDS.toMillis(5));
+          assertFalse(sender.isAlive(), "Sender thread did not finish");
+        }
+        assertNull(senderFailure.get());
+
+        tickUntil(network, () -> received.size() == messageCount);
+        Set<Long> expected = new HashSet<>();
+        Set<Long> actual = new HashSet<>();
+        for (int worker = 0; worker < workerCount; worker++) {
+          for (int message = 0; message < messagesPerWorker; message++) {
+            expected.add(((long) worker << Integer.SIZE) | message);
+          }
+        }
+        for (byte[] payload : received) {
+          assertEquals(Long.BYTES, payload.length);
+          assertTrue(actual.add(ByteBuffer.wrap(payload).getLong()), "Duplicate frame received");
+        }
+        assertEquals(expected, actual);
+
+        CountDownLatch closeStart = new CountDownLatch(1);
+        List<Thread> closers = new ArrayList<>();
+        for (int i = 0; i < workerCount; i++) {
+          Thread closer =
+              new Thread(() -> {
+                try {
+                  closeStart.await();
+                  client.close();
+                } catch (Throwable e) {
+                  senderFailure.compareAndSet(null, e);
+                }
+              });
+          closers.add(closer);
+          closer.start();
+        }
+        closeStart.countDown();
+        for (Thread closer : closers) {
+          closer.join(TimeUnit.SECONDS.toMillis(5));
+          assertFalse(closer.isAlive(), "Closer thread did not finish");
+        }
+        assertNull(senderFailure.get());
+        assertFalse(client.isConnected());
+        client.send(new byte[] {1});
+        tickUntil(network, serverDisconnected::get);
       }
     }
   }
@@ -308,6 +584,7 @@ final class FramedConnectionTest {
       IOException failure = new IOException("simulated failure");
       conn.dnsError(failure);
       conn.dnsError(new IOException("duplicate failure"));
+      network.tick();
 
       assertEquals(List.of(failure), delivered);
       assertFalse(conn.isConnected());
@@ -1002,6 +1279,7 @@ final class FramedConnectionTest {
         tickUntil(network, () -> clientConnected.get() && serverConn.get() != null);
 
         client.send(new byte[] {1, 2, 3});
+        network.tick();
 
         assertNotNull(clientError.get());
         assertEquals("simulated encode failure", clientError.get().getMessage());

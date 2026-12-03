@@ -2,6 +2,8 @@ package com.oddlabs.router;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,21 +14,30 @@ import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
+import com.oddlabs.net.TlsConfig;
 import com.oddlabs.net.WireFormat;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+/// Verifies [Router] handshake validation, timeout enforcement, and TLS configuration.
 @Timeout(15)
 final class RouterSessionTest {
   private static final int TRANSPORT_MAGIC = 0x54546D66; // "TTmf"
@@ -41,7 +52,7 @@ final class RouterSessionTest {
     return PAYLOAD_CODEC.decode(ByteBuffer.wrap(json.getBytes(StandardCharsets.UTF_8)));
   }
 
-  private static void tickUntil(NetworkSelector network, Router router, java.util.function.BooleanSupplier condition)
+  private static void tickUntil(NetworkSelector network, Router router, BooleanSupplier condition)
       throws IOException, InterruptedException {
     long deadline = System.nanoTime() + 5_000_000_000L;
     while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
@@ -310,6 +321,69 @@ final class RouterSessionTest {
 
       idle.close();
       loggedIn.close();
+    }
+  }
+
+  @Test
+  void loopbackRouterSupportsExplicitTlsConfig() throws Exception {
+    char[] password = "tribal-trouble-test".toCharArray();
+    KeyStore keyStore = KeyStore.getInstance("PKCS12");
+    try (InputStream input = RouterSessionTest.class.getResourceAsStream("/com/oddlabs/net/tls-test-keystore.p12")) {
+      assertNotNull(input);
+      keyStore.load(input, password);
+    }
+    KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+    keyManagerFactory.init(keyStore, password);
+    SSLContext serverContext = SSLContext.getInstance("TLS");
+    serverContext.init(keyManagerFactory.getKeyManagers(), null, new SecureRandom());
+
+    KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+    trustStore.load(null, password);
+    trustStore.setCertificateEntry("test-server", keyStore.getCertificate("tls-test"));
+    TrustManagerFactory trustManagerFactory =
+        TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    trustManagerFactory.init(trustStore);
+    SSLContext clientContext = SSLContext.getInstance("TLS");
+    clientContext.init(null, trustManagerFactory.getTrustManagers(), new SecureRandom());
+
+    InetAddress loopback = InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
+    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic());
+        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext));
+        Router router =
+            new Router(serverNetwork, loopback, 0, Logger.getAnonymousLogger(), null, TlsConfig.from(serverContext))) {
+      List<RouterEvent> events = new ArrayList<>();
+      AtomicReference<IOException> errorRef = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> client =
+          new FramedConnection<>(
+              clientNetwork,
+              new InetSocketAddress(loopback, router.getPort()),
+              PACKET_CODEC,
+              EVENT_CODEC,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<RouterPacket, RouterEvent> channel, RouterEvent message) {
+                  events.add(message);
+                }
+
+                @Override
+                public void error(MessageChannel<RouterPacket, RouterEvent> channel, IOException e) {
+                  errorRef.set(e);
+                }
+              });
+      client.send(new RouterPacket.Login(new SessionID(99L), new SessionInfo(1, 60), 0));
+
+      long deadline = System.nanoTime() + 5_000_000_000L;
+      while (events.isEmpty() && errorRef.get() == null && System.nanoTime() < deadline) {
+        clientNetwork.tick();
+        serverNetwork.tick();
+        router.process();
+        Thread.sleep(1);
+      }
+
+      assertNull(errorRef.get());
+      assertEquals(1, events.size());
+      assertInstanceOf(RouterEvent.Start.class, events.getFirst());
+      client.close();
     }
   }
 }

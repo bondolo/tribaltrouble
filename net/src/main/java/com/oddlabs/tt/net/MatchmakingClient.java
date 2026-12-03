@@ -503,6 +503,25 @@ public final class MatchmakingClient
 
   @Override
   public void error(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel, IOException e) {
+    if (isStaleChannel(channel)) {
+      return;
+    }
+    handleDisconnect();
+  }
+
+  @Override
+  public void closed(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
+    if (isStaleChannel(channel)) {
+      return;
+    }
+    handleDisconnect();
+  }
+
+  private boolean isStaleChannel(MessageChannel<MatchmakingRequest, MatchmakingResponse> callbackChannel) {
+    return state == State.NOT_CONNECTED || (this.channel != null && this.channel != callbackChannel);
+  }
+
+  private void handleDisconnect() {
     close();
     MatchmakingListener listener = network.getMatchmakingListener();
     if (listener != null) {

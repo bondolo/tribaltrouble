@@ -8,6 +8,9 @@ public interface MessageChannelHandler<OUT, IN> {
 
   default void connected(MessageChannel<OUT, IN> channel) {}
 
+  /// Called when the peer sends a TLS `close_notify` alert.
+  default void closed(MessageChannel<OUT, IN> channel) {}
+
   default void writeBufferDrained(MessageChannel<OUT, IN> channel) {}
 
   void error(MessageChannel<OUT, IN> channel, IOException e);

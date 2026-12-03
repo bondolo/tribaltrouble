@@ -127,10 +127,27 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
     return acceptFramedConnection(outCodec, inCodec, _ -> handler);
   }
 
+  /// Accepts a framed connection using an explicit TLS policy; a null policy selects plaintext transport.
+  public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
+      MessageCodec<OUT> outCodec,
+      MessageCodec<IN> inCodec,
+      @Nullable MessageChannelHandler<OUT, IN> handler,
+      @Nullable TlsConfig tlsConfig) {
+    return acceptFramedConnection(outCodec, inCodec, _ -> handler, tlsConfig);
+  }
+
   public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
       Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
+    return acceptFramedConnection(outCodec, inCodec, handlerFactory, network.getTlsConfig());
+  }
+
+  public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
+      MessageCodec<OUT> outCodec,
+      MessageCodec<IN> inCodec,
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory,
+      @Nullable TlsConfig tlsConfig) {
     SelectionKey socketKey = null;
     if (!network.getDeterministic().isPlayback()) {
       try {
@@ -140,7 +157,7 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
         return FramedConnection.failed(network, outCodec, inCodec, handlerFactory, e);
       }
     }
-    return new FramedConnection<>(network, socketKey, outCodec, inCodec, handlerFactory);
+    return new FramedConnection<>(network, socketKey, outCodec, inCodec, handlerFactory, tlsConfig);
   }
 
   public void rejectConnection() {

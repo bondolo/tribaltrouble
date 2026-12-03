@@ -2,10 +2,12 @@ package com.oddlabs.router;
 
 import com.oddlabs.net.ConnectionListenerInterface;
 import com.oddlabs.net.EncodedMessage;
+import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SocketConnectionListener;
 import com.oddlabs.net.TimeManager;
+import com.oddlabs.net.TlsConfig;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -31,6 +33,8 @@ public final class Router implements ConnectionListenerInterface, AutoCloseable 
   private final TimeManager timeManager;
   private final SessionManager manager;
   private final SocketConnectionListener listener;
+  private final boolean useSelectorTls;
+  private final @Nullable TlsConfig tlsConfig;
   private final Set<RouterSessionClient> clients = new LinkedHashSet<>();
   private final Map<RouterSessionClient, Long> handshakeDeadlines = new LinkedHashMap<>();
   private final @Nullable RouterListener router_listener;
@@ -46,10 +50,34 @@ public final class Router implements ConnectionListenerInterface, AutoCloseable 
       int port,
       Logger logger,
       @Nullable RouterListener router_listener) {
+    this(network, address, port, logger, router_listener, address == null || !address.isLoopbackAddress(), null);
+  }
+
+  /// Creates a router using an explicit TLS policy; a null policy selects plaintext transport.
+  public Router(
+      NetworkSelector network,
+      @Nullable InetAddress address,
+      int port,
+      Logger logger,
+      @Nullable RouterListener router_listener,
+      @Nullable TlsConfig tlsConfig) {
+    this(network, address, port, logger, router_listener, false, tlsConfig);
+  }
+
+  private Router(
+      NetworkSelector network,
+      @Nullable InetAddress address,
+      int port,
+      Logger logger,
+      @Nullable RouterListener router_listener,
+      boolean useSelectorTls,
+      @Nullable TlsConfig tlsConfig) {
     this.timeManager = network.getTimeManager();
     this.manager = new SessionManager(timeManager, logger);
     this.logger = logger;
     this.router_listener = router_listener;
+    this.useSelectorTls = useSelectorTls;
+    this.tlsConfig = tlsConfig;
     this.listener = new SocketConnectionListener(network, new InetSocketAddress(address, port), this);
     this.port = this.listener.getPort();
   }
@@ -98,15 +126,23 @@ public final class Router implements ConnectionListenerInterface, AutoCloseable 
   @Override
   public void incomingConnection(SocketConnectionListener connection_listener, InetAddress remote_address) {
     logger.log(Level.INFO, "Incoming connection from {0}", remote_address);
-    listener.acceptFramedConnection(
-        EVENT_CODEC,
-        PACKET_CODEC,
-        channel -> {
-          RouterSessionClient client = new RouterSessionClient(manager, channel, logger, this);
-          clients.add(client);
-          handshakeDeadlines.put(client, timeManager.getMillis() + HANDSHAKE_TIMEOUT_MILLIS);
-          return client;
-        });
+    if (useSelectorTls) {
+      listener.acceptFramedConnection(EVENT_CODEC, PACKET_CODEC, this::createClientHandler);
+    } else {
+      listener.acceptFramedConnection(EVENT_CODEC, PACKET_CODEC, this::createClientHandler, tlsConfig);
+    }
+  }
+
+  private RouterSessionClient createClientHandler(MessageChannel<RouterEvent, RouterPacket> channel) {
+    RouterSessionClient client = new RouterSessionClient(manager, channel, logger, this);
+    clients.add(client);
+    return client;
+  }
+
+  void handshakeStarted(RouterSessionClient client) {
+    if (clients.contains(client)) {
+      handshakeDeadlines.put(client, timeManager.getMillis() + HANDSHAKE_TIMEOUT_MILLIS);
+    }
   }
 
   void handshakeCompleted(RouterSessionClient client) {

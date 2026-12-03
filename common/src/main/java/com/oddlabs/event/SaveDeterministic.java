@@ -38,6 +38,11 @@ public final class SaveDeterministic extends Deterministic {
     return false;
   }
 
+  @Override
+  public boolean isRecording() {
+    return true;
+  }
+
   private void flushBuffer() {
     try {
       buffer.flip();

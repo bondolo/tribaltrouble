@@ -26,7 +26,7 @@ final class RouterClient implements MessageChannelHandler<RouterPacket, RouterEv
     this.routerHandler = routerHandler;
     this.connection =
         new FramedConnection<>(
-            network, new InetSocketAddress(Utils.getLoopbackAddress(), port), PACKET_CODEC, EVENT_CODEC, this);
+            network, new InetSocketAddress(Utils.getLoopbackAddress(), port), PACKET_CODEC, EVENT_CODEC, this, null);
   }
 
   RouterClient(NetworkSelector network, String address, RouterHandler routerHandler) {
@@ -54,6 +54,11 @@ final class RouterClient implements MessageChannelHandler<RouterPacket, RouterEv
   @Override
   public void error(MessageChannel<RouterPacket, RouterEvent> channel, IOException e) {
     routerHandler.routerFailed(e);
+  }
+
+  @Override
+  public void closed(MessageChannel<RouterPacket, RouterEvent> channel) {
+    routerHandler.routerClosed();
   }
 
   void close() {

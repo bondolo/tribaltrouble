@@ -317,7 +317,8 @@ public final class Server implements ConnectionListenerInterface {
     int rating = profile != null ? profile.rating() : 0;
     Integer hostId = matchmaking_client != null ? matchmaking_client.getHostId() : null;
     PlayerSlot playerSlot = initializeHumanSlot(availableSlot, name, rating, hostId);
-    var channel = local_listener.acceptFramedConnection(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot));
+    var channel =
+        local_listener.acceptFramedConnection(EVENT_CODEC, COMMAND_CODEC, _ -> new ClientHandler(playerSlot), null);
     acceptClientChannel(channel, playerSlot, availableSlot);
   }
 

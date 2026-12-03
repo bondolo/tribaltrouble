@@ -1,8 +1,8 @@
 package com.oddlabs.net;
 
-import com.oddlabs.util.ByteBufferOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
@@ -10,11 +10,16 @@ import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLEngineResult;
+import javax.net.ssl.SSLException;
 import org.jspecify.annotations.Nullable;
 
 /// Non-blocking TCP [MessageChannel] framing typed messages as `[uint32_be length][payload]` after an 8-byte transport
-/// and codec preamble. A zero-length frame (`length == 0`) serves as a transport-level heartbeat.
+/// and codec preamble, optionally protected by TLS 1.3. A zero-length frame (`length == 0`) serves as a heartbeat.
+/// Calls to send, close, and connect outside the selector loop are dispatched onto the selector thread.
 public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>, Handler, Connectable {
   static final int PROTOCOL_MAGIC = 0x54546D66; // "TTmf"
   static final int FRAMING_VERSION = 1;
@@ -24,31 +29,51 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   private static final int HEADER_SIZE = Integer.BYTES;
   private static final int BUFFER_SIZE = MAX_FRAME_SIZE + HEADER_SIZE;
   private static final byte[] EMPTY_PAYLOAD = new byte[0];
+  private static final ByteBuffer EMPTY_BUFFER = ByteBuffer.allocate(0).asReadOnlyBuffer();
+  private static final int TLS_ENCRYPTED_INPUT_BUFFER_MULTIPLIER = 2;
 
   private final NetworkSelector network;
   private final MessageCodec<OUT> outCodec;
   private final MessageCodec<IN> inCodec;
   private final @Nullable MessageChannelHandler<OUT, IN> handler;
-  private final ByteBufferOutputStream encodeStream = new ByteBufferOutputStream(INITIAL_BUFFER_SIZE, false);
   private final Deque<byte[]> sendBacklog = new ArrayDeque<>();
+  private final AtomicBoolean closeRequested = new AtomicBoolean();
+  private final boolean tlsRequired;
+  private final @Nullable SSLEngine tlsEngine;
 
   private ByteBuffer readBuffer = ByteBuffer.allocateDirect(INITIAL_BUFFER_SIZE);
   private ByteBuffer writeBuffer = ByteBuffer.allocateDirect(INITIAL_BUFFER_SIZE);
+  private ByteBuffer tlsEncryptedInput = EMPTY_BUFFER;
+  private ByteBuffer tlsEncryptedOutput = EMPTY_BUFFER;
   private @Nullable SelectionKey key;
-  private @Nullable InetAddress localAddress;
-  private boolean connectedFlag;
+  private volatile @Nullable InetAddress localAddress;
+  private int maxTlsReadBufferSize = BUFFER_SIZE;
+  private boolean tlsHandshakeStarted;
+  private boolean tlsHandshakeComplete;
+  private volatile boolean connectedFlag;
   private boolean preambleReceived;
   private boolean writing;
+  private boolean closing;
   private boolean closed;
+  private boolean tlsCloseNotifyGenerated;
+  private boolean tlsPeerCloseNotifyReceived;
 
   private FramedConnection(
       NetworkSelector network,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
-      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory,
+      @Nullable SSLEngine tlsEngine) {
     this.network = network;
     this.outCodec = outCodec;
     this.inCodec = inCodec;
+    this.tlsEngine = tlsEngine;
+    this.tlsRequired = tlsEngine != null;
+    if (tlsEngine != null) {
+      updateTlsSessionLimits(tlsEngine);
+      tlsEncryptedOutput = ByteBuffer.allocate(tlsEngine.getSession().getPacketBufferSize());
+      tlsEncryptedOutput.limit(0);
+    }
     writePreamble(writeBuffer, outCodec.format());
     this.writing = true;
     this.handler = handlerFactory.apply(this);
@@ -61,7 +86,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
       @Nullable MessageChannelHandler<OUT, IN> handler) {
-    this(network, outCodec, inCodec, _ -> handler);
+    this(network, outCodec, inCodec, _ -> handler, createClientEngine(network, dnsName, port));
     network.asyncConnect(dnsName, port, this);
   }
 
@@ -71,7 +96,18 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
       @Nullable MessageChannelHandler<OUT, IN> handler) {
-    this(network, outCodec, inCodec, _ -> handler);
+    this(network, address, outCodec, inCodec, handler, network.getTlsConfig());
+  }
+
+  /// Creates a connection using an explicit TLS policy; a null policy selects plaintext transport.
+  public FramedConnection(
+      NetworkSelector network,
+      SocketAddress address,
+      MessageCodec<OUT> outCodec,
+      MessageCodec<IN> inCodec,
+      @Nullable MessageChannelHandler<OUT, IN> handler,
+      @Nullable TlsConfig tlsConfig) {
+    this(network, outCodec, inCodec, _ -> handler, createClientEngine(tlsConfig, address));
     connect(address);
   }
 
@@ -81,9 +117,27 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       MessageCodec<OUT> outCodec,
       MessageCodec<IN> inCodec,
       Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory) {
-    this(network, outCodec, inCodec, handlerFactory);
+    this(network, key, outCodec, inCodec, handlerFactory, network.getTlsConfig());
+  }
+
+  FramedConnection(
+      NetworkSelector network,
+      @Nullable SelectionKey key,
+      MessageCodec<OUT> outCodec,
+      MessageCodec<IN> inCodec,
+      Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory,
+      @Nullable TlsConfig tlsConfig) {
+    this(network, outCodec, inCodec, handlerFactory, createServerEngine(tlsConfig));
     setKey(key);
-    notifyConnected();
+    if (tlsRequired) {
+      try {
+        startTlsHandshake();
+      } catch (IOException e) {
+        notifyError(e);
+      }
+    } else {
+      notifyConnected();
+    }
   }
 
   FramedConnection(
@@ -101,7 +155,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       MessageCodec<IN> inCodec,
       Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory,
       IOException error) {
-    FramedConnection<OUT, IN> connection = new FramedConnection<>(network, outCodec, inCodec, handlerFactory);
+    FramedConnection<OUT, IN> connection = new FramedConnection<>(network, outCodec, inCodec, handlerFactory, null);
     connection.notifyError(error);
     return connection;
   }
@@ -119,9 +173,273 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     channel.socket().setKeepAlive(true);
   }
 
+  private static @Nullable SSLEngine createClientEngine(NetworkSelector network, String peerHost, int peerPort) {
+    TlsConfig tlsConfig = network.getTlsConfig();
+    return tlsConfig == null ? null : tlsConfig.createClientEngine(peerHost, peerPort);
+  }
+
+  private static @Nullable SSLEngine createClientEngine(@Nullable TlsConfig tlsConfig, SocketAddress address) {
+    if (tlsConfig == null) {
+      return null;
+    }
+    if (!(address instanceof InetSocketAddress inetAddress)) {
+      throw new IllegalArgumentException("TLS connections require an InetSocketAddress");
+    }
+    return tlsConfig.createClientEngine(inetAddress.getHostString(), inetAddress.getPort());
+  }
+
+  private static @Nullable SSLEngine createServerEngine(@Nullable TlsConfig tlsConfig) {
+    return tlsConfig == null ? null : tlsConfig.createServerEngine();
+  }
+
+  private void updateTlsSessionLimits(SSLEngine engine) {
+    maxTlsReadBufferSize = BUFFER_SIZE + engine.getSession().getApplicationBufferSize();
+    int minEncryptedInput = engine.getSession().getPacketBufferSize() * TLS_ENCRYPTED_INPUT_BUFFER_MULTIPLIER;
+    if (tlsEncryptedInput.capacity() < minEncryptedInput) {
+      ByteBuffer grown = ByteBuffer.allocate(minEncryptedInput);
+      grown.put(tlsEncryptedInput);
+      grown.flip();
+      tlsEncryptedInput = grown;
+    }
+  }
+
+  private void beginTlsHandshake() throws IOException {
+    SSLEngine engine = tlsEngine;
+    if (engine == null) {
+      throw new IOException("TLS is not configured");
+    }
+    engine.beginHandshake();
+    updateTlsInterestOps();
+  }
+
+  private void startTlsHandshake() throws IOException {
+    tlsHandshakeStarted = true;
+    network.registerForTlsHandshake(this);
+    if (!network.getDeterministic().isPlayback()) {
+      beginTlsHandshake();
+    }
+  }
+
+  private void updateTlsInterestOps() {
+    if (network.getDeterministic().isPlayback() || key == null || !key.isValid()) {
+      return;
+    }
+    if (closing) {
+      boolean needsCloseWrite = tlsEncryptedOutput.hasRemaining() || !tlsCloseNotifyGenerated;
+      int interestOps = needsCloseWrite ? SelectionKey.OP_WRITE : tlsPeerCloseNotifyReceived ? 0 : SelectionKey.OP_READ;
+      key.interestOps(interestOps);
+      return;
+    }
+    int interestOps = SelectionKey.OP_READ;
+    SSLEngine engine = tlsEngine;
+    boolean needsHandshakeWrite =
+        tlsRequired
+            && !tlsHandshakeComplete
+            && (tlsEncryptedOutput.hasRemaining()
+                || (engine != null && engine.getHandshakeStatus() == SSLEngineResult.HandshakeStatus.NEED_WRAP));
+    boolean canWriteApplicationData = !tlsRequired || tlsHandshakeComplete;
+    if (needsHandshakeWrite || (canWriteApplicationData && (tlsEncryptedOutput.hasRemaining() || writing))) {
+      interestOps |= SelectionKey.OP_WRITE;
+    }
+    key.interestOps(interestOps);
+  }
+
+  private boolean driveTlsHandshake(SocketChannel channel) throws IOException {
+    SSLEngine engine = tlsEngine;
+    if (engine == null) {
+      return false;
+    }
+    while (true) {
+      if (!flushTlsOutput(channel)) {
+        updateTlsInterestOps();
+        return false;
+      }
+      switch (engine.getHandshakeStatus()) {
+        case NEED_TASK -> runDelegatedTasks(engine);
+        case NEED_WRAP -> wrapTlsIntoOutput(engine, EMPTY_BUFFER, "TLS handshake wrap", false);
+        case NEED_UNWRAP_AGAIN -> {
+          SSLEngineResult result = engine.unwrap(EMPTY_BUFFER, readBuffer);
+          if (result.getStatus() == SSLEngineResult.Status.BUFFER_OVERFLOW) {
+            int newCapacity =
+                Math.min(maxTlsReadBufferSize, readBuffer.capacity() + engine.getSession().getApplicationBufferSize());
+            if (newCapacity == readBuffer.capacity()) {
+              throw new SSLException("TLS handshake data exceeds the frame buffer limit");
+            }
+            growTlsReadBuffer(newCapacity);
+          } else {
+            ensureTlsResultSucceeded(result, "TLS handshake unwrap");
+          }
+        }
+        case NEED_UNWRAP -> {
+          if (!tlsEncryptedInput.hasRemaining()) {
+            int bytesRead = readTlsNetwork(channel);
+            if (bytesRead == 0) {
+              updateTlsInterestOps();
+              return false;
+            }
+            if (bytesRead < 0) {
+              throw new IOException("Channel closed during TLS handshake");
+            }
+          }
+          SSLEngineResult result = engine.unwrap(tlsEncryptedInput, readBuffer);
+          if (result.getStatus() == SSLEngineResult.Status.BUFFER_OVERFLOW) {
+            int newCapacity =
+                Math.min(maxTlsReadBufferSize, readBuffer.capacity() + engine.getSession().getApplicationBufferSize());
+            if (newCapacity == readBuffer.capacity()) {
+              throw new SSLException("TLS handshake data exceeds the frame buffer limit");
+            }
+            growTlsReadBuffer(newCapacity);
+          } else if (result.getStatus() == SSLEngineResult.Status.BUFFER_UNDERFLOW) {
+            int bytesRead = readTlsNetwork(channel);
+            if (bytesRead == 0) {
+              updateTlsInterestOps();
+              return false;
+            }
+            if (bytesRead < 0) {
+              throw new IOException("Channel closed during TLS handshake");
+            }
+          } else {
+            ensureTlsResultSucceeded(result, "TLS handshake unwrap");
+          }
+        }
+        case FINISHED, NOT_HANDSHAKING -> {
+          updateTlsSessionLimits(engine);
+          updateTlsInterestOps();
+          return true;
+        }
+      }
+    }
+  }
+
+  private void runDelegatedTasks(SSLEngine engine) throws IOException {
+    boolean foundTask = false;
+    Runnable task;
+    while ((task = engine.getDelegatedTask()) != null) {
+      foundTask = true;
+      task.run();
+    }
+    if (!foundTask) {
+      throw new IOException("TLS engine requested a delegated task but supplied none");
+    }
+  }
+
+  private static void ensureTlsResultSucceeded(SSLEngineResult result, String operation) throws IOException {
+    if (result.getStatus() == SSLEngineResult.Status.CLOSED) {
+      throw new IOException(operation + " closed the TLS connection");
+    }
+    if (result.getStatus() != SSLEngineResult.Status.OK) {
+      throw new SSLException(operation + " failed with status " + result.getStatus());
+    }
+  }
+
+  private boolean flushTlsOutput(SocketChannel channel) throws IOException {
+    while (tlsEncryptedOutput.hasRemaining()) {
+      if (channel.write(tlsEncryptedOutput) == 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private SSLEngineResult wrapTlsIntoOutput(SSLEngine engine, ByteBuffer source, String operation, boolean allowClosed)
+      throws IOException {
+    int packetBufferSize = engine.getSession().getPacketBufferSize();
+    if (tlsEncryptedOutput.capacity() < packetBufferSize) {
+      tlsEncryptedOutput = ByteBuffer.allocate(packetBufferSize);
+    }
+    tlsEncryptedOutput.clear();
+    SSLEngineResult result = engine.wrap(source, tlsEncryptedOutput);
+    while (result.getStatus() == SSLEngineResult.Status.BUFFER_OVERFLOW) {
+      tlsEncryptedOutput = ByteBuffer.allocate(Math.max(tlsEncryptedOutput.capacity() * 2, packetBufferSize));
+      result = engine.wrap(source, tlsEncryptedOutput);
+    }
+    if (allowClosed) {
+      if (result.getStatus() != SSLEngineResult.Status.CLOSED && result.getStatus() != SSLEngineResult.Status.OK) {
+        ensureTlsResultSucceeded(result, operation);
+      }
+    } else {
+      ensureTlsResultSucceeded(result, operation);
+    }
+    tlsEncryptedOutput.flip();
+    return result;
+  }
+
+  private int readTlsNetwork(SocketChannel channel) throws IOException {
+    tlsEncryptedInput.compact();
+    if (!tlsEncryptedInput.hasRemaining()) {
+      throw new SSLException("TLS encrypted input exceeds the record buffer limit");
+    }
+    int bytesRead = channel.read(tlsEncryptedInput);
+    tlsEncryptedInput.flip();
+    return bytesRead;
+  }
+
+  private void flushTlsControlOutput(SocketChannel channel) throws IOException {
+    flushTlsOutput(channel);
+    updateTlsInterestOps();
+  }
+
+  private void writeTlsCloseNotify(SocketChannel channel) throws IOException {
+    if (!flushTlsOutput(channel)) {
+      updateTlsInterestOps();
+      return;
+    }
+    SSLEngine engine = tlsEngine;
+    if (engine == null) {
+      finishClose();
+      return;
+    }
+    while (!tlsCloseNotifyGenerated) {
+      if (engine.getHandshakeStatus() == SSLEngineResult.HandshakeStatus.NEED_TASK) {
+        runDelegatedTasks(engine);
+      }
+      SSLEngineResult result = wrapTlsIntoOutput(engine, EMPTY_BUFFER, "TLS close_notify wrap", true);
+      if (result.getStatus() == SSLEngineResult.Status.CLOSED
+          || engine.isOutboundDone()
+          || result.bytesProduced() == 0) {
+        tlsCloseNotifyGenerated = true;
+      }
+      if (!flushTlsOutput(channel)) {
+        updateTlsInterestOps();
+        return;
+      }
+    }
+    if (tlsPeerCloseNotifyReceived) {
+      finishClose();
+    } else {
+      updateTlsInterestOps();
+    }
+  }
+
+  private void handleTlsClose(SocketChannel channel) throws IOException {
+    writeTlsCloseNotify(channel);
+    if (closed || !tlsCloseNotifyGenerated || tlsEncryptedOutput.hasRemaining()) {
+      return;
+    }
+    if (tlsPeerCloseNotifyReceived) {
+      finishClose();
+      return;
+    }
+    readFromChannel(channel);
+    if (!closed && tlsPeerCloseNotifyReceived && tlsCloseNotifyGenerated && !tlsEncryptedOutput.hasRemaining()) {
+      finishClose();
+    }
+  }
+
+  private void growTlsReadBuffer(int minCapacity) throws IOException {
+    int newCapacity = Math.min(maxTlsReadBufferSize, Math.max(readBuffer.capacity() * 2, minCapacity));
+    if (newCapacity == readBuffer.capacity()) {
+      throw new SSLException("TLS plaintext exceeds the frame buffer limit");
+    }
+    ByteBuffer grown = ByteBuffer.allocateDirect(newCapacity);
+    readBuffer.flip();
+    grown.put(readBuffer);
+    readBuffer = grown;
+  }
+
   @Override
   public boolean isConnected() {
-    return connectedFlag;
+    return connectedFlag && !closeRequested.get();
   }
 
   public @Nullable InetAddress getLocalAddress() {
@@ -130,40 +448,39 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
 
   @Override
   public void send(OUT message) {
-    if (closed) {
+    if (closeRequested.get()) {
       return;
     }
-    encodeStream.reset();
-    ByteBuffer encoded;
-    int length;
+    byte[] payload;
     try {
-      outCodec.encode(message, encodeStream);
-      encoded = encodeStream.buffer();
-      length = encoded.position();
+      payload = outCodec.encodeMessage(message).bytes();
     } catch (IOException e) {
-      notifyError(e);
+      network.execute(() -> notifyError(e));
       return;
     }
-    if (length <= 0 || length > MAX_FRAME_SIZE) {
-      throw new IllegalArgumentException("Invalid encoded frame length: " + length);
-    }
-    encoded.flip();
-    if (sendBacklog.isEmpty() && writeFrame(encoded)) {
-      return;
-    }
-    byte[] copy = new byte[encoded.remaining()];
-    encoded.get(copy);
-    sendBacklog.add(copy);
+    validatePayloadLength(payload.length);
+    network.execute(() -> enqueuePayload(payload));
   }
 
   @Override
   public void send(EncodedMessage<OUT> encoded) {
-    if (closed) {
+    if (closeRequested.get()) {
       return;
     }
-    byte[] payload = encoded.bytes();
-    if (payload.length == 0 || payload.length > MAX_FRAME_SIZE) {
-      throw new IllegalArgumentException("Invalid encoded frame length: " + payload.length);
+    byte[] payload = encoded.toByteArray();
+    validatePayloadLength(payload.length);
+    network.execute(() -> enqueuePayload(payload));
+  }
+
+  private static void validatePayloadLength(int length) {
+    if (length <= 0 || length > MAX_FRAME_SIZE) {
+      throw new IllegalArgumentException("Invalid encoded frame length: " + length);
+    }
+  }
+
+  private void enqueuePayload(byte[] payload) {
+    if (closing || closed) {
+      return;
     }
     if (!sendBacklog.isEmpty() || !writeFrame(ByteBuffer.wrap(payload))) {
       sendBacklog.add(payload);
@@ -171,7 +488,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   }
 
   void sendHeartbeat() {
-    if (closed || !connectedFlag) {
+    if (closeRequested.get() || closing || closed || !connectedFlag) {
       return;
     }
     if (!sendBacklog.isEmpty() || !writeFrame(ByteBuffer.wrap(EMPTY_PAYLOAD))) {
@@ -180,12 +497,20 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   }
 
   void timeout() {
-    notifyError(new IOException("Connection timed out"));
+    if (closing) {
+      finishClose();
+    } else {
+      notifyError(new IOException("Connection timed out"));
+    }
   }
 
   @Override
   public void connect(SocketAddress socketAddress) {
-    if (closed) {
+    network.execute(() -> connectOnSelectorThread(socketAddress));
+  }
+
+  private void connectOnSelectorThread(SocketAddress socketAddress) {
+    if (closeRequested.get() || closed) {
       return;
     }
     IOException exception = null;
@@ -223,14 +548,22 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
         this.localAddress = network.getDeterministic().log(localAddress);
       }
       if (connected) {
-        notifyConnected();
+        if (tlsRequired) {
+          try {
+            startTlsHandshake();
+          } catch (IOException e) {
+            notifyError(e);
+          }
+        } else {
+          notifyConnected();
+        }
       }
     }
   }
 
   @Override
   public void dnsError(IOException e) {
-    notifyError(e);
+    network.execute(() -> notifyError(e));
   }
 
   private void setKey(@Nullable SelectionKey key) {
@@ -240,8 +573,12 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
 
   private void doSetWriting() {
     if (!network.getDeterministic().isPlayback() && connectedFlag && key != null && key.isValid()) {
-      int newOps = key.interestOps() | SelectionKey.OP_WRITE;
-      key.interestOps(newOps);
+      if (tlsRequired) {
+        updateTlsInterestOps();
+      } else {
+        int newOps = key.interestOps() | SelectionKey.OP_WRITE;
+        key.interestOps(newOps);
+      }
     }
   }
 
@@ -256,11 +593,13 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   }
 
   private void resetWriting() {
-    if (!network.getDeterministic().isPlayback() && key != null && key.isValid()) {
+    writing = false;
+    if (tlsRequired) {
+      updateTlsInterestOps();
+    } else if (!network.getDeterministic().isPlayback() && key != null && key.isValid()) {
       int newOps = key.interestOps() & ~SelectionKey.OP_WRITE;
       key.interestOps(newOps);
     }
-    writing = false;
   }
 
   private void writeBackLog() {
@@ -297,6 +636,10 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   }
 
   private void writeToChannel(@Nullable SocketChannel channel) throws IOException {
+    if (tlsRequired) {
+      writeTlsToChannel(channel);
+      return;
+    }
     int bytesWritten;
     do {
       bytesWritten = 0;
@@ -320,13 +663,55 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     }
   }
 
+  private void writeTlsToChannel(@Nullable SocketChannel channel) throws IOException {
+    int bytesConsumed;
+    do {
+      bytesConsumed = 0;
+      if (writeBuffer.position() > 0) {
+        writeBuffer.flip();
+        if (!network.getDeterministic().isPlayback() && channel != null) {
+          if (flushTlsOutput(channel)) {
+            SSLEngine engine = tlsEngine;
+            if (engine == null) {
+              throw new IOException("TLS engine is not initialized");
+            }
+            boolean handshakeReady = true;
+            if (engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
+              handshakeReady = driveTlsHandshake(channel);
+            }
+            if (handshakeReady && flushTlsOutput(channel)) {
+              SSLEngineResult result = wrapTlsIntoOutput(engine, writeBuffer, "TLS application-data wrap", false);
+              bytesConsumed = result.bytesConsumed();
+              flushTlsOutput(channel);
+            }
+          }
+        }
+        bytesConsumed = network.getDeterministic().log(bytesConsumed);
+        int newPosition = network.getDeterministic().log(writeBuffer.position());
+        writeBuffer.position(newPosition);
+        writeBuffer.compact();
+      } else if (!network.getDeterministic().isPlayback() && channel != null) {
+        flushTlsOutput(channel);
+      }
+      writeBackLog();
+    } while (bytesConsumed > 0);
+    updateTlsInterestOps();
+    boolean drained = network.getDeterministic().log(writeBuffer.position() == 0 && !tlsEncryptedOutput.hasRemaining());
+    if (drained) {
+      resetWriting();
+      if (!closed && handler != null) {
+        handler.writeBufferDrained(this);
+      }
+    }
+  }
+
   private int readDeterministic(@Nullable SocketChannel channel) throws IOException {
     int oldPosition = readBuffer.position();
     int numBytesRead = -1;
     IOException exception;
     try {
       if (!network.getDeterministic().isPlayback() && channel != null) {
-        numBytesRead = channel.read(readBuffer);
+        numBytesRead = tlsRequired ? readTlsPlaintext(channel) : channel.read(readBuffer);
       }
       exception = null;
     } catch (IOException e) {
@@ -346,6 +731,60 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     return numBytesRead;
   }
 
+  private int readTlsPlaintext(SocketChannel channel) throws IOException {
+    SSLEngine engine = tlsEngine;
+    if (engine == null) {
+      throw new IOException("TLS engine is not initialized");
+    }
+    int initialPosition = readBuffer.position();
+    while (true) {
+      if (!closing && engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
+        if (!driveTlsHandshake(channel)) {
+          return readBuffer.position() - initialPosition;
+        }
+      }
+      if (!tlsEncryptedInput.hasRemaining()) {
+        int bytesRead = readTlsNetwork(channel);
+        if (bytesRead == 0) {
+          return readBuffer.position() - initialPosition;
+        }
+        if (bytesRead < 0) {
+          throw new SSLException("TLS peer closed without close_notify");
+        }
+      }
+      SSLEngineResult result = engine.unwrap(tlsEncryptedInput, readBuffer);
+      if (result.getStatus() == SSLEngineResult.Status.BUFFER_OVERFLOW) {
+        int newCapacity =
+            Math.min(maxTlsReadBufferSize, readBuffer.capacity() + engine.getSession().getApplicationBufferSize());
+        if (newCapacity == readBuffer.capacity()) {
+          throw new SSLException("TLS application data exceeds the frame buffer limit");
+        }
+        growTlsReadBuffer(newCapacity);
+      } else if (result.getStatus() == SSLEngineResult.Status.BUFFER_UNDERFLOW) {
+        int bytesRead = readTlsNetwork(channel);
+        if (bytesRead == 0) {
+          return readBuffer.position() - initialPosition;
+        }
+        if (bytesRead < 0) {
+          throw new SSLException("TLS peer closed without close_notify");
+        }
+      } else if (result.getStatus() == SSLEngineResult.Status.CLOSED) {
+        tlsPeerCloseNotifyReceived = true;
+        return -1;
+      } else {
+        if (result.bytesProduced() > 0) {
+          return readBuffer.position() - initialPosition;
+        }
+        if (!closing && engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
+          continue;
+        }
+        if (result.bytesConsumed() == 0) {
+          return readBuffer.position() - initialPosition;
+        }
+      }
+    }
+  }
+
   private void growReadBuffer(int minCapacity) {
     int newCapacity = Math.clamp(readBuffer.capacity() * 2L, minCapacity, BUFFER_SIZE);
     ByteBuffer grown = ByteBuffer.allocateDirect(newCapacity);
@@ -359,10 +798,27 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     do {
       int numBytesRead = readDeterministic(channel);
       if (numBytesRead == -1) {
+        if (tlsRequired) {
+          boolean cleanClose =
+              network.getDeterministic().log(!network.getDeterministic().isPlayback() && tlsPeerCloseNotifyReceived);
+          if (!cleanClose) {
+            throw new SSLException("TLS peer closed without close_notify");
+          }
+          boolean notifyHandler = !closing && !closeRequested.get();
+          close();
+          if (notifyHandler && handler != null) {
+            handler.closed(this);
+          }
+          return;
+        }
         throw new IOException("Channel closed");
       }
       bytesRead = numBytesRead > 0;
       if (bytesRead) {
+        if (closing) {
+          readBuffer.clear();
+          continue;
+        }
         network.resetHeartbeatTimeout(this);
         readBuffer.flip();
         if (!preambleReceived) {
@@ -373,7 +829,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
           validateInboundPreamble();
           preambleReceived = true;
         }
-        while (!closed && readBuffer.remaining() >= HEADER_SIZE) {
+        while (!closing && !closed && readBuffer.remaining() >= HEADER_SIZE) {
           int frameLength = readBuffer.getInt(readBuffer.position());
           if (frameLength < 0 || frameLength > MAX_FRAME_SIZE) {
             throw new IOException("Invalid frame length: " + frameLength);
@@ -396,7 +852,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
             if (handler != null) {
               handler.handle(this, message);
             }
-            if (closed) {
+            if (closing || closed) {
               return;
             }
           } else {
@@ -475,14 +931,54 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
         key.interestOps(newOps);
       }
       this.localAddress = network.getDeterministic().log(network.getDeterministic().isPlayback() ? null : localAddress);
-      notifyConnected();
+      if (tlsRequired) {
+        startTlsHandshake();
+      } else {
+        notifyConnected();
+      }
     } else {
       network.getDeterministic().checkpoint();
-      if (writing) {
+      if (tlsRequired && !tlsHandshakeComplete) {
+        boolean handshakeComplete;
+        if (network.getDeterministic().isPlayback()) {
+          handshakeComplete = network.getDeterministic().log(false);
+        } else {
+          if (channel == null || !tlsHandshakeStarted) {
+            throw new IOException("TLS connection is not ready to complete its handshake");
+          }
+          handshakeComplete = network.getDeterministic().log(driveTlsHandshake(channel));
+        }
+        if (handshakeComplete) {
+          tlsHandshakeComplete = true;
+          notifyConnected();
+        }
+        if (!tlsHandshakeComplete) {
+          return;
+        }
+      }
+      if (tlsRequired
+          && !network.getDeterministic().isPlayback()
+          && !writing
+          && tlsEncryptedOutput.hasRemaining()
+          && channel != null) {
+        flushTlsControlOutput(channel);
+      }
+      if (closing) {
+        if (channel != null) {
+          handleTlsClose(channel);
+        } else {
+          finishClose();
+        }
+        return;
+      }
+      if (!closed && writing) {
         writeToChannel(channel);
       }
-      if (!closed) {
+      if (!closed && !closing) {
         readFromChannel(channel);
+      }
+      if (!closed && closing && channel != null) {
+        handleTlsClose(channel);
       }
     }
   }
@@ -499,11 +995,47 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
 
   @Override
   public void close() {
+    if (!closeRequested.compareAndSet(false, true)) {
+      return;
+    }
+    network.execute(this::closeOnSelectorThread);
+  }
+
+  private void closeOnSelectorThread() {
+    if (closed || closing) {
+      return;
+    }
+    SSLEngine engine = tlsEngine;
+    if (tlsHandshakeComplete
+        && engine != null
+        && !network.getDeterministic().isPlayback()
+        && !network.getDeterministic().isRecording()
+        && key != null
+        && key.isValid()) {
+      closing = true;
+      connectedFlag = false;
+      network.unregisterForHeartbeat(this);
+      network.registerForTlsShutdown(this);
+      sendBacklog.clear();
+      readBuffer.clear();
+      writeBuffer.clear();
+      writing = false;
+      engine.closeOutbound();
+      updateTlsInterestOps();
+      return;
+    }
+    finishClose();
+  }
+
+  private void finishClose() {
     if (closed) {
       return;
     }
+    closeRequested.set(true);
     closed = true;
+    closing = false;
     connectedFlag = false;
+    writing = false;
     network.unregisterForHeartbeat(this);
     if (isKeyValid()) {
       SelectionKey activeKey = key;
@@ -518,10 +1050,16 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     }
     key = null;
     sendBacklog.clear();
+    readBuffer.clear();
+    writeBuffer.clear();
+    if (tlsRequired) {
+      tlsEncryptedInput.limit(0);
+      tlsEncryptedOutput.limit(0);
+    }
   }
 
   private void notifyConnected() {
-    if (!closed && !connectedFlag) {
+    if (!closeRequested.get() && !closing && !closed && !connectedFlag) {
       connectedFlag = true;
       network.registerForHeartbeat(this);
       if (writing) {
@@ -537,8 +1075,9 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     if (closed) {
       return;
     }
-    close();
-    if (handler != null) {
+    boolean notifyHandler = !closing && !closeRequested.get();
+    finishClose();
+    if (notifyHandler && handler != null) {
       handler.error(this, e);
     }
   }

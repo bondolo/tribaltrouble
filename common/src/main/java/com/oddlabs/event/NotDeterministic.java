@@ -4,9 +4,15 @@ import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import org.jspecify.annotations.Nullable;
 
+/// Provides a no-op deterministic stream for live execution.
 public final class NotDeterministic extends Deterministic {
   @Override
   public boolean isPlayback() {
+    return false;
+  }
+
+  @Override
+  public boolean isRecording() {
     return false;
   }
 

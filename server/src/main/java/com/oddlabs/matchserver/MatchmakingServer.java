@@ -11,6 +11,7 @@ import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SocketConnectionListener;
 import com.oddlabs.net.TaskThread;
+import com.oddlabs.net.TlsConfig;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -348,7 +349,7 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
     try {
       Deterministic deterministic = new NotDeterministic();
       try (DBUtils dbUtils = DBUtils.connect(DBUtils.DEFAULT_SQLITE_URL, null, null);
-          NetworkSelector network = new NetworkSelector(deterministic);
+          NetworkSelector network = new NetworkSelector(deterministic, TlsConfig.systemDefault());
           MatchmakingServer server =
               new MatchmakingServer(
                   network,

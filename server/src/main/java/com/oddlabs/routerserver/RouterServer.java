@@ -4,6 +4,7 @@ import com.oddlabs.event.Deterministic;
 import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchserver.DBUtils;
 import com.oddlabs.net.NetworkSelector;
+import com.oddlabs.net.TlsConfig;
 import com.oddlabs.router.Router;
 import java.util.logging.FileHandler;
 import java.util.logging.Handler;
@@ -40,7 +41,7 @@ public final class RouterServer {
     	}
     });*/
     try {
-      NetworkSelector network = new NetworkSelector(deterministic);
+      NetworkSelector network = new NetworkSelector(deterministic, TlsConfig.systemDefault());
       Router router = new Router(network, logger);
       logger.info("Router started.");
       while (true) {
@@ -63,7 +64,7 @@ public final class RouterServer {
     }
   }
 
-  public static void main(String[] args) throws Exception {
+  static void main(String... args) {
     try {
       run();
     } catch (Throwable t) {

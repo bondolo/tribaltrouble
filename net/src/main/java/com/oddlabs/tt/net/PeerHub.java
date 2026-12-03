@@ -216,6 +216,13 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     stall_handler.peerhubFailed();
   }
 
+  @Override
+  public void routerClosed() {
+    logger.info("Router closed the connection");
+    closeNetwork();
+    stall_handler.peerhubFailed();
+  }
+
   private void heartbeat(int millis) {
     if (millis < server_millis) {
       routerFailed(new IOException("Invalid time received: " + millis + " (tick currently at " + getTick() + ")"));

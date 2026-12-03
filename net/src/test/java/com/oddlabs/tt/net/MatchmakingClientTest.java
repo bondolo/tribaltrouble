@@ -219,4 +219,60 @@ final class MatchmakingClientTest {
       assertEquals(List.of(new HostedGame(validGame, 11, 2)), receivedLists.getFirst());
     }
   }
+
+  @Test
+  void staleChannelCloseAndErrorAreIgnored() throws IOException {
+    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+      List<String> events = new ArrayList<>();
+      network.setMatchmakingListener(
+          new MatchmakingListener() {
+            @Override
+            public void clearList(MatchmakingListType listType) {}
+
+            @Override
+            public void receivedGameList(List<HostedGame> games) {}
+
+            @Override
+            public void receivedChatRoomList(List<ChatRoomEntry> chatRooms) {}
+
+            @Override
+            public void receivedRankingList(List<RankingEntry> rankings) {}
+
+            @Override
+            public void loggedIn() {}
+
+            @Override
+            public void loginError(MatchmakingError error) {}
+
+            @Override
+            public void receivedProfiles(List<Profile> profiles, @Nullable String last_nick) {}
+
+            @Override
+            public void joinedChat(ChatRoomInfo info) {}
+
+            @Override
+            public void updateChatRoom(ChatRoomInfo info) {}
+
+            @Override
+            public void connectionLost() {
+              events.add("connectionLost");
+            }
+          });
+
+      RecordingChannel activeChannel = new RecordingChannel();
+      RecordingChannel staleChannel = new RecordingChannel();
+      MatchmakingClient client = new MatchmakingClient(network, activeChannel);
+
+      client.closed(staleChannel);
+      client.error(staleChannel, new IOException("stale channel failed"));
+      assertTrue(client.isConnected());
+      assertTrue(events.isEmpty());
+
+      client.close();
+      client.closed(activeChannel);
+      client.error(activeChannel, new IOException("closed channel failed"));
+      assertFalse(client.isConnected());
+      assertTrue(events.isEmpty());
+    }
+  }
 }

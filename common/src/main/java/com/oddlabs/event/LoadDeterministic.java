@@ -64,6 +64,11 @@ public final class LoadDeterministic extends Deterministic {
   }
 
   @Override
+  public boolean isRecording() {
+    return false;
+  }
+
+  @Override
   public void endLog() throws IOException {
     channel.close();
   }

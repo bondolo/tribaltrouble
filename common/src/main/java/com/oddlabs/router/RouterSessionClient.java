@@ -140,8 +140,22 @@ final class RouterSessionClient implements MessageChannelHandler<RouterEvent, Ro
   }
 
   @Override
+  public void connected(MessageChannel<RouterEvent, RouterPacket> channel) {
+    if (joined == null && pendingCloseError == null) {
+      router.handshakeStarted(this);
+    }
+  }
+
+  @Override
   public void error(MessageChannel<RouterEvent, RouterPacket> channel, IOException e) {
     doError(false, e);
+  }
+
+  @Override
+  public void closed(MessageChannel<RouterEvent, RouterPacket> channel) {
+    close(false);
+    router.removeClient(this);
+    logger.log(Level.INFO, "Client disconnected cleanly: {0}", this);
   }
 
   void close(boolean checksumError) {

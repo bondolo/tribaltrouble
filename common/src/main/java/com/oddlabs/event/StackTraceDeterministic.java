@@ -21,6 +21,11 @@ public final class StackTraceDeterministic extends Deterministic {
   }
 
   @Override
+  public boolean isRecording() {
+    return deterministic.isRecording() || stack_deterministic.isRecording();
+  }
+
+  @Override
   public void endLog() throws IOException {
     IOException failure = null;
     try {
