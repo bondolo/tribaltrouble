@@ -1,22 +1,15 @@
 package com.oddlabs.tt.base.event;
 
-import com.oddlabs.event.Deterministic;
-import com.oddlabs.event.LoadDeterministic;
-import com.oddlabs.event.NotDeterministic;
-import com.oddlabs.event.SaveDeterministic;
 import com.oddlabs.tt.base.animation.AnimationManager;
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.logging.Logger;
 
-/// Coordinates animation managers, deterministic event logs, and local event queues.
+/// Coordinates animation managers and local event queues.
 public final class LocalEventQueue implements AutoCloseable {
   private static final Logger logger = Logger.getLogger(LocalEventQueue.class.getName());
 
   private final StateChecksum checksum = new StateChecksum();
   private final AnimationManager manager = new AnimationManager();
   private final AnimationManager high_precision_manager = new AnimationManager();
-  private Deterministic deterministic = new NotDeterministic();
   private float time = 0;
 
   public float getTime() {
@@ -27,21 +20,9 @@ public final class LocalEventQueue implements AutoCloseable {
     return high_precision_manager.getTick() * AnimationManager.ANIMATION_MILLISECONDS_PER_PRECISION_TICK;
   }
 
-  public void setEventsLogged(Path log_file) throws IOException {
-    assert deterministic instanceof NotDeterministic;
-    this.deterministic = new SaveDeterministic(log_file);
-  }
-
   @Override
-  public void close() throws IOException {
-    logger.info("LocalEventQueue disposing...");
-    logger.info("Ending deterministic log...");
-    deterministic.endLog();
+  public void close() {
     logger.info("LocalEventQueue disposed.");
-  }
-
-  public void loadEvents(Path log_file, boolean zipped) throws IOException {
-    this.deterministic = new LoadDeterministic(log_file, zipped);
   }
 
   public AnimationManager getHighPrecisionManager() {
@@ -58,10 +39,6 @@ public final class LocalEventQueue implements AutoCloseable {
     manager.updateChecksum(checksum);
     high_precision_manager.updateChecksum(checksum);
     return checksum.getValue();
-  }
-
-  public Deterministic getDeterministic() {
-    return deterministic;
   }
 
   public void tickHighPrecision(float dt) {

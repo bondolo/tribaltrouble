@@ -215,13 +215,11 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   private void startTlsHandshake() throws IOException {
     tlsHandshakeStarted = true;
     network.registerForTlsHandshake(this);
-    if (!network.getDeterministic().isPlayback()) {
-      beginTlsHandshake();
-    }
+    beginTlsHandshake();
   }
 
   private void updateTlsInterestOps() {
-    if (network.getDeterministic().isPlayback() || key == null || !key.isValid()) {
+    if (key == null || !key.isValid()) {
       return;
     }
     if (closing) {
@@ -513,50 +511,43 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     if (closeRequested.get() || closed) {
       return;
     }
-    IOException exception = null;
     boolean immediateConnect = false;
     InetAddress localAddress = null;
-    SelectionKey newKey = null;
-    if (!network.getDeterministic().isPlayback()) {
-      Selector selector = network.getSelector();
+    SelectionKey newKey;
+    Selector selector = network.getSelector();
+    try {
+      SocketChannel channel = SocketChannel.open();
       try {
-        SocketChannel channel = SocketChannel.open();
-        try {
-          configureChannel(channel);
-          boolean success = channel.connect(socketAddress);
-          if (success) {
-            immediateConnect = true;
-            newKey = channel.register(selector, SelectionKey.OP_READ);
-            localAddress = channel.socket().getLocalAddress();
-          } else {
-            newKey = channel.register(selector, SelectionKey.OP_CONNECT);
-          }
-        } catch (IOException e) {
-          channel.close();
-          throw e;
+        configureChannel(channel);
+        boolean success = channel.connect(socketAddress);
+        if (success) {
+          immediateConnect = true;
+          newKey = channel.register(selector, SelectionKey.OP_READ);
+          localAddress = channel.socket().getLocalAddress();
+        } else {
+          newKey = channel.register(selector, SelectionKey.OP_CONNECT);
         }
       } catch (IOException e) {
-        exception = e;
+        channel.close();
+        throw e;
       }
+    } catch (IOException e) {
+      notifyError(e);
+      return;
     }
-    if (network.getDeterministic().log(exception != null)) {
-      notifyError(network.getDeterministic().log(exception));
-    } else {
-      boolean connected = network.getDeterministic().log(immediateConnect);
-      setKey(newKey);
-      if (network.getDeterministic().log(localAddress != null)) {
-        this.localAddress = network.getDeterministic().log(localAddress);
-      }
-      if (connected) {
-        if (tlsRequired) {
-          try {
-            startTlsHandshake();
-          } catch (IOException e) {
-            notifyError(e);
-          }
-        } else {
-          notifyConnected();
+    setKey(newKey);
+    if (localAddress != null) {
+      this.localAddress = localAddress;
+    }
+    if (immediateConnect) {
+      if (tlsRequired) {
+        try {
+          startTlsHandshake();
+        } catch (IOException e) {
+          notifyError(e);
         }
+      } else {
+        notifyConnected();
       }
     }
   }
@@ -572,7 +563,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   }
 
   private void doSetWriting() {
-    if (!network.getDeterministic().isPlayback() && connectedFlag && key != null && key.isValid()) {
+    if (connectedFlag && key != null && key.isValid()) {
       if (tlsRequired) {
         updateTlsInterestOps();
       } else {
@@ -587,7 +578,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       return;
     }
     writing = true;
-    if (network.getDeterministic().log(key != null)) {
+    if (key != null) {
       doSetWriting();
     }
   }
@@ -596,7 +587,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     writing = false;
     if (tlsRequired) {
       updateTlsInterestOps();
-    } else if (!network.getDeterministic().isPlayback() && key != null && key.isValid()) {
+    } else if (key != null && key.isValid()) {
       int newOps = key.interestOps() & ~SelectionKey.OP_WRITE;
       key.interestOps(newOps);
     }
@@ -629,8 +620,6 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       writeBuffer.putInt(length);
       writeBuffer.put(payload);
     }
-    int newPosition = network.getDeterministic().log(writeBuffer.position());
-    writeBuffer.position(newPosition);
     setWriting();
     return fits;
   }
@@ -645,12 +634,9 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       bytesWritten = 0;
       if (writeBuffer.position() > 0) {
         writeBuffer.flip();
-        if (!network.getDeterministic().isPlayback() && channel != null) {
+        if (channel != null) {
           bytesWritten = channel.write(writeBuffer);
         }
-        bytesWritten = network.getDeterministic().log(bytesWritten);
-        int newPosition = network.getDeterministic().log(writeBuffer.position());
-        writeBuffer.position(newPosition);
         writeBuffer.compact();
       }
       writeBackLog();
@@ -669,34 +655,29 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       bytesConsumed = 0;
       if (writeBuffer.position() > 0) {
         writeBuffer.flip();
-        if (!network.getDeterministic().isPlayback() && channel != null) {
-          if (flushTlsOutput(channel)) {
-            SSLEngine engine = tlsEngine;
-            if (engine == null) {
-              throw new IOException("TLS engine is not initialized");
-            }
-            boolean handshakeReady = true;
-            if (engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
-              handshakeReady = driveTlsHandshake(channel);
-            }
-            if (handshakeReady && flushTlsOutput(channel)) {
-              SSLEngineResult result = wrapTlsIntoOutput(engine, writeBuffer, "TLS application-data wrap", false);
-              bytesConsumed = result.bytesConsumed();
-              flushTlsOutput(channel);
-            }
+        if (channel != null && flushTlsOutput(channel)) {
+          SSLEngine engine = tlsEngine;
+          if (engine == null) {
+            throw new IOException("TLS engine is not initialized");
+          }
+          boolean handshakeReady = true;
+          if (engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
+            handshakeReady = driveTlsHandshake(channel);
+          }
+          if (handshakeReady && flushTlsOutput(channel)) {
+            SSLEngineResult result = wrapTlsIntoOutput(engine, writeBuffer, "TLS application-data wrap", false);
+            bytesConsumed = result.bytesConsumed();
+            flushTlsOutput(channel);
           }
         }
-        bytesConsumed = network.getDeterministic().log(bytesConsumed);
-        int newPosition = network.getDeterministic().log(writeBuffer.position());
-        writeBuffer.position(newPosition);
         writeBuffer.compact();
-      } else if (!network.getDeterministic().isPlayback() && channel != null) {
+      } else if (channel != null) {
         flushTlsOutput(channel);
       }
       writeBackLog();
     } while (bytesConsumed > 0);
     updateTlsInterestOps();
-    boolean drained = network.getDeterministic().log(writeBuffer.position() == 0 && !tlsEncryptedOutput.hasRemaining());
+    boolean drained = writeBuffer.position() == 0 && !tlsEncryptedOutput.hasRemaining();
     if (drained) {
       resetWriting();
       if (!closed && handler != null) {
@@ -705,30 +686,11 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     }
   }
 
-  private int readDeterministic(@Nullable SocketChannel channel) throws IOException {
-    int oldPosition = readBuffer.position();
-    int numBytesRead = -1;
-    IOException exception;
-    try {
-      if (!network.getDeterministic().isPlayback() && channel != null) {
-        numBytesRead = tlsRequired ? readTlsPlaintext(channel) : channel.read(readBuffer);
-      }
-      exception = null;
-    } catch (IOException e) {
-      exception = e;
+  private int readChannel(@Nullable SocketChannel channel) throws IOException {
+    if (channel == null) {
+      return -1;
     }
-    if (network.getDeterministic().log(exception != null)) {
-      throw network.getDeterministic().log(exception);
-    } else {
-      numBytesRead = network.getDeterministic().log(numBytesRead);
-    }
-    int newPosition = network.getDeterministic().log(readBuffer.position());
-    int oldLimit = readBuffer.limit();
-    readBuffer.limit(newPosition);
-    readBuffer.position(oldPosition);
-    network.getDeterministic().log(readBuffer);
-    readBuffer.limit(oldLimit);
-    return numBytesRead;
+    return tlsRequired ? readTlsPlaintext(channel) : channel.read(readBuffer);
   }
 
   private int readTlsPlaintext(SocketChannel channel) throws IOException {
@@ -796,12 +758,10 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   private void readFromChannel(@Nullable SocketChannel channel) throws IOException {
     boolean bytesRead;
     do {
-      int numBytesRead = readDeterministic(channel);
+      int numBytesRead = readChannel(channel);
       if (numBytesRead == -1) {
         if (tlsRequired) {
-          boolean cleanClose =
-              network.getDeterministic().log(!network.getDeterministic().isPlayback() && tlsPeerCloseNotifyReceived);
-          if (!cleanClose) {
+          if (!tlsPeerCloseNotifyReceived) {
             throw new SSLException("TLS peer closed without close_notify");
           }
           boolean notifyHandler = !closing && !closeRequested.get();
@@ -848,7 +808,6 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
             ByteBuffer slice = readBuffer.slice(readBuffer.position(), frameLength);
             readBuffer.position(readBuffer.position() + frameLength);
             IN message = inCodec.decode(slice);
-            network.getDeterministic().checkpoint();
             if (handler != null) {
               handler.handle(this, message);
             }
@@ -861,11 +820,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
         }
         readBuffer.compact();
       }
-    } while (!closed
-        && bytesRead
-        && network
-            .getDeterministic()
-            .log(network.getDeterministic().isPlayback() || (channel != null && channel.isOpen())));
+    } while (!closed && bytesRead && channel != null && channel.isOpen());
   }
 
   private void validateInboundPreamble() throws IOException {
@@ -896,59 +851,27 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
 
   @Override
   public void handle() throws IOException {
-    SocketChannel channel =
-        !network.getDeterministic().isPlayback() && key != null ? (SocketChannel) key.channel() : null;
-    network.getDeterministic().checkpoint();
-    InetAddress localAddress = null;
-    if (network
-        .getDeterministic()
-        .log(network.getDeterministic().isPlayback() || (channel != null && !channel.isConnected()))) {
-      boolean success = false;
-      IOException exception;
-      try {
-        if (!network.getDeterministic().isPlayback() && channel != null) {
-          success = channel.finishConnect();
-          if (success) {
-            localAddress = channel.socket().getLocalAddress();
-          }
-        }
-        exception = null;
-      } catch (IOException e) {
-        exception = e;
-      }
-      if (network.getDeterministic().log(exception != null)) {
-        throw network.getDeterministic().log(exception);
-      } else {
-        success = network.getDeterministic().log(success);
-      }
+    SocketChannel channel = key != null ? (SocketChannel) key.channel() : null;
+    if (channel != null && !channel.isConnected()) {
+      boolean success = channel.finishConnect();
       assert success;
-      int interestOps =
-          network.getDeterministic().isPlayback()
-              ? network.getDeterministic().log(-1)
-              : network.getDeterministic().log(key != null ? key.interestOps() : 0);
-      int newOps = (interestOps | SelectionKey.OP_READ) & ~SelectionKey.OP_CONNECT;
-      if (!network.getDeterministic().isPlayback() && key != null && key.isValid()) {
+      InetAddress address = channel.socket().getLocalAddress();
+      if (key != null && key.isValid()) {
+        int newOps = (key.interestOps() | SelectionKey.OP_READ) & ~SelectionKey.OP_CONNECT;
         key.interestOps(newOps);
       }
-      this.localAddress = network.getDeterministic().log(network.getDeterministic().isPlayback() ? null : localAddress);
+      this.localAddress = address;
       if (tlsRequired) {
         startTlsHandshake();
       } else {
         notifyConnected();
       }
     } else {
-      network.getDeterministic().checkpoint();
       if (tlsRequired && !tlsHandshakeComplete) {
-        boolean handshakeComplete;
-        if (network.getDeterministic().isPlayback()) {
-          handshakeComplete = network.getDeterministic().log(false);
-        } else {
-          if (channel == null || !tlsHandshakeStarted) {
-            throw new IOException("TLS connection is not ready to complete its handshake");
-          }
-          handshakeComplete = network.getDeterministic().log(driveTlsHandshake(channel));
+        if (channel == null || !tlsHandshakeStarted) {
+          throw new IOException("TLS connection is not ready to complete its handshake");
         }
-        if (handshakeComplete) {
+        if (driveTlsHandshake(channel)) {
           tlsHandshakeComplete = true;
           notifyConnected();
         }
@@ -956,11 +879,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
           return;
         }
       }
-      if (tlsRequired
-          && !network.getDeterministic().isPlayback()
-          && !writing
-          && tlsEncryptedOutput.hasRemaining()
-          && channel != null) {
+      if (tlsRequired && !writing && tlsEncryptedOutput.hasRemaining() && channel != null) {
         flushTlsControlOutput(channel);
       }
       if (closing) {
@@ -989,8 +908,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
   }
 
   private boolean isKeyValid() {
-    // double negation because we want the common result to be false, the default logger value
-    return !network.getDeterministic().log(network.getDeterministic().isPlayback() || !(key != null && key.isValid()));
+    return key != null && key.isValid();
   }
 
   @Override
@@ -1006,12 +924,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
       return;
     }
     SSLEngine engine = tlsEngine;
-    if (tlsHandshakeComplete
-        && engine != null
-        && !network.getDeterministic().isPlayback()
-        && !network.getDeterministic().isRecording()
-        && key != null
-        && key.isValid()) {
+    if (tlsHandshakeComplete && engine != null && key != null && key.isValid()) {
       closing = true;
       connectedFlag = false;
       network.unregisterForHeartbeat(this);
@@ -1040,7 +953,7 @@ public final class FramedConnection<OUT, IN> implements MessageChannel<OUT, IN>,
     if (isKeyValid()) {
       SelectionKey activeKey = key;
       network.cancelKey(activeKey);
-      if (!network.getDeterministic().isPlayback() && activeKey != null) {
+      if (activeKey != null) {
         try {
           activeKey.channel().close();
         } catch (IOException _) {

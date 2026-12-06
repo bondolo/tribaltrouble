@@ -3,7 +3,6 @@ package com.oddlabs.tt.client.settings;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 
-import com.oddlabs.event.Deterministic;
 import com.oddlabs.tt.audio.AudioManager;
 import com.oddlabs.tt.audio.AudioSettings;
 import com.oddlabs.tt.engine.settings.AccessibilitySettings;
@@ -18,7 +17,7 @@ import com.oddlabs.tt.gui.PulldownMenu;
 import com.oddlabs.tt.gui.Slider;
 
 /// UI panel for adjusting audio settings, including sound effects and music volume.
-public class SoundPanel extends Panel {
+public final class SoundPanel extends Panel {
   private static final int SLIDER_WIDTH = 270;
   private static final int MAX_VALUE = 20;
   private static final boolean TEMPORARILY_DISABLE_MUSIC_CONTROLS = false;
@@ -28,20 +27,16 @@ public class SoundPanel extends Panel {
         gui_root,
         AudioSettings.from(gui_root.getGUI().getSettings()),
         AccessibilitySettings.from(gui_root.getGUI().getSettings()),
-        audioManager,
-        gui_root.getGUI().getEventQueue().getDeterministic());
+        audioManager);
   }
 
   public SoundPanel(
       GUIRoot gui_root,
       AudioSettings audioSettings,
       AccessibilitySettings accessibilitySettings,
-      AudioManager audioManager,
-      Deterministic deterministic) {
+      AudioManager audioManager) {
     super(gui_root, AbstractOptionsMenu.i18n("sound_caption"));
     var editFont = getSkin().getEditFont();
-
-    boolean audioCreated = deterministic.log(audioManager != null);
 
     // Sound
     Group group_music = new Group(gui_root);
@@ -77,7 +72,7 @@ public class SoundPanel extends Panel {
     slider_music.place(label_music_low, RIGHT_MID);
     label_music_high.place(slider_music, RIGHT_MID);
     group_music.compileCanvas();
-    group_music.setDisabled(TEMPORARILY_DISABLE_MUSIC_CONTROLS || !audioCreated);
+    group_music.setDisabled(TEMPORARILY_DISABLE_MUSIC_CONTROLS);
 
     Group group_sound = new Group(gui_root);
     addChild(group_sound);
@@ -112,7 +107,6 @@ public class SoundPanel extends Panel {
     slider_sound.place(label_sound_low, RIGHT_MID);
     label_sound_high.place(slider_sound, RIGHT_MID);
     group_sound.compileCanvas();
-    group_sound.setDisabled(!audioCreated);
 
     // Audio Output
     Group group_output = new Group(gui_root);

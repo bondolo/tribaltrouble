@@ -129,20 +129,7 @@ public final class Settings implements PropertiesSerializer, SettingsRegistry {
     serializers.put(serializer.getClass(), serializer);
   }
 
-  private boolean playback;
-
-  public void setPlayback(boolean playback) {
-    this.playback = playback;
-  }
-
-  public boolean isPlayback() {
-    return playback;
-  }
-
   public void save() {
-    if (playback) {
-      return;
-    }
 
     Path settings_file =
         game_dir != null ? game_dir.resolve(AppConfig.SETTINGS_FILE_NAME) : AppConfig.SETTINGS_FILE_NAME;

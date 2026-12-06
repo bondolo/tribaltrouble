@@ -1,6 +1,5 @@
 package com.oddlabs.net;
 
-import com.oddlabs.event.Deterministic;
 import java.io.IOException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
@@ -15,9 +14,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
-/// Manages non-blocking network I/O multiplexing, heartbeat/timeout scheduling, and deterministic handler dispatch.
-/// Pass a [TlsConfig] for encrypted connections; constructors without one are for loopback harnesses and tests.
-/// Selector ticks are serialized with each other and with shutdown.
+/// Manages non-blocking network I/O multiplexing and heartbeat/timeout scheduling. Pass a [TlsConfig] for encrypted
+/// connections; constructors without one are for loopback harnesses and tests. Selector ticks are serialized with each
+/// other and with shutdown.
 public final class NetworkSelector implements AutoCloseable {
   static final long HEARTBEAT_TIMEOUT_MILLIS = TimeUnit.MINUTES.toMillis(4);
   static final long HEARTBEAT_INTERVAL_MILLIS = HEARTBEAT_TIMEOUT_MILLIS / 2;
@@ -40,32 +39,25 @@ public final class NetworkSelector implements AutoCloseable {
   private volatile @Nullable TaskThread task_thread;
   private final Selector selector = Selector.open();
 
-  private final Deterministic deterministic;
   private final @Nullable TlsConfig tlsConfig;
   private long nextDeadlineSequence;
   private volatile boolean closed;
 
-  public NetworkSelector(final Deterministic deterministic) throws IOException {
-    this(deterministic, TimeManager.DEFAULT, null);
+  public NetworkSelector() throws IOException {
+    this(TimeManager.DEFAULT, null);
   }
 
-  public NetworkSelector(Deterministic deterministic, TimeManager time_manager) throws IOException {
-    this(deterministic, time_manager, null);
+  public NetworkSelector(TimeManager time_manager) throws IOException {
+    this(time_manager, null);
   }
 
-  public NetworkSelector(Deterministic deterministic, @Nullable TlsConfig tlsConfig) throws IOException {
-    this(deterministic, TimeManager.DEFAULT, tlsConfig);
+  public NetworkSelector(@Nullable TlsConfig tlsConfig) throws IOException {
+    this(TimeManager.DEFAULT, tlsConfig);
   }
 
-  public NetworkSelector(Deterministic deterministic, TimeManager time_manager, @Nullable TlsConfig tlsConfig)
-      throws IOException {
-    this.deterministic = deterministic;
+  public NetworkSelector(TimeManager time_manager, @Nullable TlsConfig tlsConfig) throws IOException {
     this.time_manager = time_manager;
     this.tlsConfig = tlsConfig;
-  }
-
-  public Deterministic getDeterministic() {
-    return deterministic;
   }
 
   @Nullable TlsConfig getTlsConfig() {
@@ -84,7 +76,7 @@ public final class NetworkSelector implements AutoCloseable {
       }
       TaskThread current = task_thread;
       if (current == null) {
-        current = new TaskThread(deterministic, selector::wakeup);
+        current = new TaskThread(selector::wakeup);
         task_thread = current;
       }
       return current;
@@ -229,7 +221,7 @@ public final class NetworkSelector implements AutoCloseable {
         } else {
           selectTimeout = Math.min(nextHeartbeat, timeout);
         }
-        boolean selected = deterministic.log(selector.select(selectTimeout) > 0);
+        boolean selected = selector.select(selectTimeout) > 0;
         processPendingActions();
         if (selected && !closed) doTick();
       } finally {
@@ -253,7 +245,7 @@ public final class NetworkSelector implements AutoCloseable {
         processTasks();
         processPendingActions();
         processHeartbeats(time_manager.getMillis());
-        boolean selected = deterministic.log(selector.selectNow() > 0);
+        boolean selected = selector.selectNow() > 0;
         processPendingActions();
         if (selected && !closed) doTick();
       } finally {
@@ -267,43 +259,33 @@ public final class NetworkSelector implements AutoCloseable {
   }
 
   void cancelKey(@Nullable SelectionKey key) {
-    Integer handler_key = null;
-    if (!deterministic.isPlayback() && key != null) {
-      handler_key = (Integer) key.attachment();
-      key.attach(null);
-      key.cancel();
+    if (key == null) {
+      return;
     }
-    handler_key = deterministic.log(handler_key);
+    Integer handler_key = (Integer) key.attachment();
+    key.attach(null);
+    key.cancel();
     if (handler_key != null) {
       handler_map.remove(handler_key);
     }
   }
 
   void attachToKey(@Nullable SelectionKey key, Handler handler) {
-    Integer handler_key = null;
-    if (!deterministic.isPlayback() && key != null) {
-      handler_key = current_handler_id++;
-      key.attach(handler_key);
+    if (key == null) {
+      return;
     }
-    handler_key = deterministic.log(handler_key);
-    if (handler_key != null) {
-      handler_map.put(handler_key, handler);
-    }
+    Integer handler_key = current_handler_id++;
+    key.attach(handler_key);
+    handler_map.put(handler_key, handler);
   }
 
   private void doTick() throws IOException {
-    Iterator<SelectionKey> selected_keys = null;
-    if (!deterministic.isPlayback()) selected_keys = selector.selectedKeys().iterator();
-    while (deterministic.log(deterministic.isPlayback() || selected_keys.hasNext())) {
-      SelectionKey key;
-      if (!deterministic.isPlayback()) {
-        key = selected_keys.next();
-        selected_keys.remove();
-      } else key = null;
-      if (deterministic.log(deterministic.isPlayback() || !key.isValid())) continue;
-      Integer handler_key = null;
-      if (!deterministic.isPlayback()) handler_key = (Integer) key.attachment();
-      handler_key = deterministic.log(handler_key);
+    Iterator<SelectionKey> selected_keys = selector.selectedKeys().iterator();
+    while (selected_keys.hasNext()) {
+      SelectionKey key = selected_keys.next();
+      selected_keys.remove();
+      if (!key.isValid()) continue;
+      Integer handler_key = (Integer) key.attachment();
       Handler handler = handler_map.get(handler_key);
       if (handler == null) continue;
       try {

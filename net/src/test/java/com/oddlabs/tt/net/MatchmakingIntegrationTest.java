@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchmaking.ChatRoomEntry;
 import com.oddlabs.matchmaking.ChatRoomUser;
 import com.oddlabs.matchmaking.GameSession;
@@ -266,7 +265,7 @@ final class MatchmakingIntegrationTest {
     Login returningLogin = new Login("returninguser", "returning-password");
     database.createUser(returningLogin, new LoginDetails("returning@example.com"), null);
 
-    NetworkSelector selector = new NetworkSelector(new NotDeterministic());
+    NetworkSelector selector = new NetworkSelector();
     try (Network network = new Network(selector);
         MatchmakingServer server = new MatchmakingServer(selector, loopback, 0, database);
         MatchmakingClient host = new MatchmakingClient(network, new InetSocketAddress(loopback, server.getPort()));
@@ -402,7 +401,7 @@ final class MatchmakingIntegrationTest {
   @Test
   void gameLifecycleUpdatesStatusResultsRankingsAndGameDirectory() throws Exception {
     InetAddress loopback = InetAddress.getLoopbackAddress();
-    NetworkSelector selector = new NetworkSelector(new NotDeterministic());
+    NetworkSelector selector = new NetworkSelector();
     try (Network network = new Network(selector);
         MatchmakingServer matchmakingServer = new MatchmakingServer(selector, loopback, 0, database);
         MatchmakingClient winner =

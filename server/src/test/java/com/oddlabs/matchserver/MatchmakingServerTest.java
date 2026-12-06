@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchmaking.GameHost;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
@@ -132,7 +131,7 @@ final class MatchmakingServerTest {
 
   @Test
   void rejectsUnsupportedProtocolVersion() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient client = new RecordingClient(network, server.getPort())) {
       client.channel.send(new MatchmakingRequest.LoginRequest(99, new Login("bad", "pw"), REVISION));
@@ -148,7 +147,7 @@ final class MatchmakingServerTest {
 
   @Test
   void countersAreIsolatedBetweenServers() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer firstServer = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         MatchmakingServer secondServer = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient firstClient = new RecordingClient(network, firstServer.getPort());
@@ -199,7 +198,7 @@ final class MatchmakingServerTest {
       statement.executeUpdate("DROP TABLE online_profiles");
     }
 
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient client = new RecordingClient(network, server.getPort())) {
       client.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
@@ -231,7 +230,7 @@ final class MatchmakingServerTest {
             250);
     SerdePayload tunnelPayload = serdePayload("{\"type\":\"Chat\",\"text\":\"hello over tunnel\"}");
 
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient hostClient = new RecordingClient(network, server.getPort());
         RecordingClient guestClient = new RecordingClient(network, server.getPort())) {
@@ -319,7 +318,7 @@ final class MatchmakingServerTest {
 
   @Test
   void rejectsPreAuthAndDuplicateAuthRequests() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient preAuthClient = new RecordingClient(network, server.getPort());
         RecordingClient duplicateAuthClient = new RecordingClient(network, server.getPort())) {
@@ -336,7 +335,7 @@ final class MatchmakingServerTest {
 
   @Test
   void preAuthPerIpLimitRejectsSocketsAndReleasesCapacityOnDisconnect() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database, 2, 1);
         RecordingClient firstClient = new RecordingClient(network, server.getPort());
         RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
@@ -356,7 +355,7 @@ final class MatchmakingServerTest {
 
   @Test
   void preAuthGlobalLimitRejectsSocketsAndReleasesCapacityOnDisconnect() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database, 1, 2);
         RecordingClient firstClient = new RecordingClient(network, server.getPort());
         RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
@@ -378,7 +377,7 @@ final class MatchmakingServerTest {
   void failedLoginCanRetryOnSameConnection() throws Exception {
     database.createUser(new Login("retryuser", "secretpass"), new LoginDetails("retry@example.com"), null);
 
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient client = new RecordingClient(network, server.getPort())) {
       client.channel.send(
@@ -402,7 +401,7 @@ final class MatchmakingServerTest {
 
   @Test
   void rejectsMalformedRegisterGamePayloadWithoutListingGame() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database);
         RecordingClient hostClient = new RecordingClient(network, server.getPort());
         RecordingClient guestClient = new RecordingClient(network, server.getPort())) {

@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.util.ByteBufferOutputStream;
 import io.micronaut.core.type.Argument;
 import java.io.IOException;
@@ -140,7 +139,7 @@ public abstract class MessageCodecContractTest<M> {
     AtomicReference<IOException> clientError = new AtomicReference<>();
     AtomicReference<MessageChannel<M, M>> serverChannelRef = new AtomicReference<>();
 
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         SocketConnectionListener listener =
             new SocketConnectionListener(
                 network,

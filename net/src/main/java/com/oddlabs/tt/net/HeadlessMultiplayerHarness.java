@@ -1,6 +1,5 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.net.JitterConfig;
 import com.oddlabs.net.JitterTimeManager;
 import com.oddlabs.net.NetworkSelector;
@@ -117,7 +116,7 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
       TimeManager timeManager,
       int ticksPerChecksum)
       throws IOException {
-    NetworkSelector network = new NetworkSelector(new NotDeterministic(), timeManager);
+    NetworkSelector network = new NetworkSelector(timeManager);
     Router router =
         new Router(
             network,

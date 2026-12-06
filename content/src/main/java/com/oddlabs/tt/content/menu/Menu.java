@@ -1,7 +1,6 @@
 package com.oddlabs.tt.content.menu;
 
 import com.oddlabs.net.NetworkSelector;
-import com.oddlabs.tt.audio.AudioSettings;
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
@@ -36,7 +35,6 @@ import com.oddlabs.tt.gui.GUIObject;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.MenuButton;
 import com.oddlabs.tt.gui.MessageForm;
-import com.oddlabs.tt.gui.WarningForm;
 import com.oddlabs.tt.input.GameAction;
 import com.oddlabs.tt.input.InputEvent;
 import com.oddlabs.tt.input.InputPhase;
@@ -323,16 +321,12 @@ public abstract class Menu extends CameraDelegate<Camera> {
         peer.getNetwork().getSelector(),
         screenManager,
         peer.getAudioManager(),
-        (GUIRoot gui_root) -> finishMainMenu(peer, gui_root, first_progress, generator, screenManager),
+        (GUIRoot gui_root) -> finishMainMenu(peer, gui_root, generator, screenManager),
         mode);
   }
 
   private static Screen finishMainMenu(
-      Peer peer,
-      GUIRoot gui_root,
-      boolean first_progress,
-      WorldGenerator<Landscape> generator,
-      ScreenManager screenManager) {
+      Peer peer, GUIRoot gui_root, WorldGenerator<Landscape> generator, ScreenManager screenManager) {
     peer.getFramePacer().freezeTime();
     WorldParameters world_params = new WorldParameters("", 2, Player.DEFAULT_MAX_UNIT_COUNT);
     var players = List.of(new PlayerInfo(0, Tribe.NATIVES, ""));
@@ -374,17 +368,6 @@ public abstract class Menu extends CameraDelegate<Camera> {
             peer,
             screenManager);
     gui_root.pushDelegate(main_menu);
-    AudioSettings audioSettings = AudioSettings.from(peer.getSettings());
-    if (first_progress
-        && audioSettings.warning_no_sound
-        && !peer.getEventQueue().getDeterministic().log(peer.getAudioManager() != null)) {
-      gui_root.addModalForm(
-          new WarningForm(
-              gui_root,
-              i18n("sound_not_available_caption"),
-              i18n("sound_not_available_message"),
-              doNotShowAgain -> audioSettings.warning_no_sound = !doNotShowAgain));
-    }
     if (!peer.isNetworkAvailable()) {
       gui_root.addModalForm(
           new MessageForm(

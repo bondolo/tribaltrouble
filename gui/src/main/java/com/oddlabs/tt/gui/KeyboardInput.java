@@ -1,22 +1,18 @@
 package com.oddlabs.tt.gui;
 
-import com.oddlabs.event.Deterministic;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.engine.render.FramePacer;
 import com.oddlabs.tt.input.InputProvider;
 import com.oddlabs.tt.input.Key;
 import com.oddlabs.tt.input.Modifier;
 import java.util.Set;
-import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
 /// High-level keyboard input processing, including magic developer keys and modifiers.
 public final class KeyboardInput {
-  private static final Logger logger = Logger.getLogger(KeyboardInput.class.getName());
   private static final int LITTLE_WARP = 1000;
   public static final int MEDIUM_WARP = 10000;
   public static final int LARGE_WARP = 100000;
-  private static final int GOTO_END_OF_LOG_WARP = Integer.MAX_VALUE / 2;
 
   private final @Nullable FramePacer framePacer;
 
@@ -54,18 +50,13 @@ public final class KeyboardInput {
     return left_meta_down || right_meta_down;
   }
 
-  /// Processes playback and developer magic keys; when `playback` is true, ignores developer mode and modifier checks.
+  /// Processes developer magic keys when developer mode and modifiers are active.
   private boolean checkMagicKey(
-      boolean event_key_down,
-      Key event_key,
-      boolean inDeveloperMode,
-      boolean playback,
-      boolean repeat,
-      Runnable shutdownAction) {
+      boolean event_key_down, Key event_key, boolean inDeveloperMode, boolean repeat, Runnable shutdownAction) {
     boolean control_down = left_control_down || right_control_down;
     boolean shift_down = left_shift_down || right_shift_down;
     boolean keys_enabled = inDeveloperMode && control_down && shift_down && !repeat;
-    if (event_key_down && (keys_enabled || playback)) {
+    if (event_key_down && keys_enabled) {
       // check for special events that shouldn't generate events
       switch (event_key) {
         case RIGHT, UP, PAGE_UP -> {
@@ -91,58 +82,33 @@ public final class KeyboardInput {
           }
           return true;
         }
-        case END -> {
-          logger.info("WARP UNTIL END OF EVENT LOG");
-          if (framePacer != null) {
-            framePacer.warpTime(GOTO_END_OF_LOG_WARP);
-          }
-          return true;
-        }
         default -> {}
       }
     }
     return false;
   }
 
-  public void checkMagicKeys(InputProvider<?> input, Deterministic deterministic) {
-    if (deterministic.isPlayback()) {
-      // During playback the keyboard is used for playback control
-      input.pollKeyboard();
-      while (input.nextKeyboardEvent()) {
-        int event_key_code = input.getEventKey();
-        var event_key = Key.fromSdlCode(event_key_code);
-        if (Key.KEY_UNKNOWN != event_key) {
-          boolean event_key_state = input.getEventKeyState();
-          checkMagicKey(event_key_state, event_key, true, true, input.isRepeatEvent(), () -> {});
-        }
-      }
-    }
-  }
-
   public boolean poll(InputProvider<?> input, LocalInput localInput, GUIRoot gui_root) {
-    Deterministic deterministic = localInput.getDeterministic();
     boolean result = false;
     input.pollKeyboard();
-    if (!deterministic.isPlayback()) {
-      // Update modifiers from raw state to handle lost events or initial state
-      left_shift_down = input.isKeyDown(Key.LSHIFT.getSdlCode());
-      right_shift_down = input.isKeyDown(Key.RSHIFT.getSdlCode());
-      left_control_down = input.isKeyDown(Key.LCONTROL.getSdlCode());
-      right_control_down = input.isKeyDown(Key.RCONTROL.getSdlCode());
-      left_alt_down = input.isKeyDown(Key.LALT.getSdlCode());
-      right_alt_down = input.isKeyDown(Key.RALT.getSdlCode());
-      left_meta_down = input.isKeyDown(Key.LSUPER.getSdlCode());
-      right_meta_down = input.isKeyDown(Key.RSUPER.getSdlCode());
-    }
+    // Update modifiers from raw state to handle lost events or initial state
+    left_shift_down = input.isKeyDown(Key.LSHIFT.getSdlCode());
+    right_shift_down = input.isKeyDown(Key.RSHIFT.getSdlCode());
+    left_control_down = input.isKeyDown(Key.LCONTROL.getSdlCode());
+    right_control_down = input.isKeyDown(Key.RCONTROL.getSdlCode());
+    left_alt_down = input.isKeyDown(Key.LALT.getSdlCode());
+    right_alt_down = input.isKeyDown(Key.RALT.getSdlCode());
+    left_meta_down = input.isKeyDown(Key.LSUPER.getSdlCode());
+    right_meta_down = input.isKeyDown(Key.RSUPER.getSdlCode());
 
-    while (deterministic.log(input.nextKeyboardEvent())) {
+    while (input.nextKeyboardEvent()) {
       result = true;
-      int event_key_code = deterministic.log(input.getEventKey());
-      int event_key_mods = deterministic.log(input.getEventKeyMods());
+      int event_key_code = input.getEventKey();
+      int event_key_mods = input.getEventKeyMods();
       Key event_key = Key.fromSdlCode(event_key_code);
-      boolean event_key_down = deterministic.log(input.getEventKeyState());
-      int event_codepoint = deterministic.log(input.getEventCodepoint());
-      boolean repeat_event = deterministic.log(input.isRepeatEvent());
+      boolean event_key_down = input.getEventKeyState();
+      int event_codepoint = input.getEventCodepoint();
+      boolean repeat_event = input.isRepeatEvent();
 
       switch (event_key) {
         case LSHIFT -> left_shift_down = event_key_down;
@@ -158,7 +124,7 @@ public final class KeyboardInput {
           // They are processed into the actions set below.
       }
 
-      if (checkMagicKey(event_key_down, event_key, AppConfig.DEVELOPER_MODE, false, repeat_event, localInput::shutdown))
+      if (checkMagicKey(event_key_down, event_key, AppConfig.DEVELOPER_MODE, repeat_event, localInput::shutdown))
         continue;
 
       Set<Modifier> modifiers = Modifier.fromMask(event_key_mods);

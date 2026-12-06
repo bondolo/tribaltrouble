@@ -1,6 +1,5 @@
 package com.oddlabs.tt.gui;
 
-import com.oddlabs.event.Deterministic;
 import com.oddlabs.tt.engine.cursor.Cursor;
 import com.oddlabs.tt.engine.cursor.CursorFile;
 import com.oddlabs.tt.input.ExtendedMouseButton;
@@ -27,7 +26,6 @@ public final class PointerInput {
   private final LocalInput localInput;
 
   private final Map<CursorType, Cursor> cursors = new EnumMap<>(CursorType.class);
-  private Cursor debug_cursor = Cursor.NULL_CURSOR;
 
   private float current_scale = 1.0f;
   private float current_pixel_density = 1.0f;
@@ -65,21 +63,16 @@ public final class PointerInput {
     }
 
     // Close old cursors to prevent native memory leaks and stale cursor handles
-    if (debug_cursor != Cursor.NULL_CURSOR) {
-      debug_cursor.close();
-    }
     for (Cursor c : cursors.values()) {
-      if (c != Cursor.NULL_CURSOR && c != debug_cursor) {
+      if (c != Cursor.NULL_CURSOR) {
         c.close();
       }
     }
     cursors.clear();
 
-    debug_cursor = new CursorFile("/textures/gui/pointer_clientload_32_8.png", 4, 4, imageScale).get();
     cursors.put(CursorType.NORMAL, new CursorFile("/textures/gui/pointer_32_8.png", 4, 4, imageScale).get());
     cursors.put(CursorType.TARGET, new CursorFile("/textures/gui/pointer_target_32_8.png", 28, 28, imageScale).get());
     cursors.put(CursorType.TEXT, new CursorFile("/textures/gui/pointer_text_32_8.png", 12, 22, imageScale).get());
-    cursors.put(CursorType.DEBUG, debug_cursor);
     cursors.put(CursorType.NULL, Cursor.NULL_CURSOR);
 
     if (active_cursor_type != null) {
@@ -128,7 +121,7 @@ public final class PointerInput {
 
   public void setCursorPosition(int x, int y) {
     localInput.setMousePosition(x, y);
-    if (!localInput.getDeterministic().isPlayback()) inputProvider.setCursorPosition(x, y);
+    inputProvider.setCursorPosition(x, y);
   }
 
   private void resetCursorPos() {
@@ -143,8 +136,7 @@ public final class PointerInput {
     //noinspection unchecked
     InputProvider<Long> provider = (InputProvider<Long>) inputProvider;
 
-    var useCursor = localInput.getDeterministic().isPlayback() ? debug_cursor : cursor;
-    provider.setNativeCursor(useCursor.getCursor());
+    provider.setNativeCursor(cursor.getCursor());
   }
 
   private void updateMouse(GUIRoot gui_root, int x, int y, int dz, int dx) {
@@ -162,24 +154,23 @@ public final class PointerInput {
   }
 
   public void poll(GUIRoot gui_root) {
-    Deterministic deterministic = localInput.getDeterministic();
     inputProvider.pollMouse();
     int accum_x = last_x;
     int accum_y = last_y;
     int accum_dz = 0;
     int accum_dx = 0;
-    while (deterministic.log(inputProvider.nextMouseEvent())) {
-      accum_x = deterministic.log(inputProvider.getEventX());
-      accum_y = deterministic.log(inputProvider.getEventY());
-      accum_dz += deterministic.log(inputProvider.getEventDWheel());
-      accum_dx += deterministic.log(inputProvider.getEventDWheelX());
-      int rawButton = deterministic.log(inputProvider.getEventButton());
+    while (inputProvider.nextMouseEvent()) {
+      accum_x = inputProvider.getEventX();
+      accum_y = inputProvider.getEventY();
+      accum_dz += inputProvider.getEventDWheel();
+      accum_dx += inputProvider.getEventDWheelX();
+      int rawButton = inputProvider.getEventButton();
       MouseButton button = MouseButton.fromInt(rawButton);
       if (button != null) {
         updateMouse(gui_root, accum_x, accum_y, accum_dz, accum_dx);
         accum_dz = 0;
         accum_dx = 0;
-        if (deterministic.log(inputProvider.getEventButtonState())) {
+        if (inputProvider.getEventButtonState()) {
           if (buttons.add(button)) {
             if (drag_button == null) {
               drag_button = button;
@@ -198,7 +189,7 @@ public final class PointerInput {
           updateMouse(gui_root, accum_x, accum_y, accum_dz, accum_dx);
           accum_dz = 0;
           accum_dx = 0;
-          if (deterministic.log(inputProvider.getEventButtonState())) {
+          if (inputProvider.getEventButtonState()) {
             localInput.extendedMousePressed(gui_root, extButton);
           } else {
             localInput.extendedMouseReleased(gui_root, extButton);

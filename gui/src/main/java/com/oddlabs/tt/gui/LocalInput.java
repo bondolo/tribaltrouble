@@ -1,6 +1,5 @@
 package com.oddlabs.tt.gui;
 
-import com.oddlabs.event.Deterministic;
 import com.oddlabs.tt.engine.render.FramePacer;
 import com.oddlabs.tt.input.ExtendedMouseButton;
 import com.oddlabs.tt.input.InputManager;
@@ -12,7 +11,6 @@ import com.oddlabs.tt.window.LWJGL3Window;
 import com.oddlabs.tt.window.Window;
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
@@ -26,7 +24,6 @@ public final class LocalInput implements AutoCloseable {
   private final Window window;
   private final InputProvider<?> inputProvider;
   private final InputManager inputManager;
-  private final Deterministic deterministic;
   private final Runnable shutdownAction;
   private final KeyboardInput keyboardInput;
   private final PointerInput pointerInput;
@@ -35,14 +32,9 @@ public final class LocalInput implements AutoCloseable {
   private final Set<Modifier> global_modifiers = EnumSet.noneOf(Modifier.class);
 
   public LocalInput(
-      Window lwjglWindow,
-      InputManager inputManager,
-      Deterministic deterministic,
-      Runnable shutdownAction,
-      @Nullable FramePacer framePacer) {
+      Window lwjglWindow, InputManager inputManager, Runnable shutdownAction, @Nullable FramePacer framePacer) {
     this.window = lwjglWindow;
     this.inputManager = inputManager;
-    this.deterministic = deterministic;
     this.shutdownAction = shutdownAction;
     this.keyboardInput = new KeyboardInput(framePacer);
     if (lwjglWindow instanceof LWJGL3Window win) {
@@ -55,19 +47,6 @@ public final class LocalInput implements AutoCloseable {
     }
   }
 
-  public LocalInput(
-      Window lwjglWindow,
-      InputManager inputManager,
-      Deterministic deterministic,
-      BooleanSupplier developerModeSupplier,
-      Runnable shutdownAction) {
-    this(lwjglWindow, inputManager, deterministic, shutdownAction, null);
-  }
-
-  public LocalInput(Window lwjglWindow, InputManager inputManager, Deterministic deterministic) {
-    this(lwjglWindow, inputManager, deterministic, () -> {}, null);
-  }
-
   public void shutdown() {
     shutdownAction.run();
   }
@@ -76,17 +55,9 @@ public final class LocalInput implements AutoCloseable {
     return window;
   }
 
-  public Deterministic getDeterministic() {
-    return deterministic;
-  }
-
   public void poll(GUIRoot root) {
     pointerInput.poll(root);
     keyboardInput.poll(inputProvider, this, root);
-  }
-
-  public void checkMagicKeys() {
-    keyboardInput.checkMagicKeys(inputProvider, deterministic);
   }
 
   public void setKeys(Key key, boolean state, Set<Modifier> modifiers) {
@@ -181,8 +152,8 @@ public final class LocalInput implements AutoCloseable {
       lwjgl3InputProvider.initCallbacks();
     }
     pointerInput.loadCursors(window.getPixelDensity());
-    mouse_x = deterministic.log(inputProvider.getMouseX());
-    mouse_y = deterministic.log(inputProvider.getMouseY());
+    mouse_x = inputProvider.getMouseX();
+    mouse_y = inputProvider.getMouseY();
   }
 
   @Override

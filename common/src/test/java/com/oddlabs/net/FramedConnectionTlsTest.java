@@ -9,9 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.LoadDeterministic;
-import com.oddlabs.event.NotDeterministic;
-import com.oddlabs.event.SaveDeterministic;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -25,8 +22,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -46,7 +41,6 @@ import javax.net.ssl.TrustManagerFactory;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.io.TempDir;
 
 /// Verifies TLS 1.3 framing and strict peer certificate validation.
 @Timeout(15)
@@ -85,8 +79,8 @@ final class FramedConnectionTlsTest {
   void tls13FramedMessagesRoundTripWithExplicitlyTrustedSelfSignedCertificate() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicInteger serverConnected = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
       AtomicInteger serverClosed = new AtomicInteger();
@@ -180,8 +174,8 @@ final class FramedConnectionTlsTest {
   void loopbackConnectionCanExplicitlyDisableSelectorTls() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicInteger serverConnected = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
       List<byte[]> received = new ArrayList<>();
@@ -255,8 +249,8 @@ final class FramedConnectionTlsTest {
   void tlsTruncatedEofWithoutCloseNotifyIsRejected() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicInteger serverConnected = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
       AtomicReference<IOException> serverError = new AtomicReference<>();
@@ -330,7 +324,7 @@ final class FramedConnectionTlsTest {
 
   @Test
   void fullEncryptedInputIsRejectedWithoutGrowingBeyondTlsRecordLimit() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext(true)));
+    try (NetworkSelector network = new NetworkSelector(TlsConfig.from(clientContext(true)));
         ServerSocketChannel listener = ServerSocketChannel.open()) {
       listener.bind(new InetSocketAddress(loopbackAddress(), 0));
       FramedConnection<byte[], byte[]> connection =
@@ -372,8 +366,8 @@ final class FramedConnectionTlsTest {
   void selfSignedCertificateIsRejectedWhenNotTrusted() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(false);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicReference<IOException> clientError = new AtomicReference<>();
       InetAddress loopback = loopbackAddress();
       try (SocketConnectionListener listener =
@@ -424,8 +418,8 @@ final class FramedConnectionTlsTest {
   void trustedCertificateForDifferentHostnameIsRejected() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicReference<IOException> clientError = new AtomicReference<>();
       InetAddress mismatchedHost = InetAddress.getByAddress("wrong.example", new byte[] {127, 0, 0, 1});
       try (SocketConnectionListener listener =
@@ -475,7 +469,7 @@ final class FramedConnectionTlsTest {
   @Test
   void plaintextFramedPreambleIsRejectedByTlsListener() throws Exception {
     SSLContext serverContext = serverContext();
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext))) {
       AtomicReference<IOException> serverError = new AtomicReference<>();
       InetAddress loopback = loopbackAddress();
       try (SocketConnectionListener listener =
@@ -521,8 +515,8 @@ final class FramedConnectionTlsTest {
   void localCloseDrainsInFlightPeerDataWithoutOverflowOrCallbacks() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicReference<MessageChannel<byte[], byte[]>> serverChannel = new AtomicReference<>();
       AtomicInteger serverClosed = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
@@ -617,8 +611,8 @@ final class FramedConnectionTlsTest {
   void localCloseSuppressesErrorOnPeerTruncatedEof() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicReference<MessageChannel<byte[], byte[]>> serverChannel = new AtomicReference<>();
       AtomicInteger clientConnected = new AtomicInteger();
       AtomicInteger clientClosed = new AtomicInteger();
@@ -693,9 +687,8 @@ final class FramedConnectionTlsTest {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
     AtomicLong clock = new AtomicLong(1_000L);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork =
-            new NetworkSelector(new NotDeterministic(), clock::get, TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(clock::get, TlsConfig.from(clientContext))) {
       AtomicInteger serverConnected = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
       AtomicInteger clientClosed = new AtomicInteger();
@@ -776,8 +769,8 @@ final class FramedConnectionTlsTest {
   void tlsLargeBurstAndPostHandshakeKeyUpdatePreserveMessages() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
       AtomicReference<MessageChannel<byte[], byte[]>> serverChannel = new AtomicReference<>();
       AtomicInteger serverConnected = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
@@ -870,148 +863,6 @@ final class FramedConnectionTlsTest {
         }
         client.close();
       }
-    }
-  }
-
-  @Test
-  void deterministicRecordingAndPlaybackMatchOnTlsCleanClose(@TempDir Path tempDir) throws Exception {
-    Path recordingFile = tempDir.resolve("tls-session.log");
-    SSLContext serverContext = serverContext();
-    SSLContext clientContext = clientContext(true);
-    InetAddress loopback = loopbackAddress();
-    byte[] requestPayload = "ping-tls-deterministic".getBytes(StandardCharsets.UTF_8);
-    int serverPort;
-
-    SaveDeterministic recorder = new SaveDeterministic(recordingFile);
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(recorder, TlsConfig.from(clientContext))) {
-      AtomicInteger serverClosed = new AtomicInteger();
-      AtomicBoolean serverEchoSent = new AtomicBoolean();
-      AtomicInteger recordedConnected = new AtomicInteger();
-      AtomicInteger recordedClosed = new AtomicInteger();
-      AtomicReference<IOException> recordedError = new AtomicReference<>();
-      List<byte[]> recordedReceived = new ArrayList<>();
-      try (SocketConnectionListener listener =
-          new SocketConnectionListener(
-              serverNetwork,
-              new InetSocketAddress(loopback, 0),
-              new ConnectionListenerInterface() {
-                @Override
-                public void error(SocketConnectionListener listener, IOException e) {
-                  throw new AssertionError(e);
-                }
-
-                @Override
-                public void incomingConnection(SocketConnectionListener listener, InetAddress address) {
-                  listener.acceptFramedConnection(
-                      RAW_CODEC,
-                      RAW_CODEC,
-                      new MessageChannelHandler<>() {
-                        @Override
-                        public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {
-                          serverEchoSent.set(true);
-                          channel.send(message);
-                        }
-
-                        @Override
-                        public void writeBufferDrained(MessageChannel<byte[], byte[]> channel) {
-                          if (serverEchoSent.get()) {
-                            channel.close();
-                          }
-                        }
-
-                        @Override
-                        public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
-                          throw new AssertionError(e);
-                        }
-
-                        @Override
-                        public void closed(MessageChannel<byte[], byte[]> channel) {
-                          serverClosed.incrementAndGet();
-                        }
-                      });
-                }
-              })) {
-        serverPort = listener.getPort();
-        new FramedConnection<>(
-            clientNetwork,
-            new InetSocketAddress(loopback, serverPort),
-            RAW_CODEC,
-            RAW_CODEC,
-            new MessageChannelHandler<>() {
-              @Override
-              public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {
-                recordedReceived.add(message);
-              }
-
-              @Override
-              public void connected(MessageChannel<byte[], byte[]> channel) {
-                recordedConnected.incrementAndGet();
-                channel.send(requestPayload);
-              }
-
-              @Override
-              public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
-                recordedError.set(e);
-              }
-
-              @Override
-              public void closed(MessageChannel<byte[], byte[]> channel) {
-                recordedClosed.incrementAndGet();
-              }
-            });
-        tickUntil(clientNetwork, serverNetwork, () -> recordedClosed.get() == 1 || recordedError.get() != null);
-        assertNull(recordedError.get());
-        assertEquals(1, recordedClosed.get());
-        assertEquals(1, recordedConnected.get());
-        assertEquals(1, recordedReceived.size());
-        assertArrayEquals(requestPayload, recordedReceived.getFirst());
-      }
-    } finally {
-      recorder.endLog();
-    }
-
-    LoadDeterministic playback = new LoadDeterministic(recordingFile, false);
-    try (NetworkSelector playbackNetwork = new NetworkSelector(playback, TlsConfig.from(clientContext))) {
-      AtomicInteger playbackConnected = new AtomicInteger();
-      AtomicInteger playbackClosed = new AtomicInteger();
-      AtomicReference<IOException> playbackError = new AtomicReference<>();
-      List<byte[]> playbackReceived = new ArrayList<>();
-      new FramedConnection<>(
-          playbackNetwork,
-          new InetSocketAddress(loopback, serverPort),
-          RAW_CODEC,
-          RAW_CODEC,
-          new MessageChannelHandler<>() {
-            @Override
-            public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {
-              playbackReceived.add(message);
-            }
-
-            @Override
-            public void connected(MessageChannel<byte[], byte[]> channel) {
-              playbackConnected.incrementAndGet();
-              channel.send(requestPayload);
-            }
-
-            @Override
-            public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
-              playbackError.set(e);
-            }
-
-            @Override
-            public void closed(MessageChannel<byte[], byte[]> channel) {
-              playbackClosed.incrementAndGet();
-            }
-          });
-      tickUntil(playbackNetwork, () -> playbackClosed.get() == 1 || playbackError.get() != null);
-      assertNull(playbackError.get());
-      assertEquals(1, playbackClosed.get());
-      assertEquals(1, playbackConnected.get());
-      assertEquals(1, playbackReceived.size());
-      assertArrayEquals(requestPayload, playbackReceived.getFirst());
-    } finally {
-      playback.endLog();
     }
   }
 

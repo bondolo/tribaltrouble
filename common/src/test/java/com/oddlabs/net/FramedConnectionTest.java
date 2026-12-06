@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -79,7 +78,7 @@ final class FramedConnectionTest {
   @Test
   void earlierHeartbeatDeadlineDoesNotDelayTlsHandshakeTimeout() throws Exception {
     AtomicLong now = new AtomicLong();
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+    try (NetworkSelector network = new NetworkSelector(now::get)) {
       MessageChannelHandler<byte[], byte[]> noOpHandler =
           new MessageChannelHandler<>() {
             @Override
@@ -147,7 +146,7 @@ final class FramedConnectionTest {
 
   @Test
   void selectorCloseWaitsForActiveCallback() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       AtomicReference<MessageChannel<byte[], byte[]>> serverConnection = new AtomicReference<>();
       CountDownLatch callbackEntered = new CountDownLatch(1);
       CountDownLatch releaseCallback = new CountDownLatch(1);
@@ -255,7 +254,7 @@ final class FramedConnectionTest {
 
   @Test
   void largeFrameAndBacklogRoundTripSuccessfully() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       List<byte[]> received = new ArrayList<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -322,7 +321,7 @@ final class FramedConnectionTest {
     int workerCount = 4;
     int messagesPerWorker = 128;
     int messageCount = workerCount * messagesPerWorker;
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       List<byte[]> received = new ArrayList<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       AtomicBoolean serverDisconnected = new AtomicBoolean();
@@ -433,7 +432,7 @@ final class FramedConnectionTest {
 
   @Test
   void fragmentedHeaderAndPayloadAreReassembled() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       List<byte[]> received = new ArrayList<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -477,7 +476,7 @@ final class FramedConnectionTest {
   void invalidFrameLengthsTriggerIOExceptionAndClose() throws Exception {
     int[] invalidLengths = {-1, FramedConnection.MAX_FRAME_SIZE + 1};
     for (int badLength : invalidLengths) {
-      try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+      try (NetworkSelector network = new NetworkSelector()) {
         AtomicReference<IOException> errorRef = new AtomicReference<>();
         AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
         try (SocketConnectionListener listener =
@@ -514,7 +513,7 @@ final class FramedConnectionTest {
 
   @Test
   void reentrantCloseStopsDecodingRemainingBufferedFramesAndSendAfterCloseIsNoOp() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       List<byte[]> received = new ArrayList<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -563,7 +562,7 @@ final class FramedConnectionTest {
 
   @Test
   void dnsErrorDeliversIOExceptionOnceToHandlerAndCloses() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       List<IOException> delivered = new ArrayList<>();
       FramedConnection<byte[], byte[]> conn =
           new FramedConnection<>(
@@ -596,7 +595,7 @@ final class FramedConnectionTest {
   void serdeCodecAndEncodedMessageBroadcastRoundTrip() throws Exception {
     SerdeMessageCodec<SerdeMessageCodecTest.TestEnvelope> codec =
         new SerdeMessageCodec<>(SerdeMessageCodecTest.TestEnvelope.class);
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       List<SerdeMessageCodecTest.TestEnvelope> received = new ArrayList<>();
       AtomicInteger serverConnected = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
@@ -687,7 +686,7 @@ final class FramedConnectionTest {
 
   @Test
   void closeDuringConnectedCallbackCancelsChannelCleanly() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       AtomicInteger serverConnected = new AtomicInteger();
       List<byte[]> serverReceived = new ArrayList<>();
       AtomicReference<IOException> clientError = new AtomicReference<>();
@@ -740,7 +739,7 @@ final class FramedConnectionTest {
 
   @Test
   void outboundEmptyAndOversizedFramesThrowIllegalArgumentException() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       FramedConnection<byte[], byte[]> conn =
           new FramedConnection<>(network, "127.0.0.1", 1, RAW_CODEC, RAW_CODEC, null);
       assertThrows(IllegalArgumentException.class, () -> conn.send(new byte[0]));
@@ -755,7 +754,7 @@ final class FramedConnectionTest {
 
   @Test
   void remotePeerCloseDeliversIOExceptionToHandler() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       AtomicReference<IOException> errorRef = new AtomicReference<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -786,7 +785,7 @@ final class FramedConnectionTest {
 
   @Test
   void invalidPreambleMagicTriggersIOExceptionAndClose() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       AtomicReference<IOException> errorRef = new AtomicReference<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -819,7 +818,7 @@ final class FramedConnectionTest {
 
   @Test
   void unsupportedFramingVersionTriggersIOExceptionAndClose() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       AtomicReference<IOException> errorRef = new AtomicReference<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -866,7 +865,7 @@ final class FramedConnectionTest {
     for (WireFormat clientFormat : mismatchedFormats) {
       SerdeMessageCodec<SerdeMessageCodecTest.TestEnvelope> clientCodec =
           new SerdeMessageCodec<>(SerdeMessageCodecTest.TestEnvelope.class, clientFormat);
-      try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+      try (NetworkSelector network = new NetworkSelector()) {
         AtomicReference<IOException> serverError = new AtomicReference<>();
         AtomicReference<IOException> clientError = new AtomicReference<>();
         AtomicReference<MessageChannel<SerdeMessageCodecTest.TestEnvelope, SerdeMessageCodecTest.TestEnvelope>>
@@ -938,7 +937,7 @@ final class FramedConnectionTest {
 
   @Test
   void zeroLengthHeartbeatFrameIsIgnoredAndDoesNotInvokeHandler() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       List<byte[]> received = new ArrayList<>();
       AtomicReference<IOException> errorRef = new AtomicReference<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
@@ -983,7 +982,7 @@ final class FramedConnectionTest {
   @Test
   void heartbeatsKeepIdleConnectionAlivePastTimeout() throws Exception {
     AtomicLong now = new AtomicLong(1_000L);
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+    try (NetworkSelector network = new NetworkSelector(now::get)) {
       List<byte[]> serverReceived = new ArrayList<>();
       List<byte[]> clientReceived = new ArrayList<>();
       AtomicReference<IOException> serverError = new AtomicReference<>();
@@ -1059,7 +1058,7 @@ final class FramedConnectionTest {
   @Test
   void silentPeerTimesOutAfterHeartbeatTimeout() throws Exception {
     AtomicLong now = new AtomicLong(5_000L);
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+    try (NetworkSelector network = new NetworkSelector(now::get)) {
       AtomicReference<IOException> serverError = new AtomicReference<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -1106,7 +1105,7 @@ final class FramedConnectionTest {
   @Test
   void inboundDataResetsHeartbeatTimeout() throws Exception {
     AtomicLong now = new AtomicLong(1_000L);
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+    try (NetworkSelector network = new NetworkSelector(now::get)) {
       List<byte[]> received = new ArrayList<>();
       AtomicReference<IOException> serverError = new AtomicReference<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
@@ -1172,7 +1171,7 @@ final class FramedConnectionTest {
   @Test
   void tickBlockingWakesOnHeartbeatDeadline() throws Exception {
     AtomicLong now = new AtomicLong(10_000L);
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get)) {
+    try (NetworkSelector network = new NetworkSelector(now::get)) {
       AtomicBoolean clientConnected = new AtomicBoolean();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();
       try (SocketConnectionListener listener =
@@ -1240,7 +1239,7 @@ final class FramedConnectionTest {
           }
         };
 
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic())) {
+    try (NetworkSelector network = new NetworkSelector()) {
       AtomicBoolean clientConnected = new AtomicBoolean();
       AtomicReference<IOException> clientError = new AtomicReference<>();
       AtomicReference<MessageChannel<byte[], byte[]>> serverConn = new AtomicReference<>();

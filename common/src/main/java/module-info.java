@@ -8,7 +8,6 @@ module com.oddlabs.common {
   requires static org.jspecify;
   requires java.logging;
 
-  exports com.oddlabs.event;
   exports com.oddlabs.geometry;
   exports com.oddlabs.matchmaking;
   exports com.oddlabs.net;

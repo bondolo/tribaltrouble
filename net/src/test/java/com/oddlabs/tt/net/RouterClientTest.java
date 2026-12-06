@@ -3,7 +3,6 @@ package com.oddlabs.tt.net;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.TlsConfig;
 import com.oddlabs.router.Router;
@@ -26,7 +25,7 @@ final class RouterClientTest {
   void localRouterClientCompletesSessionWithoutTlsIdentity() throws Exception {
     SSLContext sslContext = SSLContext.getInstance("TLS");
     sslContext.init(new KeyManager[0], null, null);
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), TlsConfig.from(sslContext));
+    try (NetworkSelector network = new NetworkSelector(TlsConfig.from(sslContext));
         Router router = new Router(network, Utils.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
       AtomicReference<RouterEvent.Start> start = new AtomicReference<>();
       AtomicReference<Exception> error = new AtomicReference<>();

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
@@ -14,10 +13,13 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /// Tests for {@link DeterministicSerializer}.
+@NullMarked
 final class DeterministicSerializerTest {
 
   static final class TargetState implements Serializable {
@@ -38,11 +40,9 @@ final class DeterministicSerializerTest {
   void saveAndLoadRoundTrip(@TempDir Path tempDir) {
     Path file = tempDir.resolve("state.dat");
     TargetState original = new TargetState("hello");
-    NotDeterministic deterministic = new NotDeterministic();
 
     AtomicBoolean saved = new AtomicBoolean(false);
     DeterministicSerializer.save(
-        deterministic,
         original,
         file,
         new DeterministicSerializerLoopbackInterface<>() {
@@ -58,9 +58,8 @@ final class DeterministicSerializerTest {
         });
     assertTrue(saved.get(), "Save should succeed");
 
-    AtomicReference<TargetState> loaded = new AtomicReference<>();
+    AtomicReference<@Nullable TargetState> loaded = new AtomicReference<>();
     DeterministicSerializer.load(
-        deterministic,
         file,
         new DeterministicSerializerLoopbackInterface<TargetState>() {
           @Override
@@ -117,12 +116,10 @@ final class DeterministicSerializerTest {
 
     Files.write(file, modifiedBytes);
 
-    NotDeterministic deterministic = new NotDeterministic();
-    AtomicReference<TargetState> loaded = new AtomicReference<>();
+    AtomicReference<@Nullable TargetState> loaded = new AtomicReference<>();
 
     Map<String, String> aliases = Map.of(legacyName, targetName);
     DeterministicSerializer.load(
-        deterministic,
         file,
         new DeterministicSerializerLoopbackInterface<TargetState>() {
           @Override

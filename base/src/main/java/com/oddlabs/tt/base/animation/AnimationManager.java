@@ -15,7 +15,6 @@ public final class AnimationManager {
   public static final long ANIMATION_MILLISECONDS_PER_PRECISION_TICK = ANIMATION_MILLISECONDS_PER_TICK / 5;
   public static final float ANIMATION_SECONDS_PER_TICK = ANIMATION_MILLISECONDS_PER_TICK / 1000f;
   public static final float ANIMATION_SECONDS_PER_PRECISION_TICK = ANIMATION_MILLISECONDS_PER_PRECISION_TICK / 1000f;
-  public static final long ANIMATION_MILLISECONDS_PER_CHECKSUM = TimeUnit.SECONDS.toMillis(2);
   public static final long MAX_STEP_MILLIS = TimeUnit.SECONDS.toMillis(30);
 
   private final List<@Nullable Animated> animations = new ArrayList<>();

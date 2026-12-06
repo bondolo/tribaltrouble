@@ -1,7 +1,5 @@
 package com.oddlabs.matchserver;
 
-import com.oddlabs.event.Deterministic;
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.matchmaking.MatchmakingRequest;
 import com.oddlabs.matchmaking.MatchmakingResponse;
@@ -347,9 +345,8 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
 
   public static void main(String[] args) {
     try {
-      Deterministic deterministic = new NotDeterministic();
       try (DBUtils dbUtils = DBUtils.connect(DBUtils.DEFAULT_SQLITE_URL, null, null);
-          NetworkSelector network = new NetworkSelector(deterministic, TlsConfig.systemDefault());
+          NetworkSelector network = new NetworkSelector(TlsConfig.systemDefault());
           MatchmakingServer server =
               new MatchmakingServer(
                   network,

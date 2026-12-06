@@ -27,13 +27,7 @@ public final class ClientSessionBuilder {
 
   private static ClientStartup.Session build(Peer peer, boolean firstProgress, ScreenInitializer initializer) {
     InputManager inputManager = new InputManager(InputBindingSettings.from(peer.getSettings()));
-    LocalInput localInput =
-        new LocalInput(
-            peer.getWindow(),
-            inputManager,
-            peer.getEventQueue().getDeterministic(),
-            peer::shutdown,
-            peer.getFramePacer());
+    LocalInput localInput = new LocalInput(peer.getWindow(), inputManager, peer::shutdown, peer.getFramePacer());
     localInput.init();
 
     Settings settings = peer.getSettings();

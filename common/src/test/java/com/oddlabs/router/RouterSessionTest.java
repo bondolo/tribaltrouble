@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.net.FramedConnection;
 import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.MessageChannelHandler;
@@ -85,7 +84,7 @@ final class RouterSessionTest {
 
   @Test
   void rejectsInvalidHandshakeAndPreStartPacketsWithoutCrashingRouter() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
       SerdePayload payload = serdePayload("{\"type\":\"Chat\",\"text\":\"hi\",\"team\":false}");
 
@@ -178,7 +177,7 @@ final class RouterSessionTest {
 
   @Test
   void relaysBroadcastAndTargetedPayloadsAfterSessionStarts() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
       List<RouterEvent> events0 = new ArrayList<>();
       List<RouterEvent> events1 = new ArrayList<>();
@@ -227,7 +226,7 @@ final class RouterSessionTest {
 
   @Test
   void checksumsPopAgreedRoundsAndKickLaterDesync() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic());
+    try (NetworkSelector network = new NetworkSelector();
         Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
       List<RouterEvent> events0 = new ArrayList<>();
       List<RouterEvent> events1 = new ArrayList<>();
@@ -284,7 +283,7 @@ final class RouterSessionTest {
   @Test
   void timesOutUnauthenticatedClientButKeepsLoggedInClient() throws Exception {
     AtomicLong now = new AtomicLong(1_000L);
-    try (NetworkSelector network = new NetworkSelector(new NotDeterministic(), now::get);
+    try (NetworkSelector network = new NetworkSelector(now::get);
         Router router = new Router(network, InetAddress.getLoopbackAddress(), 0, Logger.getAnonymousLogger(), null)) {
       AtomicReference<IOException> errIdle = new AtomicReference<>();
       MessageChannel<RouterPacket, RouterEvent> idle =
@@ -347,8 +346,8 @@ final class RouterSessionTest {
     clientContext.init(null, trustManagerFactory.getTrustManagers(), new SecureRandom());
 
     InetAddress loopback = InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
-    try (NetworkSelector serverNetwork = new NetworkSelector(new NotDeterministic());
-        NetworkSelector clientNetwork = new NetworkSelector(new NotDeterministic(), TlsConfig.from(clientContext));
+    try (NetworkSelector serverNetwork = new NetworkSelector();
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext));
         Router router =
             new Router(serverNetwork, loopback, 0, Logger.getAnonymousLogger(), null, TlsConfig.from(serverContext))) {
       List<RouterEvent> events = new ArrayList<>();

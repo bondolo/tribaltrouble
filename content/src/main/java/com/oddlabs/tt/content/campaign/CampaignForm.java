@@ -79,12 +79,7 @@ public final class CampaignForm extends Form implements DeterministicSerializerL
             button_load.setDisabled(false);
           }
         };
-    load_campaign_box =
-        new LoadCampaignBox(
-            gui_root,
-            listListener,
-            main_menu.getPeer().getEventQueue().getDeterministic(),
-            main_menu.getPeer().getGamePaths().dataDir());
+    load_campaign_box = new LoadCampaignBox(gui_root, listListener, main_menu.getPeer().getGamePaths().dataDir());
 
     // Add listener after load_campaign_box is initialized
     button_load.addMouseClickListener((_, _, _, _) -> {

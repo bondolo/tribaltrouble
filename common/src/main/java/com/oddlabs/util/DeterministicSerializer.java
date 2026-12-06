@@ -1,6 +1,5 @@
 package com.oddlabs.util;
 
-import com.oddlabs.event.Deterministic;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -11,37 +10,30 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/// Serializes and deserializes objects deterministically with support for class alias migrations.
+/// Serializes and deserializes objects with support for class alias migrations.
 public final class DeterministicSerializer {
   private DeterministicSerializer() {}
 
   public static <T> void save(
-      Deterministic deterministic,
-      final Object object,
-      final Path file,
-      final DeterministicSerializerLoopbackInterface<T> callback_loopback) {
+      final Object object, final Path file, final DeterministicSerializerLoopbackInterface<T> callback_loopback) {
     @Nullable IOException exception = null;
     try (ObjectOutputStream os = new ObjectOutputStream(Files.newOutputStream(file))) {
       os.writeObject(object);
     } catch (IOException e) {
       exception = e;
     }
-    if (deterministic.log(exception != null)) {
-      callback_loopback.failed(Objects.requireNonNull(deterministic.log(exception)));
+    if (exception != null) {
+      callback_loopback.failed(exception);
     } else {
       callback_loopback.saveSucceeded();
     }
   }
 
-  public static <T> void load(
-      Deterministic deterministic,
-      final Path file,
-      final DeterministicSerializerLoopbackInterface<T> callback_loopback) {
-    load(deterministic, file, callback_loopback, Map.of());
+  public static <T> void load(final Path file, final DeterministicSerializerLoopbackInterface<T> callback_loopback) {
+    load(file, callback_loopback, Map.of());
   }
 
   public static <T> void load(
-      Deterministic deterministic,
       final Path file,
       final DeterministicSerializerLoopbackInterface<T> callback_loopback,
       Map<String, String> classAliases) {
@@ -91,10 +83,10 @@ public final class DeterministicSerializer {
     } catch (Throwable all) {
       throwable = all;
     }
-    if (deterministic.log(throwable != null)) {
-      callback_loopback.failed(Objects.requireNonNull(deterministic.log(throwable)));
+    if (throwable != null) {
+      callback_loopback.failed(throwable);
     } else {
-      callback_loopback.loadSucceeded(Objects.requireNonNull(deterministic.log(object)));
+      callback_loopback.loadSucceeded(Objects.requireNonNull(object));
     }
   }
 }

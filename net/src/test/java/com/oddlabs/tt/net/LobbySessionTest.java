@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.AIDifficulty;
@@ -56,7 +55,7 @@ final class LobbySessionTest {
   @Test
   void singlePlayerImmediateSlotSetupAndStartGame() throws Exception {
     IslandConfig expectedConfig = new IslandConfig(Terrain.NATIVE, 256, 0.5f, 0.75f, 0.25f, 42);
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       NetworkSelector selector = network.getSelector();
       Server server =
           new Server(
@@ -166,7 +165,7 @@ final class LobbySessionTest {
             0.5f,
             250);
     IslandConfig expectedConfig = new IslandConfig(Terrain.VIKING, 512, 0.4f, 0.5f, 0.6f, 99);
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       NetworkSelector selector = network.getSelector();
       List<ChatMessage> chatMessages = new ArrayList<>();
       network.getChatHub().addListener(chatMessages::add);

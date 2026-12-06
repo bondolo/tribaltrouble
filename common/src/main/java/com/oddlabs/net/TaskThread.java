@@ -1,8 +1,5 @@
 package com.oddlabs.net;
 
-import com.oddlabs.event.Deterministic;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.Callable;
@@ -22,33 +19,26 @@ public final class TaskThread implements AutoCloseable {
   private final AtomicInteger current_id = new AtomicInteger();
   private final Object lifecycleLock = new Object();
   private final @Nullable Runnable notification_action;
-  private final Deterministic deterministic;
-  private final @Nullable ExecutorService executor;
+  private final ExecutorService executor;
   private boolean finished;
 
-  public TaskThread(Deterministic deterministic, @Nullable Runnable notification_action) {
-    this(
-        deterministic,
-        notification_action,
-        deterministic.isPlayback() ? null : Executors.newVirtualThreadPerTaskExecutor());
+  public TaskThread(@Nullable Runnable notification_action) {
+    this(notification_action, Executors.newVirtualThreadPerTaskExecutor());
   }
 
-  TaskThread(Deterministic deterministic, @Nullable Runnable notification_action, @Nullable ExecutorService executor) {
-    this.deterministic = deterministic;
+  TaskThread(@Nullable Runnable notification_action, ExecutorService executor) {
     this.notification_action = notification_action;
-    this.executor = deterministic.isPlayback() ? null : executor;
+    this.executor = executor;
   }
 
-  static final class BlockingTask implements Task, Serializable {
-    @Serial private static final long serialVersionUID = 1L;
-
+  static final class BlockingTask implements Task {
     final int id;
     volatile boolean cancelled;
     @Nullable TaskResult<?> result;
-    private transient @Nullable Future<?> future;
-    private final transient @Nullable Runnable cancelCleanup;
+    private @Nullable Future<?> future;
+    private final Runnable cancelCleanup;
 
-    BlockingTask(int id, @Nullable Runnable cancelCleanup) {
+    BlockingTask(int id, Runnable cancelCleanup) {
       this.id = id;
       this.cancelCleanup = cancelCleanup;
     }
@@ -60,10 +50,7 @@ public final class TaskThread implements AutoCloseable {
     @Override
     public void cancel() {
       cancelled = true;
-      Runnable cleanup = cancelCleanup;
-      if (cleanup != null) {
-        cleanup.run();
-      }
+      cancelCleanup.run();
       Future<?> f = future;
       if (f != null) {
         f.cancel(true);
@@ -71,7 +58,7 @@ public final class TaskThread implements AutoCloseable {
     }
   }
 
-  sealed interface TaskResult<T> extends Serializable permits TaskFailed, TaskSucceeded {
+  sealed interface TaskResult<T> permits TaskFailed, TaskSucceeded {
     void deliverResult(TaskCallback<T> callback);
   }
 
@@ -89,10 +76,6 @@ public final class TaskThread implements AutoCloseable {
     }
   }
 
-  public Deterministic getDeterministic() {
-    return deterministic;
-  }
-
   public <T> Task addTask(Callable<T> callable, TaskCallback<T> callback) {
     int task_id = current_id.getAndIncrement();
     BlockingTask task = new BlockingTask(task_id, () -> id_to_callback.remove(task_id));
@@ -102,10 +85,8 @@ public final class TaskThread implements AutoCloseable {
         return task;
       }
       id_to_callback.put(task_id, callback);
-      if (executor != null) {
-        Future<?> future = executor.submit(() -> runTask(task, callable));
-        task.setFuture(future);
-      }
+      Future<?> future = executor.submit(() -> runTask(task, callable));
+      task.setFuture(future);
     }
     return task;
   }
@@ -136,11 +117,7 @@ public final class TaskThread implements AutoCloseable {
 
   public void poll() {
     while (true) {
-      BlockingTask task = deterministic.isPlayback() ? null : finished_tasks.poll();
-      if (!deterministic.log(task != null)) {
-        return;
-      }
-      task = deterministic.log(task);
+      BlockingTask task = finished_tasks.poll();
       if (task == null) {
         return;
       }
@@ -161,19 +138,17 @@ public final class TaskThread implements AutoCloseable {
     synchronized (lifecycleLock) {
       finished = true;
     }
-    if (executor != null) {
-      executor.shutdown();
-      // briefly wait for clean shutdown
-      try {
-        //noinspection ResultOfMethodCallIgnored
-        executor.awaitTermination(10, TimeUnit.MILLISECONDS);
-      } catch (InterruptedException _) {
-        Thread.currentThread().interrupt();
-      }
-      if (!executor.isTerminated()) {
-        // force shutdown on any remaining tasks
-        executor.shutdownNow();
-      }
+    executor.shutdown();
+    // briefly wait for clean shutdown
+    try {
+      //noinspection ResultOfMethodCallIgnored
+      executor.awaitTermination(10, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
+    if (!executor.isTerminated()) {
+      // force shutdown on any remaining tasks
+      executor.shutdownNow();
     }
     id_to_callback.clear();
     finished_tasks.clear();

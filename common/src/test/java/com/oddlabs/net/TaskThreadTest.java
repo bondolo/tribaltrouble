@@ -6,12 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
@@ -34,7 +29,7 @@ class TaskThreadTest {
     AtomicReference<@Nullable String> completedResult = new AtomicReference<>();
     AtomicReference<@Nullable Throwable> failedError = new AtomicReference<>();
 
-    try (TaskThread taskThread = new TaskThread(new NotDeterministic(), notified::countDown)) {
+    try (TaskThread taskThread = new TaskThread(notified::countDown)) {
       taskThread.addTask(
           () -> "hello from virtual thread",
           new TaskCallback<>() {
@@ -63,7 +58,7 @@ class TaskThreadTest {
     AtomicReference<@Nullable String> completedResult = new AtomicReference<>();
     AtomicReference<@Nullable Throwable> failedError = new AtomicReference<>();
 
-    try (TaskThread taskThread = new TaskThread(new NotDeterministic(), notified::countDown)) {
+    try (TaskThread taskThread = new TaskThread(notified::countDown)) {
       taskThread.addTask(
           () -> {
             throw new IOException("Simulated network failure");
@@ -96,7 +91,7 @@ class TaskThreadTest {
     CountDownLatch notified = new CountDownLatch(1);
     AtomicBoolean delivered = new AtomicBoolean(false);
 
-    try (TaskThread taskThread = new TaskThread(new NotDeterministic(), notified::countDown)) {
+    try (TaskThread taskThread = new TaskThread(notified::countDown)) {
       Task task =
           taskThread.addTask(
               () -> {
@@ -132,7 +127,7 @@ class TaskThreadTest {
     QueuedExecutorService executor = new QueuedExecutorService();
     AtomicBoolean delivered = new AtomicBoolean(false);
 
-    try (TaskThread taskThread = new TaskThread(new NotDeterministic(), null, executor)) {
+    try (TaskThread taskThread = new TaskThread(null, executor)) {
       Task task =
           taskThread.addTask(
               () -> "never runs",
@@ -159,26 +154,9 @@ class TaskThreadTest {
   }
 
   @Test
-  void testDeserializedBlockingTaskCanBeCancelled() throws Exception {
-    TaskThread.BlockingTask task = new TaskThread.BlockingTask(0, () -> {});
-    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-    try (ObjectOutputStream output = new ObjectOutputStream(bytes)) {
-      output.writeObject(task);
-    }
-    TaskThread.BlockingTask deserialized;
-    try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-      deserialized = (TaskThread.BlockingTask) input.readObject();
-    }
-
-    deserialized.cancel();
-
-    assertTrue(deserialized.cancelled);
-  }
-
-  @Test
   void testAddingTaskAfterCloseDoesNotRetainCallback() {
     AtomicBoolean delivered = new AtomicBoolean(false);
-    TaskThread taskThread = new TaskThread(new NotDeterministic(), null, null);
+    TaskThread taskThread = new TaskThread(null);
     taskThread.close();
 
     Task task =

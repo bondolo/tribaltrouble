@@ -23,8 +23,6 @@ public final class FramePacer {
   private boolean time_frozen;
   private long frozen_start_time;
   private long frozen_start_time_warped;
-  private long checksum_millisecond_counter;
-  private boolean checksum_complain = true;
 
   public FramePacer() {
     this(TimeManager.DEFAULT);
@@ -106,21 +104,5 @@ public final class FramePacer {
 
   public void addExecutionTime(long delta) {
     execution_time += delta;
-  }
-
-  public long getChecksumMillisecondCounter() {
-    return checksum_millisecond_counter;
-  }
-
-  public void addChecksumMillisecondCounter(long delta) {
-    checksum_millisecond_counter += delta;
-  }
-
-  public boolean shouldComplainChecksum() {
-    return checksum_complain;
-  }
-
-  public void setChecksumComplain(boolean complain) {
-    checksum_complain = complain;
   }
 }

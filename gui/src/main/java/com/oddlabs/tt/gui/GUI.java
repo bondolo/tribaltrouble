@@ -132,7 +132,7 @@ public final class GUI implements AutoCloseable {
 
   public void toggleFullscreen() {
     try {
-      boolean fs = !window.isFullscreen() && !eventQueue.getDeterministic().isPlayback();
+      boolean fs = !window.isFullscreen();
       window.setFullscreen(fs);
       WindowSettings.from(settings).fullscreen = fs;
     } catch (Exception e) {

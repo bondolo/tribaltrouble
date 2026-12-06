@@ -27,8 +27,9 @@ public final class Utils {
   public static final Path STD_OUT = Path.of("std.out");
   public static final Path STD_ERR = Path.of("std.err");
   public static final Path EVENT_LOG = Path.of("event.log");
+  public static final Path OUTPUT_LOG = Path.of("output.log");
 
-  public static final Path[] LOG_FILES = {STD_OUT, STD_ERR, EVENT_LOG};
+  public static final Path[] LOG_FILES = {STD_OUT, STD_ERR, EVENT_LOG, OUTPUT_LOG};
 
   public static InetAddress getLoopbackAddress() {
     try {

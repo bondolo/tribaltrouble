@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicLong;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests for {@link FramePacer}.
-class FramePacerTest {
+@NullMarked
+final class FramePacerTest {
 
   @Test
   void testInitialState() {
@@ -19,8 +21,6 @@ class FramePacerTest {
     assertFalse(pacer.isTimeStopped());
     assertEquals(0L, pacer.getExecutionTime());
     assertEquals(0f, pacer.getExecutionTimePrecision());
-    assertEquals(0L, pacer.getChecksumMillisecondCounter());
-    assertTrue(pacer.shouldComplainChecksum());
     assertEquals(1000L, pacer.getLastFrameTime());
     assertEquals(1000L, pacer.getSystemTime());
   }
@@ -153,19 +153,6 @@ class FramePacerTest {
 
     pacer.addExecutionTime(-10L);
     assertEquals(10L, pacer.getExecutionTime());
-  }
-
-  @Test
-  void testChecksumCounterAndComplaintFlag() {
-    FramePacer pacer = new FramePacer();
-    assertEquals(0L, pacer.getChecksumMillisecondCounter());
-
-    pacer.addChecksumMillisecondCounter(20L);
-    assertEquals(20L, pacer.getChecksumMillisecondCounter());
-
-    assertTrue(pacer.shouldComplainChecksum());
-    pacer.setChecksumComplain(false);
-    assertFalse(pacer.shouldComplainChecksum());
   }
 
   @Test

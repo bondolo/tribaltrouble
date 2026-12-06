@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchserver.DBInterface;
 import com.oddlabs.matchserver.DBUtils;
 import com.oddlabs.matchserver.MatchmakingServer;
@@ -89,7 +88,7 @@ final class TunnelledLobbyIntegrationTest {
   @Test
   void lobbySessionTransfersConfigurationChatAndDisconnectOverMatchmakingTunnel() throws Exception {
     InetAddress loopback = InetAddress.getLoopbackAddress();
-    NetworkSelector selector = new NetworkSelector(new NotDeterministic());
+    NetworkSelector selector = new NetworkSelector();
     try (Network network = new Network(selector);
         MatchmakingServer matchmakingServer = new MatchmakingServer(selector, loopback, 0, database);
         MatchmakingClient host =

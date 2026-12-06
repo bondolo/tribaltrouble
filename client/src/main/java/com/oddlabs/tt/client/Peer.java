@@ -1,6 +1,5 @@
 package com.oddlabs.tt.client;
 
-import com.oddlabs.event.Deterministic;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.TlsConfig;
 import com.oddlabs.tt.audio.AudioManager;
@@ -82,9 +81,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     this.window = window;
     this.event_queue = eventQueue;
     this.startSafeMode = startSafeMode;
-    this.network =
-        new Network(
-            new NetworkSelector(eventQueue.getDeterministic(), eventQueue::getMillis, TlsConfig.systemDefault()));
+    this.network = new Network(new NetworkSelector(eventQueue::getMillis, TlsConfig.systemDefault()));
     boolean networkAvailable;
     try {
       com.oddlabs.util.Utils.tryGetLoopbackAddress();
@@ -93,7 +90,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
       logger.log(Level.SEVERE, "Failed to initialize network", e);
       networkAvailable = false;
     }
-    this.networkAvailable = eventQueue.getDeterministic().log(networkAvailable);
+    this.networkAvailable = networkAvailable;
     AudioSettings audioSettings = AudioSettings.from(settings);
     this.audioManager = AudioProvider.load(audioSettings, eventQueue.getManager());
     this.audioManager
@@ -230,13 +227,13 @@ public final class Peer implements AutoCloseable, DisplayModeController {
   }
 
   public SerializableDisplayMode getCurrentDisplayMode() {
-    return event_queue.getDeterministic().log(window.getDisplayMode());
+    return window.getDisplayMode();
   }
 
   @Override
   public void toggleFullscreen() {
     try {
-      boolean fs = !window.isFullscreen() && !event_queue.getDeterministic().isPlayback();
+      boolean fs = !window.isFullscreen();
       logger.info("Toggling fullscreen to: " + fs + ". Current mode: " + window.getDisplayMode());
       window.setFullscreen(fs);
       WindowSettings.from(settings).fullscreen = fs;
@@ -302,15 +299,13 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     long last_frame_time = framePacer.getLastFrameTime();
     long time_diff = current_time - last_frame_time;
     framePacer.setLastFrameTime(current_time);
-    Deterministic deterministic = event_queue.getDeterministic();
-    if (time_diff > AnimationManager.MAX_STEP_MILLIS && !deterministic.isPlayback()) {
+    if (time_diff > AnimationManager.MAX_STEP_MILLIS) {
       Logger.getLogger(Peer.class.getName()).warning("Skipping large time diff: " + time_diff + " ms.");
       time_diff = 0;
     }
 
     framePacer.getFrameTimeCounter().updateAbsolute(time_diff);
     framePacer.addExecutionTimePrecision(framePacer.getFrameTimeCounter().getAveragePerUpdate());
-    deterministic.setEnabled(true);
     var selector = network.getSelector();
     GUI gui = screenManager.getGUI();
     while (framePacer.getExecutionTimePrecision() >= AnimationManager.ANIMATION_MILLISECONDS_PER_PRECISION_TICK
@@ -328,7 +323,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
         }
 
         gui.tick();
-        if (deterministic.log(window.isOpen() && window.isCloseRequested())) {
+        if (window.isOpen() && window.isCloseRequested()) {
           window.setCloseRequested(false);
           gui.onCloseRequested();
         }
@@ -336,27 +331,8 @@ public final class Peer implements AutoCloseable, DisplayModeController {
         framePacer.pathfindsPerTick.updateAbsolute(pathfinds);
         event_queue.tickLowPrecision(AnimationManager.ANIMATION_SECONDS_PER_TICK);
         framePacer.addExecutionTime(-AnimationManager.ANIMATION_MILLISECONDS_PER_TICK);
-        framePacer.addChecksumMillisecondCounter(AnimationManager.ANIMATION_MILLISECONDS_PER_TICK);
-        if (framePacer.getChecksumMillisecondCounter() >= AnimationManager.ANIMATION_MILLISECONDS_PER_CHECKSUM) {
-          framePacer.addChecksumMillisecondCounter(-AnimationManager.ANIMATION_MILLISECONDS_PER_CHECKSUM);
-          int checksum = event_queue.computeChecksum();
-          int logged_checksum = deterministic.log(checksum);
-          if (checksum != logged_checksum && framePacer.shouldComplainChecksum()) {
-            Logger.getLogger(Peer.class.getName())
-                .severe(
-                    "********** ERROR: Checksum mismatch at tick "
-                        + event_queue.getHighPrecisionManager().getTick()
-                        + " | checksum = "
-                        + checksum
-                        + " | logged_checksum = "
-                        + logged_checksum
-                        + " **********");
-            framePacer.setChecksumComplain(false);
-          }
-        }
       }
     }
-    deterministic.setEnabled(false);
     if (!DebugFlags.frustum_freeze) {
       CameraState camera = screenManager.getScreen().guiRoot().getDelegate().getCameraState();
       screenManager.pickHover(
@@ -369,57 +345,28 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     logger.info("********** Running tt **********");
     logger.info("game dir: " + gamePaths.dataDir());
     logger.info("logs dir: " + gamePaths.logDir());
-    boolean eventload = false;
-    boolean zipped = false;
     boolean silent = false;
-    for (int i = 0; i < args.length; i++) {
-      switch (args[i]) {
+    for (String arg : args) {
+      switch (arg) {
         case "--grabframes" -> grab_frames = true;
-        case "--eventload" -> {
-          eventload = true;
-          i++;
-          switch (args[i]) {
-            case "zipped":
-              zipped = true;
-              break;
-            case "normal":
-              break;
-            default:
-              throw new IllegalArgumentException("Unknown event load mode: " + args[i]);
-          }
-        }
         case "--silent" -> silent = true;
-        default -> throw new IllegalArgumentException("Unknown command line flag: " + args[i]);
+        default -> throw new IllegalArgumentException("Unknown command line flag: " + arg);
       }
-    }
-
-    if (eventload || grab_frames) {
-      Path last_event_log_path = settings.getLastEventLogDir().resolve(zipped ? "event.log.gz" : "event.log");
-      logger.info("last_event_log_path = " + last_event_log_path);
-      event_queue.loadEvents(last_event_log_path, zipped);
     }
 
     Path event_logs_dir = gamePaths.logDir();
     Path event_log_dir = event_logs_dir.resolve(Long.toString(System.currentTimeMillis()));
-    if (AppConfig.SAVE_EVENT_LOG) {
+    if (AppConfig.DEVELOPER_MODE) {
       setupLogging(event_log_dir, silent);
-      event_queue.setEventsLogged(event_log_dir.resolve(com.oddlabs.util.Utils.EVENT_LOG));
     }
-    Deterministic deterministic = event_queue.getDeterministic();
-    settings.setPlayback(deterministic.isPlayback());
-    var game_dir = deterministic.log(gamePaths.dataDir());
-    event_log_dir = deterministic.log(event_log_dir);
     LocaleSettings locale = LocaleSettings.from(settings);
-    Locale language =
-        "default".equals(locale.language)
-            ? deterministic.log(Peer.default_locale)
-            : Locale.forLanguageTag(locale.language);
+    Locale language = "default".equals(locale.language) ? Peer.default_locale : Locale.forLanguageTag(locale.language);
     IO.println("Using language " + language);
     Locale.setDefault(language);
 
     Path last_event_log_dir = settings.getLastEventLogDir();
 
-    if (!AppConfig.DEVELOPER_MODE && !deterministic.isPlayback()) {
+    if (!AppConfig.DEVELOPER_MODE) {
       deleteOldLogs(last_event_log_dir.toFile(), event_log_dir.toFile(), event_logs_dir.toFile());
     }
 
@@ -505,11 +452,9 @@ public final class Peer implements AutoCloseable, DisplayModeController {
         logger.info("First frame rendered after " + startup_time);
         first_frame = false;
         if (load_task != null) {
-          event_queue.getDeterministic().setEnabled(true);
           try {
             load_task.run();
           } finally {
-            event_queue.getDeterministic().setEnabled(false);
             renderHost.resetContext();
           }
           load_task = null;
@@ -520,7 +465,6 @@ public final class Peer implements AutoCloseable, DisplayModeController {
       }
     }
 
-    event_queue.getDeterministic().setEnabled(true);
     renderFrameCallback = null;
     settings.save();
   }
@@ -535,7 +479,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
         rootLogger.removeHandler(handler);
       }
 
-      FileHandler fileHandler = new FileHandler(event_log_dir.resolve("output.log").toString());
+      FileHandler fileHandler = new FileHandler(event_log_dir.resolve(com.oddlabs.util.Utils.OUTPUT_LOG).toString());
       fileHandler.setFormatter(new SimpleFormatter());
       rootLogger.addHandler(fileHandler);
 

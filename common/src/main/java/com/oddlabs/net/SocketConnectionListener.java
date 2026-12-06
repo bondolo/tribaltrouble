@@ -42,17 +42,12 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
       NetworkSelector network, InetSocketAddress address, ConnectionListenerInterface connection_listener_interface) {
     this.network = network;
     this.listener_interface = connection_listener_interface;
-    IOException exception;
     try {
-      if (!network.getDeterministic().isPlayback()) {
-        key = createServerSocket(network, address);
-      }
-      exception = null;
+      key = createServerSocket(network, address);
+      network.attachToKey(key, this);
     } catch (IOException e) {
-      exception = e;
+      error(e);
     }
-    if (network.getDeterministic().log(exception != null)) error(network.getDeterministic().log(exception));
-    else network.attachToKey(key, this);
   }
 
   public SocketConnectionListener(
@@ -64,30 +59,29 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
   }
 
   public int getPort() {
-    return network
-        .getDeterministic()
-        .log(key != null ? ((ServerSocketChannel) key.channel()).socket().getLocalPort() : -1);
+    return key != null ? ((ServerSocketChannel) key.channel()).socket().getLocalPort() : -1;
   }
 
   @Override
   public void handle() throws IOException {
-    IOException exception = null;
-    SocketChannel channel = null;
-    if (!network.getDeterministic().isPlayback()) {
-      ServerSocketChannel server_channel = (ServerSocketChannel) key.channel();
-      channel = server_channel.accept();
-      try {
-        FramedConnection.configureChannel(channel);
-      } catch (IOException e) {
-        try {
-          channel.close();
-        } catch (IOException e2) {
-          logger.log(Level.WARNING, "Failed to close channel after connection error", e2);
-        }
-        exception = e;
-      }
+    if (key == null) {
+      return;
     }
-    if (network.getDeterministic().log(exception != null)) throw network.getDeterministic().log(exception);
+    ServerSocketChannel server_channel = (ServerSocketChannel) key.channel();
+    SocketChannel channel = server_channel.accept();
+    if (channel == null) {
+      return;
+    }
+    try {
+      FramedConnection.configureChannel(channel);
+    } catch (IOException e) {
+      try {
+        channel.close();
+      } catch (IOException e2) {
+        logger.log(Level.WARNING, "Failed to close channel after connection error", e2);
+      }
+      throw e;
+    }
     incoming_connections.add(channel);
     notifyIncomingConnection();
   }
@@ -103,13 +97,11 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
 
   private void notifyIncomingConnection() {
     InetAddress remote_inet_address = null;
-    if (!network.getDeterministic().isPlayback()) {
-      SocketChannel channel = incoming_connections.getFirst();
-      if (channel.socket().getRemoteSocketAddress() instanceof InetSocketAddress remote_address) {
-        remote_inet_address = remote_address.getAddress();
-      }
+    SocketChannel channel = incoming_connections.getFirst();
+    if (channel.socket().getRemoteSocketAddress() instanceof InetSocketAddress remote_address) {
+      remote_inet_address = remote_address.getAddress();
     }
-    incoming(network.getDeterministic().log(remote_inet_address));
+    incoming(remote_inet_address);
   }
 
   private SocketChannel removeNextChannel() {
@@ -148,14 +140,12 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
       MessageCodec<IN> inCodec,
       Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory,
       @Nullable TlsConfig tlsConfig) {
-    SelectionKey socketKey = null;
-    if (!network.getDeterministic().isPlayback()) {
-      try {
-        SocketChannel channel = getNextConnection();
-        socketKey = channel.register(network.getSelector(), SelectionKey.OP_READ);
-      } catch (ClosedChannelException e) {
-        return FramedConnection.failed(network, outCodec, inCodec, handlerFactory, e);
-      }
+    SelectionKey socketKey;
+    try {
+      SocketChannel channel = getNextConnection();
+      socketKey = channel.register(network.getSelector(), SelectionKey.OP_READ);
+    } catch (ClosedChannelException e) {
+      return FramedConnection.failed(network, outCodec, inCodec, handlerFactory, e);
     }
     return new FramedConnection<>(network, socketKey, outCodec, inCodec, handlerFactory, tlsConfig);
   }
@@ -163,7 +153,7 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
   public void rejectConnection() {
     try {
       SocketChannel channel = getNextConnection();
-      if (!network.getDeterministic().isPlayback()) channel.close();
+      channel.close();
     } catch (IOException e) {
       logger.log(Level.WARNING, "Error while rejecting connection", e);
     }
@@ -179,7 +169,9 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
         logger.log(Level.WARNING, "Error while closing listener", e);
       }
     }
-    if (network.getDeterministic().log(key != null)) network.cancelKey(key);
+    if (key != null) {
+      network.cancelKey(key);
+    }
   }
 
   @Override

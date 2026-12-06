@@ -1,7 +1,5 @@
 package com.oddlabs.routerserver;
 
-import com.oddlabs.event.Deterministic;
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchserver.DBUtils;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.TlsConfig;
@@ -28,31 +26,14 @@ public final class RouterServer {
   }
 
   private static void run() throws Exception {
-    final Deterministic deterministic;
-    deterministic = new NotDeterministic();
-    /*		File log_file = new File("event.log");
-    if (log_file.exists())
-    	deterministic = new LoadDeterministic(log_file, false);
-    else
-    	deterministic = new SaveDeterministic(log_file);
-    Runtime.getRuntime().addShutdownHook(new Thread() {
-    	public final void run() {
-    		deterministic.endLog();
-    	}
-    });*/
-    try {
-      NetworkSelector network = new NetworkSelector(deterministic, TlsConfig.systemDefault());
-      Router router = new Router(network, logger);
+    try (NetworkSelector network = new NetworkSelector(TlsConfig.systemDefault());
+        Router router = new Router(network, logger)) {
       logger.info("Router started.");
       while (true) {
         long timeout = router.getNextTimeout();
-        // logger.finer("timeout: " + timeout);
         network.tickBlocking(timeout);
         router.process();
-        deterministic.checkpoint();
       }
-    } finally {
-      deterministic.endLog();
     }
   }
 

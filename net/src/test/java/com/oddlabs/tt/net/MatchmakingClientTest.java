@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.event.NotDeterministic;
 import com.oddlabs.matchmaking.ChatRoomEntry;
 import com.oddlabs.matchmaking.GameHost;
 import com.oddlabs.matchmaking.GameSession;
@@ -60,7 +59,7 @@ final class MatchmakingClientTest {
 
   @Test
   void notifyGameWonWhenDisconnectedIsNoOp() throws IOException {
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       MatchmakingClient client = new MatchmakingClient(network);
       assertFalse(client.isWaitingForGameWonAck());
 
@@ -71,7 +70,7 @@ final class MatchmakingClientTest {
 
   @Test
   void notifyGameWonAndAckLifecycle() throws IOException {
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       RecordingChannel channel = new RecordingChannel();
       MatchmakingClient client = new MatchmakingClient(network, channel);
       assertTrue(client.isConnected());
@@ -88,7 +87,7 @@ final class MatchmakingClientTest {
 
   @Test
   void notifyGameStartedClearsStaleWaitingForGameWonAck() throws IOException {
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       RecordingChannel channel = new RecordingChannel();
       MatchmakingClient client = new MatchmakingClient(network, channel);
       GameSession gameSession = new GameSession(1, List.of(), true);
@@ -104,7 +103,7 @@ final class MatchmakingClientTest {
 
   @Test
   void closeClearsWaitingForGameWonAck() throws IOException {
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       MatchmakingClient client = new MatchmakingClient(network, new RecordingChannel());
       client.notifyGameWon();
       assertTrue(client.isWaitingForGameWonAck());
@@ -117,7 +116,7 @@ final class MatchmakingClientTest {
 
   @Test
   void matchNotificationsWhenDisconnectedAreNoOps() throws IOException {
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       MatchmakingClient client = new MatchmakingClient(network);
 
       client.notifyFreeQuitStop();
@@ -132,7 +131,7 @@ final class MatchmakingClientTest {
 
   @Test
   void matchNotificationsForwardArgumentsWhenConnected() throws IOException {
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       RecordingChannel channel = new RecordingChannel();
       MatchmakingClient client = new MatchmakingClient(network, channel);
       int[] status = {3, 1};
@@ -171,7 +170,7 @@ final class MatchmakingClientTest {
             250);
     SerdePayload malformedPayload = payloadCodec.decode(ByteBuffer.wrap("{}".getBytes(StandardCharsets.UTF_8)));
 
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       List<List<HostedGame>> receivedLists = new ArrayList<>();
       network.setMatchmakingListener(
           new MatchmakingListener() {
@@ -222,7 +221,7 @@ final class MatchmakingClientTest {
 
   @Test
   void staleChannelCloseAndErrorAreIgnored() throws IOException {
-    try (Network network = new Network(new NetworkSelector(new NotDeterministic()))) {
+    try (Network network = new Network(new NetworkSelector())) {
       List<String> events = new ArrayList<>();
       network.setMatchmakingListener(
           new MatchmakingListener() {

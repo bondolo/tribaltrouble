@@ -1,6 +1,5 @@
 package com.oddlabs.tt.content.campaign;
 
-import com.oddlabs.event.Deterministic;
 import com.oddlabs.tt.base.model.Difficulty;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
@@ -52,11 +51,9 @@ final class LoadCampaignBox extends GUIObject implements DeterministicSerializer
 
   private final MultiColumnComboBox<CampaignState> list_box;
   private final GUIRoot gui_root;
-  private final Deterministic deterministic;
   private final Path dataDir;
 
-  LoadCampaignBox(GUIRoot gui_root, RowListener<CampaignState> listener, Deterministic deterministic, Path dataDir) {
-    this.deterministic = deterministic;
+  LoadCampaignBox(GUIRoot gui_root, RowListener<CampaignState> listener, Path dataDir) {
     this.dataDir = dataDir;
     this.gui_root = gui_root;
     list_box =
@@ -76,33 +73,29 @@ final class LoadCampaignBox extends GUIObject implements DeterministicSerializer
   }
 
   LoadCampaignBox(GUIRoot gui_root, RowListener<CampaignState> listener, Peer peer) {
-    this(gui_root, listener, peer.getEventQueue().getDeterministic(), peer.getGamePaths().dataDir());
+    this(gui_root, listener, peer.getGamePaths().dataDir());
   }
 
   static <T> void saveSavegames(
-      Deterministic deterministic,
-      Path dataDir,
-      CampaignState[] states,
-      DeterministicSerializerLoopbackInterface<T> callback) {
-    DeterministicSerializer.save(deterministic, states, getSaveSavegamesFile(dataDir), callback);
+      Path dataDir, CampaignState[] states, DeterministicSerializerLoopbackInterface<T> callback) {
+    DeterministicSerializer.save(states, getSaveSavegamesFile(dataDir), callback);
   }
 
   static <T> void saveSavegames(
       Peer peer, CampaignState[] states, DeterministicSerializerLoopbackInterface<T> callback) {
-    saveSavegames(peer.getEventQueue().getDeterministic(), peer.getGamePaths().dataDir(), states, callback);
+    saveSavegames(peer.getGamePaths().dataDir(), states, callback);
   }
 
   private static Path getSaveSavegamesFile(Path dataDir) {
     return dataDir.resolve(SAVEGAMES_FILE_NAME);
   }
 
-  static <T> void loadSavegames(
-      Deterministic deterministic, Path dataDir, DeterministicSerializerLoopbackInterface<T> callback) {
-    DeterministicSerializer.load(deterministic, getLoadSavegamesFile(dataDir), callback, CLASS_ALIASES);
+  static <T> void loadSavegames(Path dataDir, DeterministicSerializerLoopbackInterface<T> callback) {
+    DeterministicSerializer.load(getLoadSavegamesFile(dataDir), callback, CLASS_ALIASES);
   }
 
   static <T> void loadSavegames(Peer peer, DeterministicSerializerLoopbackInterface<T> callback) {
-    loadSavegames(peer.getEventQueue().getDeterministic(), peer.getGamePaths().dataDir(), callback);
+    loadSavegames(peer.getGamePaths().dataDir(), callback);
   }
 
   private static Path getLoadSavegamesFile(Path dataDir) {
@@ -121,7 +114,7 @@ final class LoadCampaignBox extends GUIObject implements DeterministicSerializer
 
   public void refresh() {
     list_box.clear();
-    LoadCampaignBox.loadSavegames(deterministic, dataDir, this);
+    LoadCampaignBox.loadSavegames(dataDir, this);
   }
 
   private void fillSlots(CampaignState[] campaign_states) {
