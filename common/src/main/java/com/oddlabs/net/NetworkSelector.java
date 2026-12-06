@@ -1,31 +1,33 @@
 package com.oddlabs.net;
 
 import java.io.IOException;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.Selector;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
 import java.util.Queue;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
-/// Manages non-blocking network I/O multiplexing and heartbeat/timeout scheduling. Pass a [TlsConfig] for encrypted
-/// connections; constructors without one are for loopback harnesses and tests. Selector ticks are serialized with each
-/// other and with shutdown.
+/// Coordinates event-loop action dispatch, virtual-thread task completion, and heartbeat/timeout scheduling. Pass a
+/// [TlsConfig] for encrypted connections; constructors without one are for loopback harnesses and tests. Selector ticks
+/// are serialized with each other and with shutdown.
 public final class NetworkSelector implements AutoCloseable {
+  private static final Logger logger = Logger.getLogger(NetworkSelector.class.getName());
+
   static final long HEARTBEAT_TIMEOUT_MILLIS = TimeUnit.MINUTES.toMillis(4);
   static final long HEARTBEAT_INTERVAL_MILLIS = HEARTBEAT_TIMEOUT_MILLIS / 2;
   static final long TLS_HANDSHAKE_TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(15);
-  static final long TLS_SHUTDOWN_TIMEOUT_MILLIS = TLS_HANDSHAKE_TIMEOUT_MILLIS;
+  static final long CLOSE_TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(2);
 
   private final TimeManager time_manager;
-  private int current_handler_id;
-  private final Map<Integer, Handler> handler_map = new HashMap<>();
   private final Map<FramedConnection<?, ?>, Deadline> heartbeatSendDeadlines = new HashMap<>();
   private final NavigableSet<Deadline> heartbeatSendQueue =
       new TreeSet<>(Comparator.comparingLong(Deadline::deadline).thenComparingLong(Deadline::sequence));
@@ -33,13 +35,14 @@ public final class NetworkSelector implements AutoCloseable {
   private final NavigableSet<Deadline> heartbeatTimeoutQueue =
       new TreeSet<>(Comparator.comparingLong(Deadline::deadline).thenComparingLong(Deadline::sequence));
   private final Queue<Runnable> pendingActions = new ConcurrentLinkedQueue<>();
+  private final Set<AutoCloseable> managedResources = ConcurrentHashMap.newKeySet();
   private final Object actionLock = new Object();
   private final Object selectorLock = new Object();
+  private final @Nullable TlsConfig tlsConfig;
+
   private volatile @Nullable Thread selectorThread;
   private volatile @Nullable TaskThread task_thread;
-  private final Selector selector = Selector.open();
-
-  private final @Nullable TlsConfig tlsConfig;
+  private boolean wakeupPending;
   private long nextDeadlineSequence;
   private volatile boolean closed;
 
@@ -64,11 +67,6 @@ public final class NetworkSelector implements AutoCloseable {
     return tlsConfig;
   }
 
-  void asyncConnect(String dns_name, int port, Connectable conn) {
-    DNSTask task = new DNSTask(dns_name, port, conn);
-    getTaskThread().addTask(task, task);
-  }
-
   public TaskThread getTaskThread() {
     synchronized (actionLock) {
       if (closed) {
@@ -76,30 +74,51 @@ public final class NetworkSelector implements AutoCloseable {
       }
       TaskThread current = task_thread;
       if (current == null) {
-        current = new TaskThread(selector::wakeup);
+        current = new TaskThread(this::wakeup);
         task_thread = current;
       }
       return current;
     }
   }
 
-  Selector getSelector() {
-    return selector;
+  void registerResource(AutoCloseable resource) {
+    if (closed) {
+      closeQuietly(resource);
+      return;
+    }
+    managedResources.add(resource);
+    if (closed && managedResources.remove(resource)) {
+      closeQuietly(resource);
+    }
   }
 
-  void execute(Runnable action) {
+  void unregisterResource(AutoCloseable resource) {
+    managedResources.remove(resource);
+  }
+
+  private void wakeup() {
+    synchronized (actionLock) {
+      wakeupPending = true;
+      actionLock.notifyAll();
+    }
+  }
+
+  boolean execute(Runnable action) {
     if (Thread.currentThread() == selectorThread) {
-      if (!closed) {
-        action.run();
+      if (closed) {
+        return false;
       }
-      return;
+      action.run();
+      return true;
     }
     synchronized (actionLock) {
       if (closed) {
-        return;
+        return false;
       }
       pendingActions.add(action);
-      selector.wakeup();
+      wakeupPending = true;
+      actionLock.notifyAll();
+      return true;
     }
   }
 
@@ -117,9 +136,13 @@ public final class NetworkSelector implements AutoCloseable {
         time_manager.getMillis() + TLS_HANDSHAKE_TIMEOUT_MILLIS);
   }
 
-  void registerForTlsShutdown(FramedConnection<?, ?> conn) {
+  void registerForCloseTimeout(FramedConnection<?, ?> conn) {
+    Deadline sendDeadline = heartbeatSendDeadlines.remove(conn);
+    if (sendDeadline != null) {
+      heartbeatSendQueue.remove(sendDeadline);
+    }
     scheduleDeadline(
-        heartbeatTimeoutDeadlines, heartbeatTimeoutQueue, conn, time_manager.getMillis() + TLS_SHUTDOWN_TIMEOUT_MILLIS);
+        heartbeatTimeoutDeadlines, heartbeatTimeoutQueue, conn, time_manager.getMillis() + CLOSE_TIMEOUT_MILLIS);
   }
 
   void resetHeartbeatTimeout(FramedConnection<?, ?> conn) {
@@ -154,7 +177,10 @@ public final class NetworkSelector implements AutoCloseable {
   }
 
   private void processTasks() {
-    if (task_thread != null) task_thread.poll();
+    TaskThread currentTaskThread = task_thread;
+    if (currentTaskThread != null) {
+      currentTaskThread.poll();
+    }
   }
 
   private void processPendingActions() {
@@ -210,20 +236,45 @@ public final class NetworkSelector implements AutoCloseable {
       Thread previousSelectorThread = selectorThread;
       selectorThread = Thread.currentThread();
       try {
+        synchronized (actionLock) {
+          wakeupPending = false;
+        }
         processTasks();
         processPendingActions();
         long nextHeartbeat = processHeartbeats(time_manager.getMillis());
-        long selectTimeout;
+        long waitTimeout;
         if (nextHeartbeat == 0L) {
-          selectTimeout = timeout;
-        } else if (timeout == 0L) {
-          selectTimeout = nextHeartbeat;
+          waitTimeout = Math.max(0L, timeout);
+        } else if (timeout <= 0L) {
+          waitTimeout = nextHeartbeat;
         } else {
-          selectTimeout = Math.min(nextHeartbeat, timeout);
+          waitTimeout = Math.min(nextHeartbeat, timeout);
         }
-        boolean selected = selector.select(selectTimeout) > 0;
-        processPendingActions();
-        if (selected && !closed) doTick();
+        synchronized (actionLock) {
+          long deadlineNanos = waitTimeout > 0L ? System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitTimeout) : 0L;
+          while (!closed && !wakeupPending && pendingActions.isEmpty()) {
+            try {
+              if (waitTimeout > 0L) {
+                long remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0L) {
+                  break;
+                }
+                actionLock.wait(Math.max(1L, TimeUnit.NANOSECONDS.toMillis(remainingNanos)));
+              } else {
+                actionLock.wait();
+              }
+            } catch (InterruptedException _) {
+              Thread.currentThread().interrupt();
+              break;
+            }
+          }
+          wakeupPending = false;
+        }
+        if (!closed) {
+          processTasks();
+          processPendingActions();
+          processHeartbeats(time_manager.getMillis());
+        }
       } finally {
         selectorThread = previousSelectorThread;
       }
@@ -245,9 +296,6 @@ public final class NetworkSelector implements AutoCloseable {
         processTasks();
         processPendingActions();
         processHeartbeats(time_manager.getMillis());
-        boolean selected = selector.selectNow() > 0;
-        processPendingActions();
-        if (selected && !closed) doTick();
       } finally {
         selectorThread = previousSelectorThread;
       }
@@ -258,54 +306,13 @@ public final class NetworkSelector implements AutoCloseable {
     return time_manager;
   }
 
-  void cancelKey(@Nullable SelectionKey key) {
-    if (key == null) {
-      return;
-    }
-    Integer handler_key = (Integer) key.attachment();
-    key.attach(null);
-    key.cancel();
-    if (handler_key != null) {
-      handler_map.remove(handler_key);
-    }
-  }
-
-  void attachToKey(@Nullable SelectionKey key, Handler handler) {
-    if (key == null) {
-      return;
-    }
-    Integer handler_key = current_handler_id++;
-    key.attach(handler_key);
-    handler_map.put(handler_key, handler);
-  }
-
-  private void doTick() throws IOException {
-    Iterator<SelectionKey> selected_keys = selector.selectedKeys().iterator();
-    while (selected_keys.hasNext()) {
-      SelectionKey key = selected_keys.next();
-      selected_keys.remove();
-      if (!key.isValid()) continue;
-      Integer handler_key = (Integer) key.attachment();
-      Handler handler = handler_map.get(handler_key);
-      if (handler == null) continue;
-      try {
-        handler.handle();
-      } catch (IOException e) {
-        try {
-          handler.handleError(e);
-        } finally {
-          cancelKey(key);
-        }
-      }
-    }
-  }
-
   @Override
   public void close() {
     synchronized (actionLock) {
       closed = true;
       pendingActions.clear();
-      selector.wakeup();
+      wakeupPending = true;
+      actionLock.notifyAll();
     }
     synchronized (selectorLock) {
       TaskThread currentTaskThread = task_thread;
@@ -313,27 +320,26 @@ public final class NetworkSelector implements AutoCloseable {
         currentTaskThread.close();
         task_thread = null;
       }
-      if (selector.isOpen()) {
-        for (SelectionKey key : selector.keys()) {
-          try {
-            key.channel().close();
-          } catch (IOException e) {
-            java.util.logging.Logger.getLogger(NetworkSelector.class.getName())
-                .log(java.util.logging.Level.FINE, "Error closing channel", e);
-          }
-        }
-        try {
-          selector.close();
-        } catch (IOException e) {
-          java.util.logging.Logger.getLogger(NetworkSelector.class.getName())
-              .log(java.util.logging.Level.FINE, "Error closing selector", e);
+      for (AutoCloseable resource : List.copyOf(managedResources)) {
+        if (resource instanceof FramedConnection<?, ?> connection) {
+          connection.forceClose();
+        } else {
+          closeQuietly(resource);
         }
       }
-      handler_map.clear();
+      managedResources.clear();
       heartbeatSendDeadlines.clear();
       heartbeatSendQueue.clear();
       heartbeatTimeoutDeadlines.clear();
       heartbeatTimeoutQueue.clear();
+    }
+  }
+
+  private static void closeQuietly(AutoCloseable resource) {
+    try {
+      resource.close();
+    } catch (Exception e) {
+      logger.log(Level.FINE, "Error closing managed network resource", e);
     }
   }
 

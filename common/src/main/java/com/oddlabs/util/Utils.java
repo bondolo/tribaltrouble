@@ -153,5 +153,21 @@ public final class Utils {
     return url;
   }
 
+  public static int positiveSystemProperty(String name, int defaultValue) {
+    String value = System.getProperty(name);
+    if (value == null) {
+      return defaultValue;
+    }
+    try {
+      int limit = Integer.parseInt(value);
+      if (limit < 1) {
+        throw new IllegalArgumentException(name + " must be positive");
+      }
+      return limit;
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException(name + " must be an integer", e);
+    }
+  }
+
   private Utils() {}
 }

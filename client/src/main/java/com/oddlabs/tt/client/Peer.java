@@ -27,7 +27,6 @@ import com.oddlabs.tt.window.Window;
 import com.oddlabs.tt.window.WindowSettings;
 import java.io.File;
 import java.io.IOException;
-import java.nio.channels.ClosedSelectorException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -316,7 +315,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
       while (framePacer.getExecutionTime() >= AnimationManager.ANIMATION_MILLISECONDS_PER_TICK && !isFinished()) {
         try {
           selector.tick();
-        } catch (IOException | ClosedSelectorException e) {
+        } catch (IOException e) {
           logger.log(Level.SEVERE, "Network selector failed; shutting down", e);
           shutdown();
           return;

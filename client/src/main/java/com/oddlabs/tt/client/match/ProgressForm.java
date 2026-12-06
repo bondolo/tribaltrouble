@@ -15,7 +15,6 @@ import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.LabelBox;
 import com.oddlabs.tt.gui.ProgressBar;
 import java.io.IOException;
-import java.nio.channels.ClosedSelectorException;
 import java.util.ResourceBundle;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
@@ -200,7 +199,7 @@ public final class ProgressForm {
       if (!networkFailed) {
         try {
           network.tick();
-        } catch (IOException | ClosedSelectorException e) {
+        } catch (IOException e) {
           networkFailed = true;
           logger.log(Level.SEVERE, "Network selector failed during loading", e);
         }

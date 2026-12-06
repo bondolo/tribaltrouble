@@ -26,9 +26,13 @@ import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -383,6 +387,105 @@ final class RouterSessionTest {
       assertEquals(1, events.size());
       assertInstanceOf(RouterEvent.Start.class, events.getFirst());
       client.close();
+    }
+  }
+
+  @Test
+  void preAuthPerIpLimitRejectsAndReleasesCapacityOnDisconnectAndLogin() throws Exception {
+    InetAddress loopback = InetAddress.getLoopbackAddress();
+    try (NetworkSelector network = new NetworkSelector();
+        Router router = new Router(network, loopback, 0, Logger.getAnonymousLogger(), null, null, 4, 1)) {
+      AtomicReference<IOException> firstErr = new AtomicReference<>();
+      AtomicReference<IOException> rejectedErr = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> first =
+          connectClient(network, router.getPort(), new ArrayList<>(), firstErr);
+      tickUntil(network, router, () -> router.preAuthClientCount() == 1);
+
+      MessageChannel<RouterPacket, RouterEvent> rejected =
+          connectClient(network, router.getPort(), new ArrayList<>(), rejectedErr);
+      tickUntil(network, router, () -> rejectedErr.get() != null);
+      assertEquals(1, router.preAuthClientCount());
+      assertNull(firstErr.get());
+
+      // Logging in frees the pre-auth slot while keeping the session open
+      first.send(new RouterPacket.Login(new SessionID(101L), new SessionInfo(1, 60), 0));
+      tickUntil(network, router, () -> router.preAuthClientCount() == 0);
+
+      AtomicReference<IOException> replacementErr = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> replacement =
+          connectClient(network, router.getPort(), new ArrayList<>(), replacementErr);
+      tickUntil(network, router, () -> router.preAuthClientCount() == 1);
+      assertNull(replacementErr.get());
+
+      // Disconnecting before login also frees the pre-auth slot
+      replacement.close();
+      tickUntil(network, router, () -> router.preAuthClientCount() == 0);
+
+      first.close();
+    }
+  }
+
+  @Test
+  void preAuthGlobalLimitRejectsAndReleasesCapacityOnDisconnect() throws Exception {
+    InetAddress loopback = InetAddress.getLoopbackAddress();
+    try (NetworkSelector network = new NetworkSelector();
+        Router router = new Router(network, loopback, 0, Logger.getAnonymousLogger(), null, null, 1, 4)) {
+      AtomicReference<IOException> rejectedErr = new AtomicReference<>();
+      MessageChannel<RouterPacket, RouterEvent> first =
+          connectClient(network, router.getPort(), new ArrayList<>(), new AtomicReference<>());
+      tickUntil(network, router, () -> router.preAuthClientCount() == 1);
+
+      connectClient(network, router.getPort(), new ArrayList<>(), rejectedErr);
+      tickUntil(network, router, () -> rejectedErr.get() != null);
+      assertEquals(1, router.preAuthClientCount());
+
+      first.close();
+      tickUntil(network, router, () -> router.preAuthClientCount() == 0);
+    }
+  }
+
+  @Test
+  void preAuthLimitWarningIsRateLimited() throws Exception {
+    Logger isolatedLogger = Logger.getAnonymousLogger();
+    isolatedLogger.setUseParentHandlers(false);
+    isolatedLogger.setLevel(Level.ALL);
+    AtomicInteger warnings = new AtomicInteger();
+    Handler countingHandler =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            if (record.getLevel().equals(Level.WARNING)) {
+              warnings.incrementAndGet();
+            }
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    isolatedLogger.addHandler(countingHandler);
+
+    InetAddress loopback = InetAddress.getLoopbackAddress();
+    try (NetworkSelector network = new NetworkSelector();
+        Router router = new Router(network, loopback, 0, isolatedLogger, null, null, 8, 1)) {
+      MessageChannel<RouterPacket, RouterEvent> first =
+          connectClient(network, router.getPort(), new ArrayList<>(), new AtomicReference<>());
+      tickUntil(network, router, () -> router.preAuthClientCount() == 1);
+
+      AtomicReference<IOException> err1 = new AtomicReference<>();
+      AtomicReference<IOException> err2 = new AtomicReference<>();
+      AtomicReference<IOException> err3 = new AtomicReference<>();
+      connectClient(network, router.getPort(), new ArrayList<>(), err1);
+      connectClient(network, router.getPort(), new ArrayList<>(), err2);
+      connectClient(network, router.getPort(), new ArrayList<>(), err3);
+      tickUntil(network, router, () -> err1.get() != null && err2.get() != null && err3.get() != null);
+
+      assertEquals(1, warnings.get());
+      first.close();
+    } finally {
+      isolatedLogger.removeHandler(countingHandler);
     }
   }
 }

@@ -3,51 +3,44 @@ package com.oddlabs.net;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.channels.ClosedChannelException;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.ServerSocketChannel;
-import java.nio.channels.SocketChannel;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
-/// NIO TCP server socket listener accepting framed connections.
-public final class SocketConnectionListener implements Handler, AutoCloseable {
+/// TCP server socket listener accepting framed connections on a virtual accept thread.
+public final class SocketConnectionListener implements AutoCloseable {
   private static final Logger logger = Logger.getLogger(SocketConnectionListener.class.getSimpleName());
 
   private final NetworkSelector network;
   private final ConnectionListenerInterface listener_interface;
-  private @Nullable SelectionKey key;
-
-  private final Deque<SocketChannel> incoming_connections = new ArrayDeque<>();
-
-  private static SelectionKey createServerSocket(NetworkSelector network, InetSocketAddress address)
-      throws IOException {
-    ServerSocketChannel server_channel = ServerSocketChannel.open();
-    try {
-      server_channel.configureBlocking(false);
-      server_channel.socket().setReuseAddress(true);
-      server_channel.socket().bind(address);
-      return server_channel.register(network.getSelector(), SelectionKey.OP_ACCEPT);
-    } catch (IOException ioe) {
-      server_channel.close();
-      throw ioe;
-    }
-  }
+  private final @Nullable ServerSocket serverSocket;
+  private final Deque<Socket> incoming_connections = new ArrayDeque<>();
+  private final Object incomingLock = new Object();
+  private volatile boolean closed;
 
   public SocketConnectionListener(
       NetworkSelector network, InetSocketAddress address, ConnectionListenerInterface connection_listener_interface) {
     this.network = network;
     this.listener_interface = connection_listener_interface;
+    ServerSocket bound = null;
     try {
-      key = createServerSocket(network, address);
-      network.attachToKey(key, this);
+      bound = createServerSocket(address);
     } catch (IOException e) {
+      this.serverSocket = null;
       error(e);
+      return;
     }
+    this.serverSocket = bound;
+    network.registerResource(this);
+    ServerSocket acceptSocket = bound;
+    Thread.ofVirtual().name("tt-accept-" + acceptSocket.getLocalPort()).start(() -> acceptLoop(acceptSocket));
   }
 
   public SocketConnectionListener(
@@ -58,60 +51,93 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
     this(network, new InetSocketAddress(ip, port), connection_listener_interface);
   }
 
-  public int getPort() {
-    return key != null ? ((ServerSocketChannel) key.channel()).socket().getLocalPort() : -1;
-  }
-
-  @Override
-  public void handle() throws IOException {
-    if (key == null) {
-      return;
-    }
-    ServerSocketChannel server_channel = (ServerSocketChannel) key.channel();
-    SocketChannel channel = server_channel.accept();
-    if (channel == null) {
-      return;
-    }
+  private static ServerSocket createServerSocket(InetSocketAddress address) throws IOException {
+    ServerSocket socket = new ServerSocket();
     try {
-      FramedConnection.configureChannel(channel);
-    } catch (IOException e) {
-      try {
-        channel.close();
-      } catch (IOException e2) {
-        logger.log(Level.WARNING, "Failed to close channel after connection error", e2);
-      }
-      throw e;
+      socket.setReuseAddress(true);
+      socket.bind(address);
+      return socket;
+    } catch (IOException ioe) {
+      closeQuietly(socket);
+      throw ioe;
     }
-    incoming_connections.add(channel);
-    notifyIncomingConnection();
   }
 
-  public void error(IOException e) {
+  public int getPort() {
+    return serverSocket != null ? serverSocket.getLocalPort() : -1;
+  }
+
+  private void acceptLoop(ServerSocket socket) {
+    while (!closed) {
+      try {
+        Socket clientSocket = socket.accept();
+        try {
+          FramedConnection.configureSocket(clientSocket);
+        } catch (IOException e) {
+          closeQuietly(clientSocket);
+          logger.log(Level.WARNING, "Failed to configure accepted socket", e);
+          continue;
+        }
+        boolean notify;
+        synchronized (incomingLock) {
+          if (closed) {
+            closeQuietly(clientSocket);
+            return;
+          }
+          incoming_connections.addLast(clientSocket);
+          notify = incoming_connections.size() == 1;
+        }
+        if (notify && !network.execute(this::notifyIncomingConnection)) {
+          close();
+          return;
+        }
+      } catch (IOException e) {
+        if (!closed) {
+          network.execute(() -> error(e));
+        }
+        return;
+      }
+    }
+  }
+
+  private void error(IOException e) {
     close();
     listener_interface.error(this, e);
   }
 
-  public void incoming(InetAddress remote_address) {
+  private void incoming(InetAddress remote_address) {
     listener_interface.incomingConnection(this, remote_address);
   }
 
   private void notifyIncomingConnection() {
-    InetAddress remote_inet_address = null;
-    SocketChannel channel = incoming_connections.getFirst();
-    if (channel.socket().getRemoteSocketAddress() instanceof InetSocketAddress remote_address) {
-      remote_inet_address = remote_address.getAddress();
+    Socket socket;
+    synchronized (incomingLock) {
+      if (closed) {
+        return;
+      }
+      socket = incoming_connections.peekFirst();
     }
+    if (socket == null) {
+      return;
+    }
+    InetAddress remote_inet_address =
+        socket.getRemoteSocketAddress() instanceof InetSocketAddress remote_address
+            ? remote_address.getAddress()
+            : socket.getInetAddress();
     incoming(remote_inet_address);
   }
 
-  private SocketChannel removeNextChannel() {
-    return incoming_connections.removeFirst();
-  }
-
-  private SocketChannel getNextConnection() {
-    SocketChannel channel = removeNextChannel();
-    if (!incoming_connections.isEmpty()) notifyIncomingConnection();
-    return channel;
+  private Socket getNextConnection() {
+    Socket socket;
+    boolean hasMore;
+    synchronized (incomingLock) {
+      socket = incoming_connections.removeFirst();
+      hasMore = !incoming_connections.isEmpty();
+    }
+    if (hasMore) {
+      notifyIncomingConnection();
+    }
+    return socket;
   }
 
   public <OUT, IN> MessageChannel<OUT, IN> acceptFramedConnection(
@@ -140,42 +166,48 @@ public final class SocketConnectionListener implements Handler, AutoCloseable {
       MessageCodec<IN> inCodec,
       Function<MessageChannel<OUT, IN>, @Nullable MessageChannelHandler<OUT, IN>> handlerFactory,
       @Nullable TlsConfig tlsConfig) {
-    SelectionKey socketKey;
-    try {
-      SocketChannel channel = getNextConnection();
-      socketKey = channel.register(network.getSelector(), SelectionKey.OP_READ);
-    } catch (ClosedChannelException e) {
-      return FramedConnection.failed(network, outCodec, inCodec, handlerFactory, e);
-    }
-    return new FramedConnection<>(network, socketKey, outCodec, inCodec, handlerFactory, tlsConfig);
+    Socket socket = getNextConnection();
+    return new FramedConnection<>(network, socket, outCodec, inCodec, handlerFactory, tlsConfig);
   }
 
   public void rejectConnection() {
-    try {
-      SocketChannel channel = getNextConnection();
-      channel.close();
-    } catch (IOException e) {
-      logger.log(Level.WARNING, "Error while rejecting connection", e);
-    }
+    Socket socket = getNextConnection();
+    closeQuietly(socket);
   }
 
   @Override
   public void close() {
-    if (key != null && key.isValid()) {
-      try {
-        key.channel().close();
-        while (!incoming_connections.isEmpty()) removeNextChannel().close();
-      } catch (IOException e) {
-        logger.log(Level.WARNING, "Error while closing listener", e);
+    List<Socket> pending;
+    synchronized (incomingLock) {
+      if (closed) {
+        return;
       }
+      closed = true;
+      pending = new ArrayList<>(incoming_connections);
+      incoming_connections.clear();
     }
-    if (key != null) {
-      network.cancelKey(key);
+    network.unregisterResource(this);
+    if (serverSocket != null) {
+      closeQuietly(serverSocket);
+    }
+    for (Socket socket : pending) {
+      closeQuietly(socket);
     }
   }
 
-  @Override
-  public void handleError(IOException e) throws IOException {
-    error(e);
+  private static void closeQuietly(Socket socket) {
+    try {
+      socket.close();
+    } catch (IOException e) {
+      logger.log(Level.WARNING, "Failed to close socket", e);
+    }
+  }
+
+  private static void closeQuietly(ServerSocket socket) {
+    try {
+      socket.close();
+    } catch (IOException e) {
+      logger.log(Level.WARNING, "Error while closing listener", e);
+    }
   }
 }

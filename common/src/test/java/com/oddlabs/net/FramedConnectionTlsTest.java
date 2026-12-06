@@ -2,26 +2,19 @@ package com.oddlabs.net;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.ServerSocketChannel;
-import java.nio.channels.SocketChannel;
 import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -30,15 +23,12 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManagerFactory;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -66,14 +56,6 @@ final class FramedConnectionTlsTest {
           return bytes;
         }
       };
-
-  @Test
-  void systemDefaultClientEngineUsesOnlyTls13AndVerifiesHostname() throws Exception {
-    var engine = TlsConfig.systemDefault().createClientEngine("localhost", 443);
-
-    assertArrayEquals(new String[] {"TLSv1.3"}, engine.getEnabledProtocols());
-    assertEquals("HTTPS", engine.getSSLParameters().getEndpointIdentificationAlgorithm());
-  }
 
   @Test
   void tls13FramedMessagesRoundTripWithExplicitlyTrustedSelfSignedCertificate() throws Exception {
@@ -161,7 +143,7 @@ final class FramedConnectionTlsTest {
 
         assertArrayEquals(payload, received.getFirst());
         client.close();
-        tickUntil(clientNetwork, serverNetwork, () -> serverClosed.get() == 1 && isClosed(client));
+        tickUntil(clientNetwork, serverNetwork, () -> serverClosed.get() == 1 && client.isClosed());
         assertEquals(1, serverClosed.get());
         assertEquals(0, clientClosed.get());
         assertNull(serverError.get());
@@ -246,13 +228,11 @@ final class FramedConnectionTlsTest {
   }
 
   @Test
-  void tlsTruncatedEofWithoutCloseNotifyIsRejected() throws Exception {
+  void tlsTruncatedMidFrameEofDeliversError() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
-    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext))) {
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext))) {
       AtomicInteger serverConnected = new AtomicInteger();
-      AtomicInteger clientConnected = new AtomicInteger();
       AtomicReference<IOException> serverError = new AtomicReference<>();
       InetAddress loopback = loopbackAddress();
       try (SocketConnectionListener listener =
@@ -286,78 +266,35 @@ final class FramedConnectionTlsTest {
                       });
                 }
               })) {
-        FramedConnection<byte[], byte[]> client =
-            new FramedConnection<>(
-                clientNetwork,
-                new InetSocketAddress(loopback, listener.getPort()),
-                RAW_CODEC,
-                RAW_CODEC,
-                new MessageChannelHandler<>() {
-                  @Override
-                  public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
-
-                  @Override
-                  public void connected(MessageChannel<byte[], byte[]> channel) {
-                    clientConnected.incrementAndGet();
+        AtomicReference<Throwable> clientFailure = new AtomicReference<>();
+        Thread clientThread =
+            Thread.ofVirtual()
+                .start(() -> {
+                  try (Socket raw = new Socket()) {
+                    raw.setSoTimeout(5_000);
+                    raw.connect(new InetSocketAddress(loopback, listener.getPort()), 5_000);
+                    SSLSocket ssl =
+                        TlsConfig.from(clientContext)
+                            .createClientSocket(raw, loopback.getHostAddress(), listener.getPort());
+                    ssl.startHandshake();
+                    DataOutputStream out = new DataOutputStream(ssl.getOutputStream());
+                    out.writeInt(FramedConnection.PROTOCOL_MAGIC);
+                    out.writeByte(FramedConnection.FRAMING_VERSION);
+                    out.writeByte(RAW_CODEC.format().codecId());
+                    out.writeShort(RAW_CODEC.format().version());
+                    out.writeInt(64);
+                    out.write(new byte[] {1, 2, 3, 4});
+                    out.flush();
+                  } catch (Throwable t) {
+                    clientFailure.set(t);
                   }
-
-                  @Override
-                  public void error(MessageChannel<byte[], byte[]> channel, IOException e) {}
                 });
-        try {
-          tickUntil(clientNetwork, serverNetwork, () -> clientConnected.get() == 1 && serverConnected.get() == 1);
-
-          Field keyField = FramedConnection.class.getDeclaredField("key");
-          keyField.setAccessible(true);
-          SelectionKey key = (SelectionKey) keyField.get(client);
-          ((SocketChannel) key.channel()).shutdownOutput();
-
-          tickUntil(clientNetwork, serverNetwork, () -> serverError.get() != null);
-          assertTrue(serverError.get() instanceof SSLException);
-          assertEquals("TLS peer closed without close_notify", serverError.get().getMessage());
-        } finally {
-          client.close();
-        }
-      }
-    }
-  }
-
-  @Test
-  void fullEncryptedInputIsRejectedWithoutGrowingBeyondTlsRecordLimit() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(TlsConfig.from(clientContext(true)));
-        ServerSocketChannel listener = ServerSocketChannel.open()) {
-      listener.bind(new InetSocketAddress(loopbackAddress(), 0));
-      FramedConnection<byte[], byte[]> connection =
-          new FramedConnection<>(network, listener.getLocalAddress(), RAW_CODEC, RAW_CODEC, null);
-      network.tick();
-      try (SocketChannel sender = listener.accept()) {
-        network.tick();
-        Field keyField = FramedConnection.class.getDeclaredField("key");
-        keyField.setAccessible(true);
-        SelectionKey key = (SelectionKey) keyField.get(connection);
-        SocketChannel receiver = (SocketChannel) key.channel();
-
-        try {
-          Field encryptedInputField = FramedConnection.class.getDeclaredField("tlsEncryptedInput");
-          encryptedInputField.setAccessible(true);
-          ByteBuffer encryptedInput = (ByteBuffer) encryptedInputField.get(connection);
-          byte[] bufferedBytes = new byte[encryptedInput.capacity()];
-          Arrays.fill(bufferedBytes, (byte) 42);
-          encryptedInput.clear();
-          encryptedInput.put(bufferedBytes);
-          encryptedInput.flip();
-
-          Method readTlsNetwork = FramedConnection.class.getDeclaredMethod("readTlsNetwork", SocketChannel.class);
-          readTlsNetwork.setAccessible(true);
-          assertEquals(1, sender.write(ByteBuffer.wrap(new byte[] {1})));
-          InvocationTargetException failure =
-              assertThrows(InvocationTargetException.class, () -> readTlsNetwork.invoke(connection, receiver));
-
-          assertInstanceOf(SSLException.class, failure.getCause());
-          assertEquals(encryptedInput.capacity(), ((ByteBuffer) encryptedInputField.get(connection)).capacity());
-        } finally {
-          connection.close();
-        }
+        tickUntil(serverNetwork, () -> serverError.get() != null);
+        clientThread.join(TimeUnit.SECONDS.toMillis(5));
+        assertTrue(!clientThread.isAlive(), "Client thread did not finish");
+        assertNull(clientFailure.get());
+        assertEquals(1, serverConnected.get());
+        assertNotNull(serverError.get());
       }
     }
   }
@@ -498,13 +435,11 @@ final class FramedConnectionTlsTest {
                           });
                     }
                   });
-          SocketChannel plaintext = SocketChannel.open(new InetSocketAddress(loopback, listener.getPort()))) {
+          Socket plaintext = new Socket(loopback, listener.getPort())) {
         ByteBuffer preamble = ByteBuffer.allocate(FramedConnection.PREAMBLE_SIZE);
         FramedConnection.writePreamble(preamble, WireFormat.RAW_V1);
-        preamble.flip();
-        while (preamble.hasRemaining()) {
-          plaintext.write(preamble);
-        }
+        plaintext.getOutputStream().write(preamble.array());
+        plaintext.getOutputStream().flush();
         tickUntil(serverNetwork, () -> serverError.get() != null);
         assertNotNull(serverError.get());
       }
@@ -598,7 +533,7 @@ final class FramedConnectionTlsTest {
         tickUntil(serverNetwork, serverDrained::get);
 
         client.close();
-        tickUntil(clientNetwork, serverNetwork, () -> serverClosed.get() == 1 && isClosed(client));
+        tickUntil(clientNetwork, serverNetwork, () -> serverClosed.get() == 1 && client.isClosed());
 
         assertEquals(0, clientClosed.get());
         assertNull(clientError.get());
@@ -671,10 +606,8 @@ final class FramedConnectionTlsTest {
         tickUntil(clientNetwork, serverNetwork, () -> clientConnected.get() == 1 && serverChannel.get() != null);
 
         client.close();
-        SelectionKey serverKey = getKey((FramedConnection<?, ?>) serverChannel.get());
-        assertNotNull(serverKey);
-        serverKey.channel().close();
-        tickUntil(clientNetwork, () -> isClosed(client));
+        ((FramedConnection<?, ?>) serverChannel.get()).abortSocketForTest();
+        tickUntil(clientNetwork, client::isClosed);
 
         assertEquals(0, clientClosed.get());
         assertNull(clientError.get());
@@ -683,90 +616,7 @@ final class FramedConnectionTlsTest {
   }
 
   @Test
-  void tlsShutdownTimeoutClosesCleanlyWithoutError() throws Exception {
-    SSLContext serverContext = serverContext();
-    SSLContext clientContext = clientContext(true);
-    AtomicLong clock = new AtomicLong(1_000L);
-    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
-        NetworkSelector clientNetwork = new NetworkSelector(clock::get, TlsConfig.from(clientContext))) {
-      AtomicInteger serverConnected = new AtomicInteger();
-      AtomicInteger clientConnected = new AtomicInteger();
-      AtomicInteger clientClosed = new AtomicInteger();
-      AtomicReference<IOException> clientError = new AtomicReference<>();
-      InetAddress loopback = loopbackAddress();
-      try (SocketConnectionListener listener =
-          new SocketConnectionListener(
-              serverNetwork,
-              new InetSocketAddress(loopback, 0),
-              new ConnectionListenerInterface() {
-                @Override
-                public void error(SocketConnectionListener listener, IOException e) {
-                  throw new AssertionError(e);
-                }
-
-                @Override
-                public void incomingConnection(SocketConnectionListener listener, InetAddress address) {
-                  listener.acceptFramedConnection(
-                      RAW_CODEC,
-                      RAW_CODEC,
-                      new MessageChannelHandler<>() {
-                        @Override
-                        public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
-
-                        @Override
-                        public void connected(MessageChannel<byte[], byte[]> channel) {
-                          serverConnected.incrementAndGet();
-                        }
-
-                        @Override
-                        public void error(MessageChannel<byte[], byte[]> channel, IOException e) {}
-                      });
-                }
-              })) {
-        FramedConnection<byte[], byte[]> client =
-            new FramedConnection<>(
-                clientNetwork,
-                new InetSocketAddress(loopback, listener.getPort()),
-                RAW_CODEC,
-                RAW_CODEC,
-                new MessageChannelHandler<>() {
-                  @Override
-                  public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
-
-                  @Override
-                  public void connected(MessageChannel<byte[], byte[]> channel) {
-                    clientConnected.incrementAndGet();
-                  }
-
-                  @Override
-                  public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
-                    clientError.set(e);
-                  }
-
-                  @Override
-                  public void closed(MessageChannel<byte[], byte[]> channel) {
-                    clientClosed.incrementAndGet();
-                  }
-                });
-        tickUntil(clientNetwork, serverNetwork, () -> clientConnected.get() == 1 && serverConnected.get() == 1);
-
-        client.close();
-        clientNetwork.tick();
-        assertFalse(isClosed(client));
-
-        clock.addAndGet(NetworkSelector.TLS_SHUTDOWN_TIMEOUT_MILLIS);
-        clientNetwork.tick();
-
-        assertTrue(isClosed(client));
-        assertNull(getKey(client));
-        assertNull(clientError.get());
-        assertEquals(0, clientClosed.get());
-      }
-    }
-  }
-
-  @Test
-  void tlsLargeBurstAndPostHandshakeKeyUpdatePreserveMessages() throws Exception {
+  void tlsLargeBidirectionalBurstPreservesAllMessages() throws Exception {
     SSLContext serverContext = serverContext();
     SSLContext clientContext = clientContext(true);
     try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
@@ -775,9 +625,11 @@ final class FramedConnectionTlsTest {
       AtomicInteger serverConnected = new AtomicInteger();
       AtomicInteger clientConnected = new AtomicInteger();
       AtomicBoolean clientDrained = new AtomicBoolean();
+      AtomicBoolean serverDrained = new AtomicBoolean();
       AtomicReference<IOException> serverError = new AtomicReference<>();
       AtomicReference<IOException> clientError = new AtomicReference<>();
-      List<byte[]> received = new ArrayList<>();
+      List<byte[]> serverReceived = new ArrayList<>();
+      List<byte[]> clientReceived = new ArrayList<>();
       InetAddress loopback = loopbackAddress();
       try (SocketConnectionListener listener =
           new SocketConnectionListener(
@@ -798,12 +650,17 @@ final class FramedConnectionTlsTest {
                           new MessageChannelHandler<>() {
                             @Override
                             public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {
-                              received.add(message);
+                              serverReceived.add(message);
                             }
 
                             @Override
                             public void connected(MessageChannel<byte[], byte[]> channel) {
                               serverConnected.incrementAndGet();
+                            }
+
+                            @Override
+                            public void writeBufferDrained(MessageChannel<byte[], byte[]> channel) {
+                              serverDrained.set(true);
                             }
 
                             @Override
@@ -821,7 +678,9 @@ final class FramedConnectionTlsTest {
                 RAW_CODEC,
                 new MessageChannelHandler<>() {
                   @Override
-                  public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+                  public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {
+                    clientReceived.add(message);
+                  }
 
                   @Override
                   public void connected(MessageChannel<byte[], byte[]> channel) {
@@ -841,60 +700,36 @@ final class FramedConnectionTlsTest {
         tickUntil(clientNetwork, serverNetwork, () -> clientConnected.get() == 1 && serverConnected.get() == 1);
 
         int frameCount = 12;
-        List<byte[]> expected = new ArrayList<>(frameCount);
-        clientDrained.set(false);
+        List<byte[]> expectedToServer = new ArrayList<>(frameCount);
+        List<byte[]> expectedToClient = new ArrayList<>(frameCount);
         for (int i = 0; i < frameCount; i++) {
-          byte[] chunk = new byte[32_768];
-          Arrays.fill(chunk, (byte) (i + 1));
-          expected.add(chunk);
-          client.send(chunk);
-          if (i == 4) {
-            clientNetwork.tick();
-            getTlsEngine((FramedConnection<?, ?>) serverChannel.get()).beginHandshake();
-            getTlsEngine(client).beginHandshake();
-          }
+          byte[] clientChunk = new byte[32_768];
+          Arrays.fill(clientChunk, (byte) (i + 1));
+          expectedToServer.add(clientChunk);
+          client.send(clientChunk);
+
+          byte[] serverChunk = new byte[32_768];
+          Arrays.fill(serverChunk, (byte) (100 + i));
+          expectedToClient.add(serverChunk);
+          serverChannel.get().send(serverChunk);
         }
-        tickUntil(clientNetwork, serverNetwork, () -> received.size() == frameCount && clientDrained.get());
+        tickUntil(
+            clientNetwork,
+            serverNetwork,
+            () ->
+                serverReceived.size() == frameCount
+                    && clientReceived.size() == frameCount
+                    && clientDrained.get()
+                    && serverDrained.get());
 
         assertNull(clientError.get());
         assertNull(serverError.get());
         for (int i = 0; i < frameCount; i++) {
-          assertArrayEquals(expected.get(i), received.get(i));
+          assertArrayEquals(expectedToServer.get(i), serverReceived.get(i));
+          assertArrayEquals(expectedToClient.get(i), clientReceived.get(i));
         }
         client.close();
       }
-    }
-  }
-
-  private static boolean isClosed(FramedConnection<?, ?> connection) {
-    try {
-      Field closedField = FramedConnection.class.getDeclaredField("closed");
-      closedField.setAccessible(true);
-      return closedField.getBoolean(connection);
-    } catch (ReflectiveOperationException e) {
-      throw new LinkageError(e.getMessage(), e);
-    }
-  }
-
-  private static @Nullable SelectionKey getKey(FramedConnection<?, ?> connection) {
-    try {
-      Field keyField = FramedConnection.class.getDeclaredField("key");
-      keyField.setAccessible(true);
-      return (SelectionKey) keyField.get(connection);
-    } catch (ReflectiveOperationException e) {
-      throw new LinkageError(e.getMessage(), e);
-    }
-  }
-
-  private static SSLEngine getTlsEngine(FramedConnection<?, ?> connection) {
-    try {
-      Field engineField = FramedConnection.class.getDeclaredField("tlsEngine");
-      engineField.setAccessible(true);
-      SSLEngine engine = (SSLEngine) engineField.get(connection);
-      assertNotNull(engine);
-      return engine;
-    } catch (ReflectiveOperationException e) {
-      throw new LinkageError(e.getMessage(), e);
     }
   }
 

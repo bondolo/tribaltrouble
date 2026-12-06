@@ -10,6 +10,7 @@ import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SocketConnectionListener;
 import com.oddlabs.net.TaskThread;
 import com.oddlabs.net.TlsConfig;
+import com.oddlabs.util.Utils;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -327,43 +328,35 @@ public final class MatchmakingServer implements ConnectionListenerInterface, Aut
     }
   }
 
-  private static int positiveSystemProperty(String name, int defaultValue) {
-    String value = System.getProperty(name);
-    if (value == null) {
-      return defaultValue;
-    }
-    try {
-      int limit = Integer.parseInt(value);
-      if (limit < 1) {
-        throw new IllegalArgumentException(name + " must be positive");
+  static void runServer(String dbUrl, TlsConfig tlsConfig) throws IOException, SQLException {
+    int maxPreAuthSessions =
+        Utils.positiveSystemProperty(MAX_PRE_AUTH_SESSIONS_PROPERTY, DEFAULT_MAX_PRE_AUTH_SESSIONS);
+    int maxPreAuthPerIp = Utils.positiveSystemProperty(MAX_PRE_AUTH_PER_IP_PROPERTY, DEFAULT_MAX_PRE_AUTH_PER_IP);
+    tlsConfig.requireServerIdentity();
+    try (DBUtils dbUtils = DBUtils.connect(dbUrl, null, null);
+        NetworkSelector network = new NetworkSelector(tlsConfig);
+        MatchmakingServer server =
+            new MatchmakingServer(
+                network,
+                null,
+                MatchmakingConstants.MATCHMAKING_SERVER_PORT,
+                new DBInterface(dbUtils),
+                maxPreAuthSessions,
+                maxPreAuthPerIp)) {
+      configureFileLoggers(server.getChatLogger());
+      server.getDatabase().initDropGames();
+      server.getDatabase().clearOnlineProfiles();
+      logger.info("Matchmaking server started.");
+      while (server.fatalError == null) {
+        network.tickBlocking();
       }
-      return limit;
-    } catch (NumberFormatException e) {
-      throw new IllegalArgumentException(name + " must be an integer", e);
+      throw server.fatalError;
     }
   }
 
   public static void main(String[] args) {
     try {
-      try (DBUtils dbUtils = DBUtils.connect(DBUtils.DEFAULT_SQLITE_URL, null, null);
-          NetworkSelector network = new NetworkSelector(TlsConfig.systemDefault());
-          MatchmakingServer server =
-              new MatchmakingServer(
-                  network,
-                  null,
-                  MatchmakingConstants.MATCHMAKING_SERVER_PORT,
-                  new DBInterface(dbUtils),
-                  positiveSystemProperty(MAX_PRE_AUTH_SESSIONS_PROPERTY, DEFAULT_MAX_PRE_AUTH_SESSIONS),
-                  positiveSystemProperty(MAX_PRE_AUTH_PER_IP_PROPERTY, DEFAULT_MAX_PRE_AUTH_PER_IP))) {
-        configureFileLoggers(server.getChatLogger());
-        server.getDatabase().initDropGames();
-        server.getDatabase().clearOnlineProfiles();
-        logger.info("Matchmaking server started.");
-        while (server.fatalError == null) {
-          network.tickBlocking();
-        }
-        throw server.fatalError;
-      }
+      runServer(DBUtils.DEFAULT_SQLITE_URL, TlsConfig.systemDefaultServer());
     } catch (Throwable t) {
       logger.throwing("MatchmakingServer", "main", t);
       postPanic();

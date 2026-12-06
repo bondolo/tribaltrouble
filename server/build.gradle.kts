@@ -19,11 +19,15 @@ tasks.register<Jar>("router") {
     from(project(":common").sourceSets["main"].output) {
         include("com/oddlabs/net/**/*class")
         include("com/oddlabs/util/**/*class")
-        include("com/oddlabs/event/**/*class")
         include("com/oddlabs/router/**/*class")
+    }
+    from(project(":matchmaking-db").sourceSets["main"].output) {
+        include("com/oddlabs/matchdb/**/*class")
+        include("db/migration/*.sql")
     }
     from(sourceSets["main"].output) {
         include("com/oddlabs/routerserver/**/*class")
+        include("com/oddlabs/matchserver/DBUtils*.class")
     }
 }
 
@@ -33,7 +37,6 @@ tasks.register<Jar>("matchmaker") {
     from(project(":common").sourceSets["main"].output) {
         include("com/oddlabs/net/**/*class")
         include("com/oddlabs/util/**/*class")
-        include("com/oddlabs/event/**/*class")
         include("com/oddlabs/matchmaking/**/*class")
         include("com/oddlabs/registration/**/*class")
     }

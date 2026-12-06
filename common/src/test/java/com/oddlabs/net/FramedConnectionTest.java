@@ -13,8 +13,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
-import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -88,14 +90,12 @@ final class FramedConnectionTest {
             public void error(MessageChannel<byte[], byte[]> channel, IOException e) {}
           };
       FramedConnection<byte[], byte[]> heartbeatConnection =
-          new FramedConnection<>(network, (SelectionKey) null, RAW_CODEC, RAW_CODEC, noOpHandler);
+          FramedConnection.unconnectedForTest(network, RAW_CODEC, RAW_CODEC, noOpHandler);
       network.registerForHeartbeat(heartbeatConnection);
       AtomicReference<IOException> timeout = new AtomicReference<>();
-      AtomicReference<IOException> shutdownTimeout = new AtomicReference<>();
       FramedConnection<byte[], byte[]> handshakingConnection =
-          new FramedConnection<>(
+          FramedConnection.unconnectedForTest(
               network,
-              (SelectionKey) null,
               RAW_CODEC,
               RAW_CODEC,
               new MessageChannelHandler<>() {
@@ -108,39 +108,14 @@ final class FramedConnectionTest {
                 }
               });
       network.registerForHeartbeat(handshakingConnection);
-      FramedConnection<byte[], byte[]> shuttingDownConnection =
-          new FramedConnection<>(
-              network,
-              (SelectionKey) null,
-              RAW_CODEC,
-              RAW_CODEC,
-              new MessageChannelHandler<>() {
-                @Override
-                public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
-
-                @Override
-                public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
-                  shutdownTimeout.set(e);
-                }
-              });
-      network.registerForHeartbeat(shuttingDownConnection);
       now.set(100L);
       network.registerForTlsHandshake(handshakingConnection);
-      now.set(200L);
-      network.registerForTlsShutdown(shuttingDownConnection);
       now.set(100L + NetworkSelector.TLS_HANDSHAKE_TIMEOUT_MILLIS);
 
       network.tick();
 
       assertNotNull(timeout.get());
       assertEquals("Connection timed out", timeout.get().getMessage());
-      assertNull(shutdownTimeout.get());
-
-      now.addAndGet(NetworkSelector.TLS_SHUTDOWN_TIMEOUT_MILLIS - NetworkSelector.TLS_HANDSHAKE_TIMEOUT_MILLIS + 100L);
-      network.tick();
-
-      assertNotNull(shutdownTimeout.get());
-      assertEquals("Connection timed out", shutdownTimeout.get().getMessage());
     }
   }
 
@@ -557,37 +532,6 @@ final class FramedConnectionTest {
         assertNotNull(serverConn.get());
         serverConn.get().send(new byte[] {4, 5, 6});
       }
-    }
-  }
-
-  @Test
-  void dnsErrorDeliversIOExceptionOnceToHandlerAndCloses() throws Exception {
-    try (NetworkSelector network = new NetworkSelector()) {
-      List<IOException> delivered = new ArrayList<>();
-      FramedConnection<byte[], byte[]> conn =
-          new FramedConnection<>(
-              network,
-              "127.0.0.1",
-              1,
-              RAW_CODEC,
-              RAW_CODEC,
-              new MessageChannelHandler<>() {
-                @Override
-                public void handle(MessageChannel<byte[], byte[]> c, byte[] message) {}
-
-                @Override
-                public void error(MessageChannel<byte[], byte[]> c, IOException e) {
-                  delivered.add(e);
-                }
-              });
-      IOException failure = new IOException("simulated failure");
-      conn.dnsError(failure);
-      conn.dnsError(new IOException("duplicate failure"));
-      network.tick();
-
-      assertEquals(List.of(failure), delivered);
-      assertFalse(conn.isConnected());
-      conn.close();
     }
   }
 
@@ -1284,6 +1228,161 @@ final class FramedConnectionTest {
         assertEquals("simulated encode failure", clientError.get().getMessage());
         assertFalse(client.isConnected());
         serverConn.get().close();
+      }
+    }
+  }
+
+  @Test
+  void outboundQueueOverflowDeliversErrorAndCloses() throws Exception {
+    try (NetworkSelector network = new NetworkSelector()) {
+      AtomicReference<IOException> errorRef = new AtomicReference<>();
+      FramedConnection<byte[], byte[]> conn =
+          FramedConnection.unconnectedForTest(
+              network,
+              RAW_CODEC,
+              RAW_CODEC,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
+                  errorRef.set(e);
+                }
+              });
+
+      byte[] maxFrame = new byte[FramedConnection.MAX_FRAME_SIZE];
+      for (int i = 0; i < 64; i++) {
+        conn.send(maxFrame);
+      }
+      network.tick();
+
+      assertNotNull(errorRef.get());
+      assertEquals("Outbound send queue overflow", errorRef.get().getMessage());
+      assertTrue(conn.isClosed());
+    }
+  }
+
+  @Test
+  void dnsResolutionFailureDeliversErrorAndCloses() throws Exception {
+    try (NetworkSelector network = new NetworkSelector()) {
+      List<IOException> delivered = new ArrayList<>();
+      FramedConnection<byte[], byte[]> conn =
+          FramedConnection.withResolverForTest(
+              network,
+              () -> {
+                throw new UnknownHostException("nonexistent.invalid");
+              },
+              12_345,
+              RAW_CODEC,
+              RAW_CODEC,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
+                  delivered.add(e);
+                }
+              });
+
+      tickUntil(network, () -> !delivered.isEmpty());
+      assertEquals(1, delivered.size());
+      assertInstanceOf(UnknownHostException.class, delivered.getFirst());
+      assertTrue(conn.isClosed());
+    }
+  }
+
+  @Test
+  void connectFailureDeliversErrorAndCloses() throws Exception {
+    int unusedPort;
+    try (ServerSocket ephemeral = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+      unusedPort = ephemeral.getLocalPort();
+    }
+
+    try (NetworkSelector network = new NetworkSelector()) {
+      AtomicReference<IOException> errorRef = new AtomicReference<>();
+      FramedConnection<byte[], byte[]> conn =
+          new FramedConnection<>(
+              network,
+              new InetSocketAddress(InetAddress.getLoopbackAddress(), unusedPort),
+              RAW_CODEC,
+              RAW_CODEC,
+              new MessageChannelHandler<>() {
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> channel, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> channel, IOException e) {
+                  errorRef.set(e);
+                }
+              });
+
+      tickUntil(network, () -> errorRef.get() != null);
+      assertNotNull(errorRef.get());
+      assertTrue(conn.isClosed());
+    }
+  }
+
+  @Test
+  void closeUnblocksWriterAndClosesCleanlyWithCloseTimeout() throws Exception {
+    AtomicLong now = new AtomicLong(1_000L);
+    try (NetworkSelector network = new NetworkSelector(now::get);
+        ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+      server.setReceiveBufferSize(4096);
+      AtomicReference<Socket> acceptedRef = new AtomicReference<>();
+      Thread acceptThread =
+          Thread.ofVirtual()
+              .start(() -> {
+                try {
+                  acceptedRef.set(server.accept());
+                } catch (IOException _) {
+                  // Server socket closed on cleanup.
+                }
+              });
+
+      AtomicBoolean clientConnected = new AtomicBoolean();
+      AtomicReference<IOException> clientError = new AtomicReference<>();
+      FramedConnection<byte[], byte[]> client =
+          new FramedConnection<>(
+              network,
+              new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()),
+              RAW_CODEC,
+              RAW_CODEC,
+              new MessageChannelHandler<>() {
+                @Override
+                public void connected(MessageChannel<byte[], byte[]> conn) {
+                  clientConnected.set(true);
+                }
+
+                @Override
+                public void handle(MessageChannel<byte[], byte[]> conn, byte[] message) {}
+
+                @Override
+                public void error(MessageChannel<byte[], byte[]> conn, IOException e) {
+                  clientError.set(e);
+                }
+              });
+
+      try {
+        tickUntil(network, () -> clientConnected.get() && acceptedRef.get() != null);
+        byte[] maxFrame = new byte[FramedConnection.MAX_FRAME_SIZE];
+        for (int i = 0; i < 30; i++) {
+          client.send(maxFrame);
+        }
+
+        client.close();
+        network.tick();
+        now.addAndGet(NetworkSelector.CLOSE_TIMEOUT_MILLIS + 1L);
+        tickUntil(network, client::isClosed);
+
+        assertNull(clientError.get());
+      } finally {
+        Socket accepted = acceptedRef.get();
+        if (accepted != null) {
+          accepted.close();
+        }
+        acceptThread.join(TimeUnit.SECONDS.toMillis(5));
       }
     }
   }

@@ -4,6 +4,8 @@ import com.oddlabs.matchserver.DBUtils;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.TlsConfig;
 import com.oddlabs.router.Router;
+import com.oddlabs.util.Utils;
+import java.io.IOException;
 import java.util.logging.FileHandler;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -12,6 +14,8 @@ import java.util.logging.SimpleFormatter;
 
 /// Standalone entry point running the network packet router server.
 public final class RouterServer {
+  private static final String MAX_PRE_AUTH_CLIENTS_PROPERTY = "tribaltrouble.router.maxPreAuthClients";
+  private static final String MAX_PRE_AUTH_PER_IP_PROPERTY = "tribaltrouble.router.maxPreAuthPerIp";
   private static final Logger logger = Logger.getLogger("com.oddlabs.router.Router");
 
   static {
@@ -25,9 +29,14 @@ public final class RouterServer {
     }
   }
 
-  private static void run() throws Exception {
-    try (NetworkSelector network = new NetworkSelector(TlsConfig.systemDefault());
-        Router router = new Router(network, logger)) {
+  static void run(TlsConfig tlsConfig) throws IOException {
+    int maxPreAuthClients =
+        Utils.positiveSystemProperty(MAX_PRE_AUTH_CLIENTS_PROPERTY, Router.DEFAULT_MAX_PRE_AUTH_CLIENTS);
+    int maxPreAuthPerIp =
+        Utils.positiveSystemProperty(MAX_PRE_AUTH_PER_IP_PROPERTY, Router.DEFAULT_MAX_PRE_AUTH_PER_IP);
+    tlsConfig.requireServerIdentity();
+    try (NetworkSelector network = new NetworkSelector(tlsConfig);
+        Router router = new Router(network, logger, maxPreAuthClients, maxPreAuthPerIp)) {
       logger.info("Router started.");
       while (true) {
         long timeout = router.getNextTimeout();
@@ -47,7 +56,7 @@ public final class RouterServer {
 
   static void main(String... args) {
     try {
-      run();
+      run(TlsConfig.systemDefaultServer());
     } catch (Throwable t) {
       logger.throwing("Router", "main", t);
       postPanic();

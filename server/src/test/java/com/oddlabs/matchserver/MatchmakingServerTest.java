@@ -2,7 +2,9 @@ package com.oddlabs.matchserver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.matchmaking.GameHost;
@@ -19,15 +21,19 @@ import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
+import com.oddlabs.net.TlsConfig;
 import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.MapSize;
 import com.oddlabs.tt.base.model.Terrain;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -36,6 +42,9 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,10 +104,14 @@ final class MatchmakingServerTest {
     final FramedConnection<MatchmakingRequest, MatchmakingResponse> channel;
 
     RecordingClient(NetworkSelector network, int port) {
+      this(network, InetAddress.getLoopbackAddress(), port);
+    }
+
+    RecordingClient(NetworkSelector network, InetAddress address, int port) {
       this.channel =
           new FramedConnection<>(
               network,
-              new InetSocketAddress(InetAddress.getLoopbackAddress(), port),
+              new InetSocketAddress(address, port),
               REQUEST_CODEC,
               RESPONSE_CODEC,
               new MessageChannelHandler<>() {
@@ -337,9 +350,12 @@ final class MatchmakingServerTest {
   void preAuthPerIpLimitRejectsSocketsAndReleasesCapacityOnDisconnect() throws Exception {
     try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database, 2, 1);
-        RecordingClient firstClient = new RecordingClient(network, server.getPort());
-        RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
-      tickUntil(network, () -> server.preAuthSessionCount() == 1 && rejectedClient.error.get() != null);
+        RecordingClient firstClient = new RecordingClient(network, server.getPort())) {
+      tickUntil(network, () -> server.preAuthSessionCount() == 1);
+
+      try (RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
+        tickUntil(network, () -> rejectedClient.error.get() != null);
+      }
 
       assertEquals(1, server.preAuthSessionCount());
 
@@ -357,9 +373,12 @@ final class MatchmakingServerTest {
   void preAuthGlobalLimitRejectsSocketsAndReleasesCapacityOnDisconnect() throws Exception {
     try (NetworkSelector network = new NetworkSelector();
         MatchmakingServer server = new MatchmakingServer(network, InetAddress.getLoopbackAddress(), 0, database, 1, 2);
-        RecordingClient firstClient = new RecordingClient(network, server.getPort());
-        RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
-      tickUntil(network, () -> server.preAuthSessionCount() == 1 && rejectedClient.error.get() != null);
+        RecordingClient firstClient = new RecordingClient(network, server.getPort())) {
+      tickUntil(network, () -> server.preAuthSessionCount() == 1);
+
+      try (RecordingClient rejectedClient = new RecordingClient(network, server.getPort())) {
+        tickUntil(network, () -> rejectedClient.error.get() != null);
+      }
 
       assertEquals(1, server.preAuthSessionCount());
 
@@ -422,6 +441,85 @@ final class MatchmakingServerTest {
       assertTrue(!guestClient.has(MatchmakingResponse.UpdateGameList.class));
       assertNull(hostClient.error.get());
       assertNull(guestClient.error.get());
+    }
+  }
+
+  @Test
+  void runServerFailsFastWithoutServerTlsIdentity() throws Exception {
+    SSLContext clientOnly = SSLContext.getInstance("TLS");
+    clientOnly.init(null, null, new SecureRandom());
+
+    assertThrows(
+        IOException.class, () -> MatchmakingServer.runServer("jdbc:sqlite::memory:", TlsConfig.from(clientOnly)));
+  }
+
+  @Test
+  void loginOverTlsLoopbackSucceeds() throws Exception {
+    char[] password = "tribal-trouble-test".toCharArray();
+    KeyStore keyStore = KeyStore.getInstance("PKCS12");
+    try (InputStream input =
+        MatchmakingServerTest.class.getResourceAsStream("/com/oddlabs/matchserver/tls-test-keystore.p12")) {
+      assertNotNull(input);
+      keyStore.load(input, password);
+    }
+    KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+    kmf.init(keyStore, password);
+    SSLContext serverContext = SSLContext.getInstance("TLS");
+    serverContext.init(kmf.getKeyManagers(), null, new SecureRandom());
+
+    KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+    trustStore.load(null, password);
+    trustStore.setCertificateEntry("test-server", keyStore.getCertificate("tls-test"));
+    TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    tmf.init(trustStore);
+    SSLContext clientContext = SSLContext.getInstance("TLS");
+    clientContext.init(null, tmf.getTrustManagers(), new SecureRandom());
+
+    InetAddress loopback = InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
+    try (NetworkSelector serverNetwork = new NetworkSelector(TlsConfig.from(serverContext));
+        NetworkSelector clientNetwork = new NetworkSelector(TlsConfig.from(clientContext));
+        MatchmakingServer server = new MatchmakingServer(serverNetwork, loopback, 0, database);
+        RecordingClient client = new RecordingClient(clientNetwork, loopback, server.getPort())) {
+      client.channel.send(new MatchmakingRequest.LoginAsGuest(REVISION));
+      long deadline = System.nanoTime() + IO_TIMEOUT_NANOS;
+      while (!client.has(MatchmakingResponse.LoginOk.class)
+          && client.error.get() == null
+          && System.nanoTime() < deadline) {
+        serverNetwork.tick();
+        clientNetwork.tick();
+        Thread.sleep(1);
+      }
+
+      assertNull(client.error.get());
+      assertTrue(client.has(MatchmakingResponse.LoginOk.class));
+    }
+  }
+
+  @Test
+  void runServerRejectsInvalidPreAuthLimitSystemProperties() throws Exception {
+    SSLContext clientOnly = SSLContext.getInstance("TLS");
+    clientOnly.init(null, null, new SecureRandom());
+    TlsConfig tlsConfig = TlsConfig.from(clientOnly);
+
+    String[] propertyNames = {
+      "tribaltrouble.matchserver.maxPreAuthSessions", "tribaltrouble.matchserver.maxPreAuthPerIp"
+    };
+    String[] invalidValues = {"0", "not-a-number"};
+    for (String propertyName : propertyNames) {
+      for (String invalidValue : invalidValues) {
+        String previous = System.getProperty(propertyName);
+        System.setProperty(propertyName, invalidValue);
+        try {
+          assertThrows(
+              IllegalArgumentException.class, () -> MatchmakingServer.runServer("jdbc:sqlite::memory:", tlsConfig));
+        } finally {
+          if (previous == null) {
+            System.clearProperty(propertyName);
+          } else {
+            System.setProperty(propertyName, previous);
+          }
+        }
+      }
     }
   }
 }
