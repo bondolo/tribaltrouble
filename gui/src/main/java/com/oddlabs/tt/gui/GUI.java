@@ -46,6 +46,8 @@ public final class GUI implements AutoCloseable {
     this.progressUpdater = progressUpdater;
     this.fpsSupplier = fpsSupplier;
     this.currentRoot = createRoot();
+    this.localInput.setResizedCallback(this::onDisplayChanged);
+    this.localInput.setFocusLostCallback(this::onFocusLost);
   }
 
   public GUI(
@@ -156,6 +158,18 @@ public final class GUI implements AutoCloseable {
     localInput.poll(getGUIRoot());
   }
 
+  private void onFocusLost() {
+    currentRoot.getInputState().cancelMouse();
+  }
+
+  private void onDisplayChanged(int width, int height) {
+    if (width > 0 && height > 0) {
+      currentRoot.displayChanged(width, height);
+      currentRoot.mousePick();
+      localInput.getPointerInput().reapplyCursor();
+    }
+  }
+
   public void onCloseRequested() {
     if (closeHandler != null) {
       closeHandler.run();
@@ -196,6 +210,8 @@ public final class GUI implements AutoCloseable {
 
   @Override
   public void close() {
+    localInput.setResizedCallback(null);
+    localInput.setFocusLostCallback(null);
     guiRenderer.close();
   }
 

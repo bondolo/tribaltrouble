@@ -400,12 +400,12 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     while (!finished) {
       frameTimeRecorder.begin();
 
-      boolean isActive = window.isActive();
-      if (isActive) {
+      if (wasActive) {
         window.pollEvents();
       } else {
         window.waitEvents(100);
       }
+      boolean isActive = window.isActive();
       frameTimeRecorder.mark(FrameTimeRecorder.Phase.POLL_EVENTS);
 
       if (isActive && !wasActive) {

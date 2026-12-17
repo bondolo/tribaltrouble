@@ -11,6 +11,7 @@ import static org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyboardState;
 import static org.lwjgl.sdl.SDLKeyboard.SDL_StartTextInput;
 import static org.lwjgl.sdl.SDLKeyboard.SDL_StopTextInput;
 import static org.lwjgl.sdl.SDLMouse.SDL_GetDefaultCursor;
+import static org.lwjgl.sdl.SDLMouse.SDL_GetMouseState;
 import static org.lwjgl.sdl.SDLMouse.SDL_GetWindowRelativeMouseMode;
 import static org.lwjgl.sdl.SDLMouse.SDL_HideCursor;
 import static org.lwjgl.sdl.SDLMouse.SDL_SetCursor;
@@ -19,10 +20,13 @@ import static org.lwjgl.sdl.SDLMouse.SDL_ShowCursor;
 import static org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow;
 
 import com.oddlabs.tt.window.LWJGL3Window;
+import com.oddlabs.tt.window.Window;
 import com.oddlabs.tt.window.WindowEventListener;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.sdl.SDL_Event;
@@ -30,6 +34,7 @@ import org.lwjgl.sdl.SDL_KeyboardEvent;
 import org.lwjgl.sdl.SDL_MouseButtonEvent;
 import org.lwjgl.sdl.SDL_MouseMotionEvent;
 import org.lwjgl.sdl.SDL_MouseWheelEvent;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 /// SDL3 based implementation of the InputProvider interface.
@@ -37,9 +42,11 @@ public final class LWJGL3InputProvider implements InputProvider<Long>, WindowEve
 
   private static final Logger logger = Logger.getLogger(LWJGL3InputProvider.class.getName());
 
-  private final LWJGL3Window window;
+  private final Window window;
   private long windowHandle;
   private @Nullable Runnable focusGainedCallback;
+  private @Nullable Runnable focusLostCallback;
+  private @Nullable BiConsumer<Integer, Integer> resizedCallback;
 
   // Keyboard State
   // @GuardedBy("this")
@@ -82,6 +89,10 @@ public final class LWJGL3InputProvider implements InputProvider<Long>, WindowEve
   private record MouseEvent(int button, boolean state, int x, int y, int dWheel, int dWheelX) {}
 
   public LWJGL3InputProvider(LWJGL3Window win) {
+    this((Window) win);
+  }
+
+  LWJGL3InputProvider(Window win) {
     this.window = win;
   }
 
@@ -89,10 +100,66 @@ public final class LWJGL3InputProvider implements InputProvider<Long>, WindowEve
     this.focusGainedCallback = callback;
   }
 
+  public void setFocusLostCallback(@Nullable Runnable callback) {
+    this.focusLostCallback = callback;
+  }
+
+  public void setResizedCallback(@Nullable BiConsumer<Integer, Integer> callback) {
+    this.resizedCallback = callback;
+  }
+
+  private void syncMousePosition() {
+    if (windowHandle != MemoryUtil.NULL && !isGrabbed() && window.isActive() && window.hasMouseFocus()) {
+      try (MemoryStack stack = MemoryStack.stackPush()) {
+        FloatBuffer x = stack.mallocFloat(1);
+        FloatBuffer y = stack.mallocFloat(1);
+        SDL_GetMouseState(x, y);
+        float density = window.getPixelDensity();
+        int framebufferHeight = window.getHeight();
+        this.mouseX = Math.round(x.get(0) * density);
+        this.mouseY = framebufferHeight - Math.round(y.get(0) * density) - 1;
+        synchronized (mouseEvents) {
+          mouseEvents.add(new MouseEvent(-1, false, (int) mouseX, (int) mouseY, 0, 0));
+        }
+      }
+    }
+  }
+
   @Override
   public void onFocusGained() {
+    syncMousePosition();
     if (focusGainedCallback != null) {
       focusGainedCallback.run();
+    }
+  }
+
+  @Override
+  public void onResized(int width, int height) {
+    synchronized (mouseEvents) {
+      lastPhysicalX = Integer.MIN_VALUE;
+      lastPhysicalY = Integer.MIN_VALUE;
+    }
+    syncMousePosition();
+    if (resizedCallback != null) {
+      resizedCallback.accept(width, height);
+    }
+  }
+
+  @Override
+  public void onFocusLost() {
+    synchronized (keyEvents) {
+      keyEvents.clear();
+      currentKeyEvent = null;
+    }
+    synchronized (mouseEvents) {
+      mouseEvents.clear();
+      currentMouseEvent = null;
+      mouseButtonMask = 0;
+      lastPhysicalX = Integer.MIN_VALUE;
+      lastPhysicalY = Integer.MIN_VALUE;
+    }
+    if (focusLostCallback != null) {
+      focusLostCallback.run();
     }
   }
 
@@ -102,7 +169,10 @@ public final class LWJGL3InputProvider implements InputProvider<Long>, WindowEve
   }
 
   public void initCallbacks() {
-    this.windowHandle = window.getHandle();
+    if (!(window instanceof LWJGL3Window lwjgl3Window)) {
+      throw new IllegalStateException("Window is not LWJGL3Window");
+    }
+    this.windowHandle = lwjgl3Window.getHandle();
     if (windowHandle == MemoryUtil.NULL) {
       throw new IllegalStateException("Window handle is NULL. Window might not be created yet.");
     }
@@ -113,6 +183,9 @@ public final class LWJGL3InputProvider implements InputProvider<Long>, WindowEve
   }
 
   public void processEvent(SDL_Event event) {
+    if (!window.isActive()) {
+      return;
+    }
     switch (event.type()) {
       case SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP -> {
         SDL_KeyboardEvent keyEvent = event.key();
@@ -259,6 +332,9 @@ public final class LWJGL3InputProvider implements InputProvider<Long>, WindowEve
 
   @Override
   public boolean isKeyDown(int keyCode) {
+    if (!window.isActive()) {
+      return false;
+    }
     ByteBuffer state = this.keyboardState;
     if (state == null) {
       state = SDL_GetKeyboardState();

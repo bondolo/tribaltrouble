@@ -11,6 +11,7 @@ import com.oddlabs.tt.window.LWJGL3Window;
 import com.oddlabs.tt.window.Window;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
@@ -30,25 +31,49 @@ public final class LocalInput implements AutoCloseable {
 
   private final Set<Key> keys = EnumSet.noneOf(Key.class);
   private final Set<Modifier> global_modifiers = EnumSet.noneOf(Modifier.class);
+  private @Nullable Runnable focusLostCallback;
 
   public LocalInput(
       Window lwjglWindow, InputManager inputManager, Runnable shutdownAction, @Nullable FramePacer framePacer) {
-    this.window = lwjglWindow;
+    this(lwjglWindow, createInputProvider(lwjglWindow), inputManager, shutdownAction, framePacer);
+    LWJGL3InputProvider provider = (LWJGL3InputProvider) this.inputProvider;
+    provider.setFocusGainedCallback(this.pointerInput::reapplyCursor);
+    provider.setFocusLostCallback(this::onFocusLost);
+  }
+
+  LocalInput(
+      Window window,
+      InputProvider<?> inputProvider,
+      InputManager inputManager,
+      Runnable shutdownAction,
+      @Nullable FramePacer framePacer) {
+    this.window = window;
+    this.inputProvider = inputProvider;
     this.inputManager = inputManager;
     this.shutdownAction = shutdownAction;
     this.keyboardInput = new KeyboardInput(framePacer);
+    this.pointerInput = new PointerInput(inputProvider, this);
+  }
+
+  private static LWJGL3InputProvider createInputProvider(Window lwjglWindow) {
     if (lwjglWindow instanceof LWJGL3Window win) {
-      LWJGL3InputProvider p = new LWJGL3InputProvider(win);
-      this.inputProvider = p;
-      this.pointerInput = new PointerInput(p, this);
-      p.setFocusGainedCallback(this.pointerInput::reapplyCursor);
-    } else {
-      throw new IllegalStateException("Window is not LWJGL3Window");
+      return new LWJGL3InputProvider(win);
     }
+    throw new IllegalStateException("Window is not LWJGL3Window");
   }
 
   public void shutdown() {
     shutdownAction.run();
+  }
+
+  public void setResizedCallback(@Nullable BiConsumer<Integer, Integer> callback) {
+    if (inputProvider instanceof LWJGL3InputProvider provider) {
+      provider.setResizedCallback(callback);
+    }
+  }
+
+  public void setFocusLostCallback(@Nullable Runnable callback) {
+    this.focusLostCallback = callback;
   }
 
   public Window getWindow() {
@@ -56,6 +81,9 @@ public final class LocalInput implements AutoCloseable {
   }
 
   public void poll(GUIRoot root) {
+    if (!window.isActive()) {
+      return;
+    }
     pointerInput.poll(root);
     keyboardInput.poll(inputProvider, this, root);
   }
@@ -132,6 +160,14 @@ public final class LocalInput implements AutoCloseable {
   public void resetKeyboard() {
     resetKeys();
     global_modifiers.clear();
+  }
+
+  void onFocusLost() {
+    resetKeyboard();
+    pointerInput.clearButtonState();
+    if (focusLostCallback != null) {
+      focusLostCallback.run();
+    }
   }
 
   public int getMouseY() {

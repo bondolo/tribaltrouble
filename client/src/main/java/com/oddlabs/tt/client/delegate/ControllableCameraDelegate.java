@@ -66,9 +66,12 @@ public abstract class ControllableCameraDelegate<C extends Camera> extends InGam
   @Override
   public final boolean canScroll() {
     var guiRoot = getGUIRoot();
+    if (!guiRoot.getLocalInput().getWindow().isActive() || guiRoot.getModalDelegate() != null) {
+      return false;
+    }
     float scale = guiRoot.getGlobalScale();
     mouseMoved(Math.round(guiRoot.getMouseX() / scale), Math.round(guiRoot.getMouseY() / scale));
-    return guiRoot.getModalDelegate() == null;
+    return true;
   }
 
   @Override

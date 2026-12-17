@@ -27,16 +27,15 @@ public final class GameCamera extends Camera {
   private static final float ZOOM_SPEED = 50f;
 
   private final WorldViewer viewer;
+  private final EdgeScrollController edgeScroll = new EdgeScrollController();
+  private final Vector2f globalMouseRelative = new Vector2f();
 
   private float left_dir_x;
   private float left_dir_y;
-  private float scroll_x;
-  private float scroll_y;
   private float scrolling_x;
   private float scrolling_y;
   private float scroll_acceleration_seconds;
   private float scroll_start_speed;
-  private boolean scroll_start;
   private float zoom_time;
   private final float default_rotate_radius;
   private float last_zoom_factor;
@@ -183,8 +182,17 @@ public final class GameCamera extends Camera {
     }
   }
 
+  private void resetScroll() {
+    edgeScroll.reset();
+    scrolling_x = 0;
+    scrolling_y = 0;
+  }
+
   private void doScroll(float time_delta) {
-    if (!viewer.getGUIRoot().getDelegate().canScroll()) return;
+    if (!viewer.getGUIRoot().getDelegate().canScroll()) {
+      resetScroll();
+      return;
+    }
     var inputManager = viewer.getInputManager();
     float scroll_speed =
         scroll_start_speed
@@ -192,27 +200,20 @@ public final class GameCamera extends Camera {
     float scroll_factor = time_delta * scroll_speed;
     boolean blocked = viewer.getGUIRoot().getDelegate().keyboardBlocked();
 
-    scrolling_x =
-        inputManager.isActive(GameAction.CAMERA_PAN_LEFT)
-                && !inputManager.isActive(GameAction.CAMERA_PAN_RIGHT)
-                && !blocked
-            ? -1f
-            : inputManager.isActive(GameAction.CAMERA_PAN_RIGHT)
-                    && !inputManager.isActive(GameAction.CAMERA_PAN_LEFT)
-                    && !blocked
-                ? 1f
-                : scroll_x;
+    boolean panLeft = inputManager.isActive(GameAction.CAMERA_PAN_LEFT);
+    boolean panRight = inputManager.isActive(GameAction.CAMERA_PAN_RIGHT);
+    boolean panDown = inputManager.isActive(GameAction.CAMERA_PAN_DOWN);
+    boolean panUp = inputManager.isActive(GameAction.CAMERA_PAN_UP);
+    boolean keyPanning = !blocked && (panLeft || panRight || panDown || panUp);
+    if (keyPanning) {
+      edgeScroll.cancelCoast();
+    }
+    edgeScroll.advanceCoast(time_delta);
 
-    scrolling_y =
-        inputManager.isActive(GameAction.CAMERA_PAN_DOWN)
-                && !inputManager.isActive(GameAction.CAMERA_PAN_UP)
-                && !blocked
-            ? -1f
-            : inputManager.isActive(GameAction.CAMERA_PAN_UP)
-                    && !inputManager.isActive(GameAction.CAMERA_PAN_DOWN)
-                    && !blocked
-                ? 1f
-                : scroll_y;
+    scrolling_x =
+        panLeft && !panRight && !blocked ? -1f : panRight && !panLeft && !blocked ? 1f : edgeScroll.getScrollX();
+
+    scrolling_y = panDown && !panUp && !blocked ? -1f : panUp && !panDown && !blocked ? 1f : edgeScroll.getScrollY();
 
     float new_x = getState().getTargetX() - (scrolling_x * left_dir_x + scrolling_y * -left_dir_y) * scroll_factor;
     float new_y = getState().getTargetY() - (scrolling_x * left_dir_y + scrolling_y * left_dir_x) * scroll_factor;
@@ -222,7 +223,9 @@ public final class GameCamera extends Camera {
       checkPosition();
     }
 
-    scroll_acceleration_seconds = Math.min(scroll_acceleration_seconds + time_delta, SCROLL_ACCELERATION_SECONDS_MAX);
+    if (edgeScroll.isActive() || keyPanning) {
+      scroll_acceleration_seconds = Math.min(scroll_acceleration_seconds + time_delta, SCROLL_ACCELERATION_SECONDS_MAX);
+    }
   }
 
   private void doPitch(float time_delta) {
@@ -340,36 +343,46 @@ public final class GameCamera extends Camera {
 
   @Override
   public void mouseMoved(int x, int y) {
-    int view_width = viewer.getGUIRoot().getWidth();
-    int view_height = viewer.getGUIRoot().getHeight();
-    if ((owner == null || !owner.isSelecting())
-        && (x < SCROLL_BUFFER
-            || y < SCROLL_BUFFER
-            || x > view_width - 1 - SCROLL_BUFFER
-            || y > view_height - 1 - SCROLL_BUFFER)) {
-      if (scroll_start) {
-        scroll_start = false;
-        if (!scrollSpeedLocked(null)) {
-          scroll_acceleration_seconds = 0;
-          setScrollSpeed();
-        }
+    var guiRoot = viewer.getGUIRoot();
+    var window = guiRoot.getLocalInput().getWindow();
+    boolean windowActive = window.isActive();
+    boolean mouseFocused = window.hasMouseFocus();
+    boolean fullscreen = window.isFullscreen();
+    boolean hasGlobalMouse = false;
+    float globalRelX = 0f;
+    float globalRelY = 0f;
+    if (windowActive && !mouseFocused && !fullscreen) {
+      hasGlobalMouse = window.getGlobalMousePositionRelativeToWindow(globalMouseRelative);
+      if (hasGlobalMouse) {
+        globalRelX = globalMouseRelative.x;
+        globalRelY = globalMouseRelative.y;
       }
-      scroll_x = (x - view_width / 2f);
-      scroll_y = (y - view_height / 2f);
-      float inv_length = 1f / (float) Math.sqrt(scroll_x * scroll_x + scroll_y * scroll_y);
-      scroll_x *= inv_length;
-      scroll_y *= inv_length;
-    } else {
-      scroll_start = true;
-      scroll_x = 0;
-      scroll_y = 0;
+    }
+    boolean wasLocked = scrollSpeedLocked(null);
+    boolean started =
+        edgeScroll.update(
+            windowActive,
+            mouseFocused,
+            fullscreen,
+            owner != null && owner.isSelecting(),
+            x,
+            y,
+            guiRoot.getWidth(),
+            guiRoot.getHeight(),
+            hasGlobalMouse,
+            globalRelX,
+            globalRelY,
+            window.getLogicalWidth(),
+            window.getLogicalHeight());
+    if (started && !wasLocked) {
+      scroll_acceleration_seconds = 0;
+      setScrollSpeed();
     }
   }
 
   private boolean scrollSpeedLocked(@Nullable GameAction action) {
     var inputManager = viewer.getInputManager();
-    return scroll_x != 0
-        || scroll_y != 0
+    return edgeScroll.isActive()
         || (inputManager.isActive(GameAction.CAMERA_PAN_UP) && action != GameAction.CAMERA_PAN_UP)
         || (inputManager.isActive(GameAction.CAMERA_PAN_DOWN) && action != GameAction.CAMERA_PAN_DOWN)
         || (inputManager.isActive(GameAction.CAMERA_PAN_LEFT) && action != GameAction.CAMERA_PAN_LEFT)
@@ -469,6 +482,7 @@ public final class GameCamera extends Camera {
   @Override
   public void enable() {
     super.enable();
+    edgeScroll.reset();
     var guiRoot = viewer.getGUIRoot();
     float scale = guiRoot.getGlobalScale();
     mouseMoved(Math.round(guiRoot.getMouseX() / scale), Math.round(guiRoot.getMouseY() / scale));

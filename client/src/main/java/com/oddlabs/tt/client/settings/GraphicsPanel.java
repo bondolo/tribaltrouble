@@ -131,17 +131,9 @@ public final class GraphicsPanel extends Panel {
 
             if (currentIsExclusive || targetIsExclusive) {
               gui_root.addModalForm(
-                  new DisplayChangeForm(
-                      gui_root,
-                      switch_now -> {
-                        displayController.switchMode(mode, switch_now);
-                        if (switch_now) {
-                          gui_root.displayChanged(mode.getWidth(), mode.getHeight());
-                        }
-                      }));
+                  new DisplayChangeForm(gui_root, switch_now -> displayController.switchMode(mode, switch_now)));
             } else {
               displayController.switchMode(mode, true);
-              gui_root.displayChanged(mode.getWidth(), mode.getHeight());
             }
           }
         });

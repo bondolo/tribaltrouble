@@ -7,6 +7,7 @@ import static org.lwjgl.sdl.SDLInit.SDL_Init;
 import static org.lwjgl.sdl.SDLInit.SDL_Quit;
 import static org.lwjgl.sdl.SDLKeycode.SDL_KMOD_ALT;
 import static org.lwjgl.sdl.SDLMouse.SDL_GetDefaultCursor;
+import static org.lwjgl.sdl.SDLMouse.SDL_GetGlobalMouseState;
 import static org.lwjgl.sdl.SDLMouse.SDL_SetCursor;
 import static org.lwjgl.sdl.SDLMouse.SDL_ShowCursor;
 import static org.lwjgl.sdl.SDLPixels.SDL_BITSPERPIXEL;
@@ -29,6 +30,7 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -238,6 +240,7 @@ public final class LWJGL3Window implements Window {
   private boolean resized;
   private boolean closeRequested;
   private boolean active;
+  private boolean mouseFocused;
   private boolean iconified;
   private @Nullable WindowEventListener eventListener;
   private boolean pendingFullscreenRestore;
@@ -261,8 +264,10 @@ public final class LWJGL3Window implements Window {
   private void updateCachedWindowFlags() {
     if (windowHandle != MemoryUtil.NULL) {
       cachedWindowFlags = SDL_GetWindowFlags(windowHandle);
+      mouseFocused = (cachedWindowFlags & SDL_WINDOW_MOUSE_FOCUS) != 0;
     } else {
       cachedWindowFlags = 0;
+      mouseFocused = false;
     }
   }
 
@@ -271,8 +276,14 @@ public final class LWJGL3Window implements Window {
   }
 
   public LWJGL3Window(WindowSettings settings) {
+    this(settings, true);
+  }
+
+  LWJGL3Window(WindowSettings settings, boolean initNative) {
     this.settings = settings;
-    ensureSDL();
+    if (initNative) {
+      ensureSDL();
+    }
   }
 
   @Override
@@ -555,6 +566,8 @@ public final class LWJGL3Window implements Window {
       windowHandle = MemoryUtil.NULL;
     }
     cachedWindowFlags = 0;
+    active = false;
+    mouseFocused = false;
   }
 
   @Override
@@ -660,52 +673,29 @@ public final class LWJGL3Window implements Window {
               }
             }
           }
-          case SDL_EVENT_WINDOW_SHOWN, SDL_EVENT_WINDOW_RESTORED -> {
-            logger.info("MacNative: Window shown/restored event received.");
-            iconified = false;
-            active = true;
-            if (pendingFullscreenRestore) {
-              logger.info("MacNative: Pending restore active. Re-applying fullscreen.");
-              pendingFullscreenRestore = false;
-              if (eventListener != null) {
-                eventListener.onFocusGained();
-              }
-            }
-          }
-          case SDL_EVENT_WINDOW_MINIMIZED -> {
-            logger.info("MacNative: Window minimized event received.");
-            iconified = true;
-            active = false;
-          }
-          case SDL_EVENT_WINDOW_OCCLUDED -> {
-            logger.fine("MacNative: Window occluded event received.");
-          }
-          case SDL_EVENT_WINDOW_FOCUS_GAINED -> {
-            active = true;
-            if (settings.fullscreen) {
-              long flags = SDL_GetWindowFlags(windowHandle);
-              boolean isMinimized = (flags & SDL_WINDOW_MINIMIZED) != 0;
-              if (isMinimized) {
-                logger.info("MacNative: Focus gained while minimized. Triggering restore.");
-                restore();
-              }
-            }
-            if (eventListener != null) {
-              eventListener.onFocusGained();
-            }
-          }
-          case SDL_EVENT_WINDOW_FOCUS_LOST -> {
-            active = false;
-          }
+          case SDL_EVENT_WINDOW_SHOWN,
+              SDL_EVENT_WINDOW_RESTORED,
+              SDL_EVENT_WINDOW_MINIMIZED,
+              SDL_EVENT_WINDOW_OCCLUDED,
+              SDL_EVENT_WINDOW_MOUSE_ENTER,
+              SDL_EVENT_WINDOW_MOUSE_LEAVE,
+              SDL_EVENT_WINDOW_FOCUS_GAINED,
+              SDL_EVENT_WINDOW_FOCUS_LOST,
+              SDL_EVENT_WINDOW_ENTER_FULLSCREEN,
+              SDL_EVENT_WINDOW_LEAVE_FULLSCREEN,
+              SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED ->
+              handleWindowLifecycleEvent(type);
           case SDL_EVENT_KEY_DOWN -> {
-            SDL_KeyboardEvent keyEvent = event.key();
-            int scancode = keyEvent.scancode();
-            int mod = keyEvent.mod();
-            if (scancode == SDL_SCANCODE_F11
-                || ((scancode == SDL_SCANCODE_RETURN || scancode == SDL_SCANCODE_KP_ENTER)
-                    && (mod & SDL_KMOD_ALT) != 0)) {
-              if (eventListener != null) {
-                eventListener.onToggleFullscreen();
+            if (isActive()) {
+              SDL_KeyboardEvent keyEvent = event.key();
+              int scancode = keyEvent.scancode();
+              int mod = keyEvent.mod();
+              if (scancode == SDL_SCANCODE_F11
+                  || ((scancode == SDL_SCANCODE_RETURN || scancode == SDL_SCANCODE_KP_ENTER)
+                      && (mod & SDL_KMOD_ALT) != 0)) {
+                if (eventListener != null) {
+                  eventListener.onToggleFullscreen();
+                }
               }
             }
           }
@@ -717,6 +707,86 @@ public final class LWJGL3Window implements Window {
       }
     }
     updateCachedWindowFlags();
+  }
+
+  void handleWindowLifecycleEvent(int type) {
+    switch (type) {
+      case SDL_EVENT_WINDOW_SHOWN, SDL_EVENT_WINDOW_RESTORED -> {
+        logger.info("MacNative: Window shown/restored event received.");
+        iconified = false;
+        if (windowHandle != MemoryUtil.NULL) {
+          updateCachedWindowFlags();
+          active = (cachedWindowFlags & SDL_WINDOW_INPUT_FOCUS) != 0;
+        }
+        if (pendingFullscreenRestore) {
+          logger.info("MacNative: Pending restore active. Re-applying fullscreen.");
+          pendingFullscreenRestore = false;
+          if (eventListener != null) {
+            eventListener.onFocusGained();
+          }
+        }
+      }
+      case SDL_EVENT_WINDOW_MINIMIZED -> {
+        logger.info("MacNative: Window minimized event received.");
+        iconified = true;
+        boolean wasActive = active;
+        active = false;
+        mouseFocused = false;
+        cachedWindowFlags &= ~(SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_MOUSE_FOCUS);
+        if (wasActive && eventListener != null) {
+          eventListener.onFocusLost();
+        }
+      }
+      case SDL_EVENT_WINDOW_OCCLUDED -> {
+        logger.fine("MacNative: Window occluded event received.");
+      }
+      case SDL_EVENT_WINDOW_MOUSE_ENTER -> {
+        mouseFocused = true;
+        cachedWindowFlags |= SDL_WINDOW_MOUSE_FOCUS;
+      }
+      case SDL_EVENT_WINDOW_MOUSE_LEAVE -> {
+        mouseFocused = false;
+        cachedWindowFlags &= ~SDL_WINDOW_MOUSE_FOCUS;
+      }
+      case SDL_EVENT_WINDOW_FOCUS_GAINED -> {
+        active = true;
+        cachedWindowFlags |= SDL_WINDOW_INPUT_FOCUS;
+        if (settings.fullscreen && windowHandle != MemoryUtil.NULL) {
+          long flags = SDL_GetWindowFlags(windowHandle);
+          boolean isMinimized = (flags & SDL_WINDOW_MINIMIZED) != 0;
+          if (isMinimized) {
+            logger.info("MacNative: Focus gained while minimized. Triggering restore.");
+            restore();
+          }
+        }
+        if (eventListener != null) {
+          eventListener.onFocusGained();
+        }
+      }
+      case SDL_EVENT_WINDOW_FOCUS_LOST -> {
+        active = false;
+        cachedWindowFlags &= ~SDL_WINDOW_INPUT_FOCUS;
+        if (eventListener != null) {
+          eventListener.onFocusLost();
+        }
+      }
+      case SDL_EVENT_WINDOW_ENTER_FULLSCREEN,
+          SDL_EVENT_WINDOW_LEAVE_FULLSCREEN,
+          SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED -> {
+        updateCachedDimensions();
+        updateCachedWindowFlags();
+        if ((cachedWindowFlags & SDL_WINDOW_INPUT_FOCUS) != 0) {
+          active = true;
+        }
+        resized = true;
+        if (windowHandle != MemoryUtil.NULL) {
+          GL11.glViewport(0, 0, cachedWidth, cachedHeight);
+        }
+        if (eventListener != null) {
+          eventListener.onResized(cachedWidth, cachedHeight);
+        }
+      }
+    }
   }
 
   @Override
@@ -740,6 +810,30 @@ public final class LWJGL3Window implements Window {
       return (cachedWindowFlags & SDL_WINDOW_INPUT_FOCUS) != 0 || active;
     }
     return active;
+  }
+
+  @Override
+  public boolean hasMouseFocus() {
+    return mouseFocused;
+  }
+
+  @Override
+  public boolean getGlobalMousePositionRelativeToWindow(Vector2f out) {
+    if (windowHandle == MemoryUtil.NULL || "wayland".equalsIgnoreCase(SDL_GetCurrentVideoDriver())) {
+      return false;
+    }
+    try (MemoryStack stack = MemoryStack.stackPush()) {
+      FloatBuffer gx = stack.mallocFloat(1);
+      FloatBuffer gy = stack.mallocFloat(1);
+      IntBuffer wx = stack.mallocInt(1);
+      IntBuffer wy = stack.mallocInt(1);
+      if (!SDL_GetWindowPosition(windowHandle, wx, wy)) {
+        return false;
+      }
+      SDL_GetGlobalMouseState(gx, gy);
+      out.set(gx.get(0) - wx.get(0), gy.get(0) - wy.get(0));
+      return true;
+    }
   }
 
   @Override
@@ -845,8 +939,14 @@ public final class LWJGL3Window implements Window {
         SDL_SetWindowSize(windowHandle, settings.view_width, settings.view_height);
         SDL_SetWindowPosition(windowHandle, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
       }
+      SDL_SyncWindow(windowHandle);
 
       updateCachedDimensions();
+      updateCachedWindowFlags();
+      if ((cachedWindowFlags & SDL_WINDOW_INPUT_FOCUS) != 0) {
+        active = true;
+      }
+      resized = true;
       GL11.glViewport(0, 0, cachedWidth, cachedHeight);
       if (eventListener != null) {
         eventListener.onResized(cachedWidth, cachedHeight);
@@ -998,6 +1098,8 @@ public final class LWJGL3Window implements Window {
         SDL_SyncWindow(windowHandle);
       }
       updateCachedDimensions();
+      updateCachedWindowFlags();
+      resized = true;
       GL11.glViewport(0, 0, cachedWidth, cachedHeight);
       if (eventListener != null) {
         eventListener.onResized(cachedWidth, cachedHeight);

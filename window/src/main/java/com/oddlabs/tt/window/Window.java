@@ -42,6 +42,19 @@ public interface Window extends AutoCloseable {
 
   boolean isActive();
 
+  /// {@return true if the pointer is currently inside the window}
+  default boolean hasMouseFocus() {
+    return isActive();
+  }
+
+  /// Writes the global cursor position in logical coordinates relative to the window's top-left client corner into
+  /// {@code out}.
+  ///
+  /// @return {@code true} if global cursor coordinates are available, or {@code false} when unsupported
+  default boolean getGlobalMousePositionRelativeToWindow(Vector2f out) {
+    return false;
+  }
+
   boolean isVisible();
 
   boolean isIconified();

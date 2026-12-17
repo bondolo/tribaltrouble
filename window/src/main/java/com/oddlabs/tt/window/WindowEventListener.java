@@ -8,6 +8,8 @@ public interface WindowEventListener {
 
   default void onFocusGained() {}
 
+  default void onFocusLost() {}
+
   /// Called when the framebuffer size changes, with new dimensions in pixels.
   default void onResized(int width, int height) {}
 

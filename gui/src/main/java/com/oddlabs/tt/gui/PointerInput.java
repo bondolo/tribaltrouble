@@ -131,6 +131,39 @@ public final class PointerInput {
       ;
   }
 
+  boolean recordMousePress(MouseButton button) {
+    if (!buttons.add(button)) {
+      return false;
+    }
+    if (drag_button == null) {
+      drag_button = button;
+    }
+    return true;
+  }
+
+  boolean recordMouseRelease(MouseButton button) {
+    if (!buttons.remove(button)) {
+      return false;
+    }
+    drag_button = null;
+    return true;
+  }
+
+  void clearButtonState() {
+    buttons.clear();
+    drag_button = null;
+    while (inputProvider.nextMouseEvent())
+      ;
+  }
+
+  boolean hasPressedButtons() {
+    return !buttons.isEmpty();
+  }
+
+  boolean hasDragButton() {
+    return drag_button != null;
+  }
+
   private void doSetActiveCursor(Cursor cursor) {
     active_cursor = cursor;
     //noinspection unchecked
@@ -171,15 +204,11 @@ public final class PointerInput {
         accum_dz = 0;
         accum_dx = 0;
         if (inputProvider.getEventButtonState()) {
-          if (buttons.add(button)) {
-            if (drag_button == null) {
-              drag_button = button;
-            }
+          if (recordMousePress(button)) {
             localInput.mousePressed(gui_root, button);
           }
         } else {
-          if (buttons.remove(button)) {
-            drag_button = null;
+          if (recordMouseRelease(button)) {
             localInput.mouseReleased(gui_root, button);
           }
         }

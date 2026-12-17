@@ -82,6 +82,14 @@ public final class InputState {
     gui_hit.mouseScrolledHorizontallyAll(scroll_amount);
   }
 
+  public void cancelMouse() {
+    drag_obj = null;
+    if (mouse_timer != null) {
+      mouse_timer.stop();
+    }
+    stopDoubleClickTimer();
+  }
+
   public void mousePressed(MouseButton button) {
     GUIObject gui_hit = pick();
     var localInput = gui_root.getLocalInput();
