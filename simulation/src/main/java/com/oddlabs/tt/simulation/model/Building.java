@@ -45,6 +45,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
     float x = UnitGrid.coordinateFromGrid(grid_x);
     float y = UnitGrid.coordinateFromGrid(grid_y);
     setPosition(x, y);
+    capturePreviousTransform();
     if (AppConfig.LEGACY_DETERMINISTIC) {
       damaged_emitter = new LegacyDamagedSmokeEmitter(owner.getWorld());
       owner.getWorld().getAnimationManagerRealTime().registerAnimation(damaged_emitter);
@@ -451,6 +452,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
     assert (result == 1) : "Too many buildings";
     build_points = 1;
     reinsert();
+    capturePreviousTransform();
   }
 
   @Override
