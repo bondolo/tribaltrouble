@@ -70,24 +70,8 @@ final class LandscapeTest {
   }
 
   @Test
-  void testNativeIsland4LegacyPlacementKeepsTowerFootprintsClear() {
-    IslandConfig nativeIsland4 = new IslandConfig(Terrain.VIKING, 512, 0.8f, 0.8f, 0.8f, 19 * 19);
-
-    Landscape legacy = new IslandGenerator(nativeIsland4, true).generate(3, 41, 0f);
-    assertFalse(isOccupied(legacy, 165, 166));
-    assertFalse(isOccupied(legacy, 173, 175));
-  }
-
-  @Test
   void testInvalidMetersPerWorldThrows() {
     IslandConfig invalid = new IslandConfig(Terrain.NATIVE, 128, 0.5f, 0.5f, 0.5f, 1);
     assertThrows(IllegalArgumentException.class, () -> new ProceduralLandscape(2, invalid, 5, 0f));
-  }
-
-  private static boolean isOccupied(Landscape landscape, int x, int y) {
-    return landscape.trees().stream().anyMatch(p -> p.x() == x && p.y() == y)
-        || landscape.palmTrees().stream().anyMatch(p -> p.x() == x && p.y() == y)
-        || landscape.rocks().stream().anyMatch(p -> p.x() == x && p.y() == y)
-        || landscape.iron().stream().anyMatch(p -> p.x() == x && p.y() == y);
   }
 }

@@ -1,6 +1,5 @@
 package com.oddlabs.tt.content.campaign;
 
-import com.oddlabs.tt.audio.AudioManager;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
 import com.oddlabs.tt.client.screen.ScreenManager;
@@ -20,7 +19,6 @@ public abstract class Campaign {
   }
 
   private final CampaignState state;
-  private final AudioManager audioManager;
   private final Peer peer;
   private final ScreenManager screenManager;
 
@@ -28,15 +26,10 @@ public abstract class Campaign {
     this.state = state;
     this.peer = peer;
     this.screenManager = screenManager;
-    this.audioManager = peer.getAudioManager();
   }
 
   public final CampaignState getState() {
     return state;
-  }
-
-  final AudioManager getAudioManager() {
-    return audioManager;
   }
 
   final Peer getPeer() {

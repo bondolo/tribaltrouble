@@ -14,13 +14,25 @@ import com.oddlabs.tt.gui.Group;
 import com.oddlabs.tt.gui.HorizButton;
 import com.oddlabs.tt.gui.LabelBox;
 import com.oddlabs.tt.gui.OKButton;
+import java.util.function.Supplier;
 
 /// In-game session handler and menu hook for campaign mode.
 final class CampaignInGameInfo implements InGameInfo, InGameMenuHook {
-  private final Campaign campaign;
+  private final CampaignState state;
+  private final Supplier<CharSequence> currentObjective;
+  private final Runnable pushDelegate;
+  private final Runnable onDefeated;
 
   CampaignInGameInfo(Campaign campaign) {
-    this.campaign = campaign;
+    this(campaign.getState(), campaign::getCurrentObjective, campaign::pushDelegate, campaign::doDefeated);
+  }
+
+  CampaignInGameInfo(
+      CampaignState state, Supplier<CharSequence> currentObjective, Runnable pushDelegate, Runnable onDefeated) {
+    this.state = state;
+    this.currentObjective = currentObjective;
+    this.pushDelegate = pushDelegate;
+    this.onDefeated = onDefeated;
   }
 
   @Override
@@ -54,7 +66,7 @@ final class CampaignInGameInfo implements InGameInfo, InGameMenuHook {
     int screen_width = viewer.getGUIRoot().getWidth();
     var editFont = viewer.getGUIRoot().getSkin().getEditFont();
     LabelBox label_objective = new LabelBox(Menu.i18n("objective"), editFont, screen_width / 2);
-    LabelBox label_description = new LabelBox(campaign.getCurrentObjective(), editFont, screen_width / 2);
+    LabelBox label_description = new LabelBox(currentObjective.get(), editFont, screen_width / 2);
     game_infos.addChild(label_objective);
     game_infos.addChild(label_description);
     label_objective.place();
@@ -73,10 +85,10 @@ final class CampaignInGameInfo implements InGameInfo, InGameMenuHook {
 
   @Override
   public void close(WorldViewer viewer) {
-    if (campaign.getState().getIslandState(0) != CampaignState.ISLAND_COMPLETED) {
+    if (state.getIslandState(0) != CampaignState.ISLAND_COMPLETED) {
       Menu.startMenu(viewer.getPeer(), viewer.getScreenManager());
     } else {
-      campaign.pushDelegate();
+      pushDelegate.run();
     }
   }
 
@@ -85,6 +97,6 @@ final class CampaignInGameInfo implements InGameInfo, InGameMenuHook {
     viewer
         .getGUIRoot()
         .pushDelegate(new GameStatsDelegate(viewer, viewer.getDelegate().getCamera(), Menu.i18n("game_aborted")));
-    campaign.doDefeated();
+    onDefeated.run();
   }
 }
