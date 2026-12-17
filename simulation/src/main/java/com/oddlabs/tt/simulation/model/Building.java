@@ -23,7 +23,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   private float remove_delay = 0;
   private int hit_points = 1;
   private int build_points = 0; // 0 = not placed, > 0 = placed
-  private float[][] old_landscape_heights;
+  private float @Nullable [] @Nullable [] old_landscape_heights;
 
   /// Represents the construction stages of a building in the game world.
   public enum BuildStage {
