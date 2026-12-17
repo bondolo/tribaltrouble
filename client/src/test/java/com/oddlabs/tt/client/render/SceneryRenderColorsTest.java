@@ -1,6 +1,8 @@
 package com.oddlabs.tt.client.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.model.Terrain;
@@ -61,5 +63,27 @@ final class SceneryRenderColorsTest {
 
     assertEquals(Color.Linear.TRANSPARENT, RenderState.resolveSceneryTeamColor(plants));
     assertEquals(Color.Linear.TRANSPARENT, RenderState.resolveSceneryMaskColor(plants));
+  }
+
+  @Test
+  void detectsSceneryShadowEligibility() {
+    World world = createWorld();
+    BoundingBox[] bounds = {new BoundingBox()};
+
+    CaptiveScenery shadowedCaptive =
+        new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, 1.5f, false, null, 0, 1f, 0f);
+    CaptiveScenery unshadowedCaptive =
+        new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, 0f, false, null, 0, 1f, 0f);
+    GodScenery god = new GodScenery(world, 10f, 10f, 1f, 0f, Tribe.VIKINGS, bounds, 4.5f, false, null, 0, 1f, 0f);
+    StatueScenery statue = new StatueScenery(world, 14f, 14f, 1f, 0f, 0, bounds, 2.6f, false, "statue");
+    RallyPointScenery rally = new RallyPointScenery(world, 12f, 12f, 1f, 0f, Tribe.NATIVES, bounds);
+    Plants plants = new Plants(world, 16f, 16f, 1f, 0f, Terrain.NATIVE, 0);
+
+    assertTrue(RenderState.hasSceneryShadow(shadowedCaptive));
+    assertTrue(RenderState.hasSceneryShadow(god));
+    assertTrue(RenderState.hasSceneryShadow(statue));
+    assertFalse(RenderState.hasSceneryShadow(unshadowedCaptive));
+    assertFalse(RenderState.hasSceneryShadow(rally));
+    assertFalse(RenderState.hasSceneryShadow(plants));
   }
 }

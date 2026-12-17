@@ -512,9 +512,16 @@ public final class RenderState implements SceneContext, AutoCloseable {
         }
       };
 
+  static boolean hasSceneryShadow(SceneryModel scenery) {
+    return scenery.getShadowDiameter() > 0f;
+  }
+
   private void visitSceneryModel(final SceneryModel model) {
     ElementSceneContext<SceneryModel> state = getCachedState(scenery_model_visitor, model);
     state.addToRenderList();
+    if (hasSceneryShadow(model)) {
+      default_shadow_renderer.addToShadowList(state);
+    }
   }
 
   private static final float START_FADE_DIST = 120f;
