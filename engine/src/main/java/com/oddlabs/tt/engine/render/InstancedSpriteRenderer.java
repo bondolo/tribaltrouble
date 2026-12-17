@@ -239,8 +239,8 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
     private final BatchKey key;
     private @Nullable InstanceGroup group;
 
-    // mat4 (16) + color (4) + decalColor (4) + boneBaseOffset (1)
-    private static final int FLOATS_PER_INSTANCE = 16 + 4 + 4 + 1;
+    // mat4 (16) + color (4) + decalColor (4) + maskColor (4) + boneBaseOffset (1)
+    private static final int FLOATS_PER_INSTANCE = 16 + 4 + 4 + 4 + 1;
 
     private static class InstanceGroup implements AutoCloseable {
       private final SpriteList spriteList;
@@ -326,10 +326,16 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         GL20.glVertexAttribPointer(decalColorLoc, 4, GL11.GL_FLOAT, false, instanceStride, 20 * Float.BYTES);
         GL33.glVertexAttribDivisor(decalColorLoc, 1);
 
+        // Mask Color (Location 12)
+        int maskColorLoc = 12;
+        GL20.glEnableVertexAttribArray(maskColorLoc);
+        GL20.glVertexAttribPointer(maskColorLoc, 4, GL11.GL_FLOAT, false, instanceStride, 24 * Float.BYTES);
+        GL33.glVertexAttribDivisor(maskColorLoc, 1);
+
         // Bone Base Offset (Location 10)
         int boneOffsetLoc = 10;
         GL20.glEnableVertexAttribArray(boneOffsetLoc);
-        GL20.glVertexAttribPointer(boneOffsetLoc, 1, GL11.GL_FLOAT, false, instanceStride, 24 * Float.BYTES);
+        GL20.glVertexAttribPointer(boneOffsetLoc, 1, GL11.GL_FLOAT, false, instanceStride, 28 * Float.BYTES);
         GL33.glVertexAttribDivisor(boneOffsetLoc, 1);
       }
 
@@ -358,6 +364,51 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
           float dg,
           float db,
           float da) {
+        add(boneBaseOffset, modelMatrix, r, g, b, a, dr, dg, db, da, dr, dg, db, da);
+      }
+
+      void add(
+          int boneBaseOffset,
+          Matrix4fc modelMatrix,
+          float r,
+          float g,
+          float b,
+          float a,
+          float dr,
+          float dg,
+          float db,
+          float da,
+          Color maskColor) {
+        float mr;
+        float mg;
+        float mb;
+        if (maskColor instanceof Color.Linear linear) {
+          mr = linear.r();
+          mg = linear.g();
+          mb = linear.b();
+        } else {
+          mr = Color.toLinear(maskColor.r());
+          mg = Color.toLinear(maskColor.g());
+          mb = Color.toLinear(maskColor.b());
+        }
+        add(boneBaseOffset, modelMatrix, r, g, b, a, dr, dg, db, da, mr, mg, mb, maskColor.a());
+      }
+
+      private void add(
+          int boneBaseOffset,
+          Matrix4fc modelMatrix,
+          float r,
+          float g,
+          float b,
+          float a,
+          float dr,
+          float dg,
+          float db,
+          float da,
+          float mr,
+          float mg,
+          float mb,
+          float ma) {
         if (count >= capacity) {
           int newCapacity = capacity * 2;
           FloatBuffer newBuffer = BufferUtils.createFloatBuffer(newCapacity * FLOATS_PER_INSTANCE);
@@ -387,7 +438,11 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         buffer.put(base + 21, dg);
         buffer.put(base + 22, db);
         buffer.put(base + 23, da);
-        buffer.put(base + 24, (float) boneBaseOffset);
+        buffer.put(base + 24, mr);
+        buffer.put(base + 25, mg);
+        buffer.put(base + 26, mb);
+        buffer.put(base + 27, ma);
+        buffer.put(base + 28, (float) boneBaseOffset);
 
         count++;
       }
@@ -472,6 +527,24 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         group = new InstanceGroup(key, FLOATS_PER_INSTANCE);
       }
       group.add(boneBaseOffset, modelMatrix, r, g, b, a, dr, dg, db, da);
+    }
+
+    public void addInstance(
+        int boneBaseOffset,
+        Matrix4fc modelMatrix,
+        float r,
+        float g,
+        float b,
+        float a,
+        float dr,
+        float dg,
+        float db,
+        float da,
+        Color maskColor) {
+      if (group == null) {
+        group = new InstanceGroup(key, FLOATS_PER_INSTANCE);
+      }
+      group.add(boneBaseOffset, modelMatrix, r, g, b, a, dr, dg, db, da, maskColor);
     }
 
     public void addInstance(Matrix4fc modelMatrix, Color color, Color decalColor) {

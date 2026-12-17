@@ -30,14 +30,14 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
               layout(location = 1) in vec3 in_Normal;
               layout(location = 2) in vec2 in_TexCoord;
               layout(location = 3) in uvec4 in_BoneIndices;
+              layout(location = 11) in vec4 in_BoneWeights;
 
               // Per-instance
               layout(location = 4) in mat4 in_InstanceModelMatrix;
               layout(location = 8) in vec4 in_InstanceColor;
               layout(location = 9) in vec4 in_InstanceDecalColor;
               layout(location = 10) in float in_BoneBaseOffset;
-
-              layout(location = 11) in vec4 in_BoneWeights;
+              layout(location = 12) in vec4 in_InstanceMaskColor;
 
               uniform samplerBuffer u_BoneMatrixBuffer;
 
@@ -45,6 +45,7 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
                   vec2 texCoord0;
                   vec4 color;
                   vec4 decalColor;
+                  vec4 maskColor;
                   float fogDist;
                   float worldZ;
                   vec3 viewPosition;
@@ -86,6 +87,7 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
                   vs_out.texCoord0 = in_TexCoord;
                   vs_out.color = in_InstanceColor;
                   vs_out.decalColor = in_InstanceDecalColor;
+                  vs_out.maskColor = in_InstanceMaskColor;
                   vs_out.fogDist = length(viewPosition.xyz);
                   vs_out.worldZ = worldPosition.z;
 
@@ -118,6 +120,7 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
               vec2 texCoord0;
               vec4 color;
               vec4 decalColor;
+              vec4 maskColor;
               float fogDist;
               float worldZ;
               vec3 viewPosition;
@@ -177,8 +180,8 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
               }
 
               // Write to Mask Buffer (Team Color / Stencil)
-              if (fs_in.decalColor.a > 0.0 && base.a > 0.1) {
-                  out_MaskColor = fs_in.decalColor;
+              if (fs_in.maskColor.a > 0.0 && base.a > 0.1) {
+                  out_MaskColor = fs_in.maskColor;
               }
 
               float edgeAlpha = finalColor.a;

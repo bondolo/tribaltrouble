@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.util.Color;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests for {@link AttachedRenderState}.
+@NullMarked
 final class AttachedRenderStateTest {
 
   private static final class TestAccessory implements StaticAccessory {
@@ -105,13 +107,70 @@ final class AttachedRenderStateTest {
     // Standard unit accessory inherits parent team color
     state.setup(parentContext, new TestAccessory(true));
     assertEquals(teamRed, state.getTeamColor());
+    assertEquals(teamRed, state.getMaskColor());
 
     // Accessory with hasTeamColor = false (or BillboardAccessory) returns TRANSPARENT
     state.setup(parentContext, new TestAccessory(false));
     assertEquals(Color.Linear.TRANSPARENT, state.getTeamColor());
+    assertEquals(Color.Linear.TRANSPARENT, state.getMaskColor());
 
     state.setup(parentContext, new TestBillboardAccessory());
     assertEquals(Color.Linear.TRANSPARENT, state.getTeamColor());
+    assertEquals(Color.Linear.TRANSPARENT, state.getMaskColor());
+  }
+
+  @Test
+  void testMaskColorDivergesFromTeamColor() {
+    Color.Linear teamBlue = new Color.Linear(0f, 0f, 1f, 1f);
+    ModelVisitor<Model> visitor =
+        new ModelVisitor<>() {
+          @Override
+          public SpriteKey getSpriteKey(ElementSceneContext<Model> render_state) {
+            return null;
+          }
+
+          @Override
+          public Color getSelectionColor(ElementSceneContext<Model> render_state) {
+            return Color.Linear.WHITE;
+          }
+
+          @Override
+          public Color getTeamColor(ElementSceneContext<Model> render_state) {
+            return teamBlue;
+          }
+
+          @Override
+          public Color getMaskColor(ElementSceneContext<Model> render_state) {
+            return Color.Linear.WHITE;
+          }
+
+          @Override
+          public VisualPattern getPattern(ElementSceneContext<Model> render_state) {
+            return VisualPattern.NONE;
+          }
+
+          @Override
+          public void getTransform(ElementSceneContext<Model> render_state, Matrix4f dest) {
+            dest.identity();
+          }
+        };
+
+    ElementSceneContext<Model> parentContext = new ElementSceneContext<>(new DummySceneContext());
+    parentContext.setup(visitor, null);
+
+    AttachedRenderState state = new AttachedRenderState();
+
+    state.setup(parentContext, new TestAccessory(true));
+    assertEquals(teamBlue, state.getTeamColor());
+    assertEquals(Color.Linear.WHITE, state.getMaskColor());
+
+    state.setup(parentContext, new TestAccessory(false));
+    assertEquals(Color.Linear.TRANSPARENT, state.getTeamColor());
+    assertEquals(Color.Linear.TRANSPARENT, state.getMaskColor());
+
+    state.setup(parentContext, new TestBillboardAccessory());
+    assertEquals(Color.Linear.TRANSPARENT, state.getTeamColor());
+    assertEquals(Color.Linear.TRANSPARENT, state.getMaskColor());
   }
 
   @Test

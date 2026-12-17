@@ -29,13 +29,17 @@ import com.oddlabs.tt.engine.render.WaveAnimation;
 import com.oddlabs.tt.engine.render.WhiteModelVisitor;
 import com.oddlabs.tt.net.PeerHub;
 import com.oddlabs.tt.simulation.model.AbstractElementNode;
+import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.ElementNode;
+import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.Plants;
+import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RubberSupply;
 import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Shadowable;
+import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.SupplyModel;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
@@ -476,11 +480,35 @@ public final class RenderState implements SceneContext, AutoCloseable {
     visitAccessories(model, state);
   }
 
+  static Color.Linear resolveSceneryTeamColor(SceneryModel scenery) {
+    return switch (scenery) {
+      case CaptiveScenery _, GodScenery _, RallyPointScenery _ -> Color.Linear.WHITE;
+      case Plants _, StatueScenery _ -> Color.Linear.TRANSPARENT;
+    };
+  }
+
+  static Color.Linear resolveSceneryMaskColor(SceneryModel scenery) {
+    return switch (scenery) {
+      case CaptiveScenery _, GodScenery _ -> Color.Linear.WHITE;
+      case Plants _, RallyPointScenery _, StatueScenery _ -> Color.Linear.TRANSPARENT;
+    };
+  }
+
   private final ModelVisitor<SceneryModel> scenery_model_visitor =
       new WhiteModelVisitor<>() {
         @Override
         public SpriteKey getSpriteKey(ElementSceneContext<SceneryModel> render_state) {
           return assets.getScenerySprite(render_state.getModel());
+        }
+
+        @Override
+        public Color getTeamColor(ElementSceneContext<SceneryModel> render_state) {
+          return resolveSceneryTeamColor(render_state.getModel());
+        }
+
+        @Override
+        public Color getMaskColor(ElementSceneContext<SceneryModel> render_state) {
+          return resolveSceneryMaskColor(render_state.getModel());
         }
       };
 

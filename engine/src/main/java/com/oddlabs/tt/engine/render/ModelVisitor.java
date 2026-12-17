@@ -25,6 +25,11 @@ public abstract class ModelVisitor<M extends Model> {
 
   public abstract Color getTeamColor(ElementSceneContext<M> render_state);
 
+  /// Returns the color written to the team mask, defaulting to the model's team color.
+  public Color getMaskColor(ElementSceneContext<M> render_state) {
+    return getTeamColor(render_state);
+  }
+
   public abstract Color getSelectionColor(ElementSceneContext<M> render_state);
 
   public abstract VisualPattern getPattern(ElementSceneContext<M> render_state);

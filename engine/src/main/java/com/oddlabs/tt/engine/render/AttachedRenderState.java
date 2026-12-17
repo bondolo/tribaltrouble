@@ -62,6 +62,12 @@ public final class AttachedRenderState implements ModelState<Model> {
   }
 
   @Override
+  public Color getMaskColor() {
+    assert parentState != null;
+    return accessory != null && !accessory.hasTeamColor() ? Color.Linear.TRANSPARENT : parentState.getMaskColor();
+  }
+
+  @Override
   public Color getSelectionColor() {
     assert parentState != null;
     return parentState.getSelectionColor();

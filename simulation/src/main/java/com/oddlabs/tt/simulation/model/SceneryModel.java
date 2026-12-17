@@ -100,6 +100,7 @@ public abstract sealed class SceneryModel extends Model implements Occupant, Mod
     setPosition(x, y);
     setDirection(dir_x, dir_y);
     doRegister();
+    capturePreviousTransform();
     if (occupy) {
       world.getUnitGrid().occupyGrid(getGridX(), getGridY(), this);
     }
@@ -137,6 +138,7 @@ public abstract sealed class SceneryModel extends Model implements Occupant, Mod
 
   @Override
   public final void animate(float dt) {
+    capturePreviousTransform();
     anim_time += dt / 2.5f;
     if (seconds_per_animation_cycle > -1 && anim_time > seconds_per_animation_cycle) anim_time = 0;
     reinsert();

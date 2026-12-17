@@ -71,6 +71,7 @@ public final class SpriteRenderer {
                 ? instancedSpriteRenderer.getOrEvaluateBoneOffset(
                     sprite_list, modelState.getAnimation(), modelState.getAnimationTicks())
                 : -1;
+        Color maskColor = modelState.getMaskColor();
         opaqueBatch.addInstance(
             boneBaseOffset,
             modelState.getTransform(tempMatrix),
@@ -81,7 +82,8 @@ public final class SpriteRenderer {
             modelState.getTeamColorR(),
             modelState.getTeamColorG(),
             modelState.getTeamColorB(),
-            modelState.getTeamColorA());
+            modelState.getTeamColorA(),
+            maskColor);
       }
       render_list.clear();
     }
@@ -95,6 +97,7 @@ public final class SpriteRenderer {
                 ? instancedSpriteRenderer.getOrEvaluateBoneOffset(
                     sprite_list, model.getAnimation(), model.getAnimationTicks())
                 : -1;
+        Color maskColor = model.getMaskColor();
         respondBatch.addInstance(
             boneBaseOffset,
             model.getTransform(tempMatrix),
@@ -105,7 +108,8 @@ public final class SpriteRenderer {
             model.getTeamColorR(),
             model.getTeamColorG(),
             model.getTeamColorB(),
-            model.getTeamColorA());
+            model.getTeamColorA(),
+            maskColor);
       }
       respond_render_list.clear();
     }

@@ -58,6 +58,11 @@ public final class ElementSceneContext<M extends Model> implements ModelState<M>
   }
 
   @Override
+  public Color getMaskColor() {
+    return visitor.getMaskColor(this);
+  }
+
+  @Override
   public Color getSelectionColor() {
     return visitor.getSelectionColor(this);
   }

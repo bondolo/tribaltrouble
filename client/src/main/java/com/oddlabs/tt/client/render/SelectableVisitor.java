@@ -10,6 +10,7 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.util.Color;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
@@ -59,9 +60,20 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
     return model.getOwner().getColor();
   }
 
+  static Color.Linear resolveMaskColor(Selectable<?> model) {
+    return model instanceof Unit && model.getOwner().getPlayerInfo().team() == PlayerInfo.TEAM_NEUTRAL
+        ? Color.Linear.WHITE
+        : getTeamColor(model);
+  }
+
   @Override
-  public final Color.Linear getTeamColor(ElementSceneContext<S> render_state) {
+  public Color.Linear getTeamColor(ElementSceneContext<S> render_state) {
     return getTeamColor(render_state.getModel());
+  }
+
+  @Override
+  public Color.Linear getMaskColor(ElementSceneContext<S> render_state) {
+    return resolveMaskColor(render_state.getModel());
   }
 
   public static VisualPattern resolvePattern(Selectable<?> selectable, Player localPlayer) {
@@ -81,7 +93,7 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
   }
 
   @Override
-  public final Color getSelectionColor(ElementSceneContext<S> render_state) {
+  public Color getSelectionColor(ElementSceneContext<S> render_state) {
     RenderState renderState = (RenderState) render_state.sceneContext;
     Player local_player = renderState.getLocalPlayer();
     S model = render_state.getModel();
@@ -89,14 +101,14 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
   }
 
   @Override
-  public final VisualPattern getPattern(ElementSceneContext<S> render_state) {
+  public VisualPattern getPattern(ElementSceneContext<S> render_state) {
     RenderState renderState = (RenderState) render_state.sceneContext;
     Player local_player = renderState.getLocalPlayer();
     return resolvePattern(render_state.getModel(), local_player);
   }
 
   @Override
-  public final void markDetailPoint(ElementSceneContext<S> render_state) {
+  public void markDetailPoint(ElementSceneContext<S> render_state) {
     S selectable = render_state.model;
     if (!selectable.isDead()) super.markDetailPoint(render_state);
   }

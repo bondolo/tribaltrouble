@@ -15,6 +15,11 @@ public interface ModelState<M extends Model> {
 
   Color getTeamColor();
 
+  /// Returns the color written to the team mask, defaulting to the model's team color.
+  default Color getMaskColor() {
+    return getTeamColor();
+  }
+
   default float getTeamColorR() {
     return getTeamColor().r();
   }
