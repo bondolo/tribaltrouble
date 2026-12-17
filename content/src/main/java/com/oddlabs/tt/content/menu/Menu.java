@@ -315,7 +315,7 @@ public abstract class Menu extends CameraDelegate<Camera> {
             MENU_ISLAND_VEGETATION,
             MENU_ISLAND_RESOURCES,
             MENU_ISLAND_SEED);
-    final WorldGenerator<Landscape> generator = new IslandGenerator(islandConfig);
+    final WorldGenerator generator = new IslandGenerator(islandConfig);
     ProgressForm.Mode mode = first_progress ? ProgressForm.Mode.STARTUP : ProgressForm.Mode.MENU_RETURN;
     return ProgressForm.setProgressForm(
         peer.getNetwork().getSelector(),
@@ -326,7 +326,7 @@ public abstract class Menu extends CameraDelegate<Camera> {
   }
 
   private static Screen finishMainMenu(
-      Peer peer, GUIRoot gui_root, WorldGenerator<Landscape> generator, ScreenManager screenManager) {
+      Peer peer, GUIRoot gui_root, WorldGenerator generator, ScreenManager screenManager) {
     peer.getFramePacer().freezeTime();
     WorldParameters world_params = new WorldParameters("", 2, Player.DEFAULT_MAX_UNIT_COUNT);
     var players = List.of(new PlayerInfo(0, Tribe.NATIVES, ""));

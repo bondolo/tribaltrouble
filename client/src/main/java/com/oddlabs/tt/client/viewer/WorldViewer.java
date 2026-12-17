@@ -93,7 +93,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
       Peer peer,
       WorldParameters world_params,
       InGameInfo ingame_info,
-      WorldGenerator<Landscape> generator,
+      WorldGenerator generator,
       List<PlayerSlot> player_slots,
       List<UnitInfo> unit_infos,
       short player_slot,

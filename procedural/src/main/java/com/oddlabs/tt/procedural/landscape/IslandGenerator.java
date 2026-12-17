@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.logging.Logger;
 
 /// Generates landscape heights and topography for game islands.
-public final class IslandGenerator implements WorldGenerator<Landscape> {
+public final class IslandGenerator implements WorldGenerator {
   private static final Logger logger = Logger.getLogger(IslandGenerator.class.getSimpleName());
 
   private final IslandConfig config;

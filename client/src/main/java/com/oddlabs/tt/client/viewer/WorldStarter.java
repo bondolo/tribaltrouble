@@ -9,7 +9,6 @@ import com.oddlabs.tt.client.screen.DefaultScreen;
 import com.oddlabs.tt.client.screen.Screen;
 import com.oddlabs.tt.client.screen.ScreenManager;
 import com.oddlabs.tt.gui.GUIRoot;
-import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.player.Player;
@@ -29,14 +28,14 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
   private final List<PlayerSlot> player_slots;
   private final short player_slot;
   private final InGameInfo ingame_info;
-  private final WorldGenerator<Landscape> generator;
+  private final WorldGenerator generator;
   private final WorldParameters world_params;
   private final @Nullable WorldInitAction initial_action;
   private final int session_id;
 
   public WorldStarter(
       int session_id,
-      WorldGenerator<Landscape> generator,
+      WorldGenerator generator,
       WorldParameters world_params,
       List<PlayerSlot> player_slots,
       List<UnitInfo> unit_infos,
