@@ -178,7 +178,6 @@ public final class TutorialForm extends Form {
     int size = 256;
     float hills = 1f;
     float trees = 1f;
-    float resources = 1f;
     int seed = 2;
     String ai_string = i18n("ai");
     WorldInitAction compound_action =

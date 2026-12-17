@@ -19,7 +19,7 @@ import com.oddlabs.tt.gui.OKButton;
 final class CampaignInGameInfo implements InGameInfo, InGameMenuHook {
   private final Campaign campaign;
 
-  public CampaignInGameInfo(Campaign campaign) {
+  CampaignInGameInfo(Campaign campaign) {
     this.campaign = campaign;
   }
 
@@ -41,6 +41,11 @@ final class CampaignInGameInfo implements InGameInfo, InGameMenuHook {
   @Override
   public float getRandomStartPosition() {
     return 0f;
+  }
+
+  @Override
+  public boolean useLegacySupplyPlacement() {
+    return true;
   }
 
   @Override

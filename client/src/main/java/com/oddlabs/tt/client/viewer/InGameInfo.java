@@ -21,11 +21,7 @@ public interface InGameInfo {
 
   float getRandomStartPosition();
 
-  /**
-   * Whether loading hints should be shown on the progress form for this game mode.
-   *
-   * @return true if hints should be displayed, false otherwise
-   */
+  /// {@return true if loading hints should be shown on the progress form for this game mode}
   default boolean showLoadingHints() {
     return true;
   }
@@ -33,5 +29,11 @@ public interface InGameInfo {
   /// {@return the initial simulation game speed for this session}
   default GameSpeed getInitialGameSpeed() {
     return GameSpeed.NORMAL;
+  }
+
+  /// {@return true if resource placement preserves the legacy neighbor-check quirk required by hardcoded campaign
+  /// layouts}
+  default boolean useLegacySupplyPlacement() {
+    return false;
   }
 }

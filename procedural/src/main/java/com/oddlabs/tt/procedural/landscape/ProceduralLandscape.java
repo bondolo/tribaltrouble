@@ -38,10 +38,7 @@ public final class ProceduralLandscape implements Landscape {
   private record GenerationContext(
       Terrain terrain,
       int numPlayers,
-      int metersPerWorld,
       int unitGridsPerWorld,
-      int metersPerHeightUnit,
-      int heightScale,
       float hills,
       float vegetationAmount,
       float suppliesAmount,
@@ -54,7 +51,8 @@ public final class ProceduralLandscape implements Landscape {
       int maxPlants,
       float accessThreshold,
       float buildThreshold,
-      Random random) {}
+      Random random,
+      boolean legacySupplyPlacement) {}
 
   private static void debugSavePNG(Layer layer, String name) {
     try {
@@ -97,15 +95,23 @@ public final class ProceduralLandscape implements Landscape {
       IntStream.range(0, NUM_PLANT_TYPES).mapToObj(i -> new ArrayList<PlantLocation>()).toArray(List[]::new);
 
   public ProceduralLandscape(int num_players, IslandConfig config, int initial_unit_count, float random_start_pos) {
+    this(num_players, config, initial_unit_count, random_start_pos, AppConfig.LEGACY_DETERMINISTIC);
+  }
+
+  public ProceduralLandscape(
+      int num_players,
+      IslandConfig config,
+      int initial_unit_count,
+      float random_start_pos,
+      boolean legacySupplyPlacement) {
     this.config = config;
     Terrain terrain = config.terrain();
     float hills = (float) Math.sqrt(config.hills());
     float vegetation_amount = 0.25f + 0.75f * config.vegetation();
     float supplies_amount = 0.25f + 0.75f * config.supplies();
-    int seed = (int) config.seed();
+    int seed = config.seed();
     int meters_per_world = config.metersPerWorld();
     int unit_grids_per_world = meters_per_world / HeightMap.METERS_PER_UNIT_GRID;
-    int meters_per_height_unit = meters_per_world / unit_grids_per_world;
     int height_scale;
     float access_threshold;
     int size_multiplier;
@@ -125,12 +131,7 @@ public final class ProceduralLandscape implements Landscape {
         height_scale = 64;
         access_threshold = 0.025f;
       }
-      default -> {
-        size_multiplier = 0;
-        height_scale = 0;
-        access_threshold = 0f;
-        assert false : "illegal meters_per_world";
-      }
+      default -> throw new IllegalArgumentException("Illegal meters_per_world: " + meters_per_world);
     }
     float build_threshold = access_threshold / 2f;
     this.height_scale = height_scale;
@@ -160,10 +161,7 @@ public final class ProceduralLandscape implements Landscape {
         new GenerationContext(
             terrain,
             num_players,
-            meters_per_world,
             unit_grids_per_world,
-            meters_per_height_unit,
-            height_scale,
             hills,
             vegetation_amount,
             supplies_amount,
@@ -176,7 +174,8 @@ public final class ProceduralLandscape implements Landscape {
             max_plants,
             access_threshold,
             build_threshold,
-            random);
+            random,
+            legacySupplyPlacement);
 
     TerrainData terrainData =
         switch (terrain) {
@@ -541,24 +540,34 @@ public final class ProceduralLandscape implements Landscape {
     // place trees
     Channel placedTrees =
         placeSupplies(
-            tree_channel, supplies, 64, (int) (ctx.vegetationAmount * ctx.maxTrees * (accessible / ctx.area)));
+            tree_channel,
+            supplies,
+            64,
+            (int) (ctx.vegetationAmount * ctx.maxTrees * (accessible / ctx.area)),
+            ctx.legacySupplyPlacement);
     access.channelSubtract(placedTrees);
     if (DEBUG) debugSavePNG(placedTrees.toLayer(), "supplies_trees_placed");
 
     // place palmtrees
     Channel placedPalmtrees =
         placeSupplies(
-            palmtree_channel, supplies, 64, (int) (ctx.vegetationAmount * ctx.maxPalmtrees * (accessible / ctx.area)));
+            palmtree_channel,
+            supplies,
+            64,
+            (int) (ctx.vegetationAmount * ctx.maxPalmtrees * (accessible / ctx.area)),
+            ctx.legacySupplyPlacement);
     access.channelSubtract(placedPalmtrees);
     if (DEBUG) debugSavePNG(placedPalmtrees.toLayer(), "supplies_palmtrees_placed");
 
     // place rock
-    Channel placedRock = placeSupplies(rock_channel, supplies, 64, (int) (ctx.suppliesAmount * ctx.maxRock));
+    Channel placedRock =
+        placeSupplies(rock_channel, supplies, 64, (int) (ctx.suppliesAmount * ctx.maxRock), ctx.legacySupplyPlacement);
     access.channelSubtract(placedRock);
     if (DEBUG) debugSavePNG(placedRock.toLayer(), "supplies_rock_placed");
 
     // place iron
-    Channel placedIron = placeSupplies(iron_channel, supplies, 64, (int) (ctx.suppliesAmount * ctx.maxIron));
+    Channel placedIron =
+        placeSupplies(iron_channel, supplies, 64, (int) (ctx.suppliesAmount * ctx.maxIron), ctx.legacySupplyPlacement);
     access.channelSubtract(placedIron);
     if (DEBUG) debugSavePNG(placedIron.toLayer(), "supplies_iron_placed");
 
@@ -615,7 +624,8 @@ public final class ProceduralLandscape implements Landscape {
   }
 
   // place supplies on map
-  private static Channel placeSupplies(Channel probability, Channel supplies, int intervals, int max_count) {
+  private static Channel placeSupplies(
+      Channel probability, Channel supplies, int intervals, int max_count, boolean legacySupplyPlacement) {
     max_count = Math.min(probability.width * probability.height, max_count);
     int i = 0;
     float interval_size = 1f / intervals;
@@ -630,16 +640,14 @@ public final class ProceduralLandscape implements Landscape {
         for (int x = 1; x < probability.width - 1; x++) {
           float val = probability.getPixel(x, y);
           if (val <= upper_bound && val > lower_bound) {
-            int checkY = AppConfig.LEGACY_DETERMINISTIC ? y - 1 : y + 1;
+            int checkY = legacySupplyPlacement ? y - 1 : y + 1;
             // place resource if grid and its 4 neighbours are unoccupied
             if (supplies.getPixel(x, y) > 0
                 && supplies.getPixel(x - 1, y) > 0
                 && supplies.getPixel(x + 1, y) > 0
                 && supplies.getPixel(x, y - 1) > 0
-                && supplies.getPixel(x, checkY)
-                    > 0 // DO NOT FIX (AppConfig.LEGACY_DETERMINISTIC): Original game checked y - 1 twice; preserved
-            // only for legacy simulation fidelity.
-            ) {
+                // Original game checked y - 1 twice; campaign layouts and legacy-deterministic validation rely on it.
+                && supplies.getPixel(x, checkY) > 0) {
               place.putPixel(x, y, 1f);
               // make node neighbourhood inaccessible
               for (int k = -1; k <= 1; k++) {
@@ -679,8 +687,8 @@ public final class ProceduralLandscape implements Landscape {
             // place plant
             plants[plant_type].add(
                 new PlantLocation(
-                    ctx.metersPerHeightUnit * (x + ctx.random.nextFloat()),
-                    ctx.metersPerHeightUnit * (y + ctx.random.nextFloat())));
+                    HeightMap.METERS_PER_UNIT_GRID * (x + ctx.random.nextFloat()),
+                    HeightMap.METERS_PER_UNIT_GRID * (y + ctx.random.nextFloat())));
 
             place.putPixelWrap(x, y, place.getPixel(x, y) + 1f);
 
@@ -719,7 +727,6 @@ public final class ProceduralLandscape implements Landscape {
     angle += random_start_pos * (float) Math.PI * 2; // random start for multiplayer games
     float angle_step = 2f * (float) Math.PI / ctx.numPlayers;
     float radius = 0.35f * ctx.unitGridsPerWorld;
-    int scale = ctx.metersPerWorld / ctx.unitGridsPerWorld;
     int[] location_quarters;
     int[] location_armory;
     for (int i = 0; i < ctx.numPlayers; i++) {
@@ -749,7 +756,9 @@ public final class ProceduralLandscape implements Landscape {
         int[] location_unit =
             access.find((ctx.unitGridsPerWorld >> 1), location_unit_start[0], location_unit_start[1], 1f);
         access.putPixelWrap(location_unit[0], location_unit[1], 0f);
-        playerSpawnLocations.add(new SpawnLocation(location_unit[0] * scale, location_unit[1] * scale));
+        playerSpawnLocations.add(
+            new SpawnLocation(
+                location_unit[0] * HeightMap.METERS_PER_UNIT_GRID, location_unit[1] * HeightMap.METERS_PER_UNIT_GRID));
       }
       playerLocations.add(playerSpawnLocations);
     }

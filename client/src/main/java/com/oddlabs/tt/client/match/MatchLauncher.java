@@ -1,5 +1,6 @@
 package com.oddlabs.tt.client.match;
 
+import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.client.Peer;
@@ -62,18 +63,7 @@ public final class MatchLauncher {
     var chatHub = peer.getNetwork().getChatHub();
     var networkSelector = peer.getNetwork().getSelector();
     LoadCallbackFactory starterFactory =
-        (session_id, islandConfig, player_slots, unit_infos, player_slot) ->
-            new WorldStarter(
-                session_id,
-                new IslandGenerator(islandConfig),
-                worldParams,
-                player_slots,
-                unit_infos,
-                player_slot,
-                inGameInfo,
-                new DefaultWorldInitAction(),
-                peer,
-                screenManager);
+        createStarterFactory(worldParams, inGameInfo, new DefaultWorldInitAction(), peer, screenManager);
     Client client = new Client(null, networkSelector, matchmakingClient, chatHub, hostId, starterFactory);
     GameNetwork gameNetwork = new GameNetwork(null, client);
     ConnectingForm connectingForm =
@@ -103,19 +93,7 @@ public final class MatchLauncher {
     final Server server =
         new Server(
             networkSelector, matchmakingClient, game, address, islandConfig, multiplayer, aiNames, deterministicSeed);
-    LoadCallbackFactory starterFactory =
-        (session_id, config, player_slots, unit_infos, player_slot) ->
-            new WorldStarter(
-                session_id,
-                new IslandGenerator(config),
-                worldParams,
-                player_slots,
-                unit_infos,
-                player_slot,
-                inGameInfo,
-                initAction,
-                peer,
-                screenManager);
+    LoadCallbackFactory starterFactory = createStarterFactory(worldParams, inGameInfo, initAction, peer, screenManager);
     Client client = new Client(server::close, networkSelector, matchmakingClient, chatHub, -1, starterFactory);
     GameNetwork gameNetwork = new GameNetwork(server, client);
     if (multiplayer) {
@@ -149,5 +127,26 @@ public final class MatchLauncher {
           });
     }
     return gameNetwork;
+  }
+
+  private static LoadCallbackFactory createStarterFactory(
+      WorldParameters worldParams,
+      InGameInfo inGameInfo,
+      WorldInitAction initAction,
+      Peer peer,
+      ScreenManager screenManager) {
+    boolean legacySupplyPlacement = inGameInfo.useLegacySupplyPlacement() || AppConfig.LEGACY_DETERMINISTIC;
+    return (session_id, config, player_slots, unit_infos, player_slot) ->
+        new WorldStarter(
+            session_id,
+            new IslandGenerator(config, legacySupplyPlacement),
+            worldParams,
+            player_slots,
+            unit_infos,
+            player_slot,
+            inGameInfo,
+            initAction,
+            peer,
+            screenManager);
   }
 }
