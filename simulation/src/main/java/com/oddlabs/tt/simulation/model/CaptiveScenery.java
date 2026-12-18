@@ -19,25 +19,9 @@ public final class CaptiveScenery extends SceneryModel {
       Tribe tribe,
       UnitType unitType,
       BoundingBox[] bounds,
-      float shadow_diameter,
       boolean occupy,
-      @Nullable String name,
-      int animation,
-      float seconds_per_animation_cycle,
-      float anim_offset) {
-    super(
-        world,
-        x,
-        y,
-        dir_x,
-        dir_y,
-        bounds,
-        shadow_diameter,
-        occupy,
-        name,
-        animation,
-        seconds_per_animation_cycle,
-        anim_offset);
+      @Nullable String name) {
+    super(world, x, y, dir_x, dir_y, bounds, occupy, name);
     this.tribe = tribe;
     this.unitType = unitType;
   }

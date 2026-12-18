@@ -54,7 +54,6 @@ public final class World implements SimulationClock {
 
   private int global_checksum;
   private GameSpeed gamespeed;
-  private long lastTickNanos = System.nanoTime();
 
   public Terrain getTerrainType() {
     return terrain;
@@ -115,32 +114,11 @@ public final class World implements SimulationClock {
   }
 
   public void tick() {
-    lastTickNanos = System.nanoTime();
     getAnimationManagerGameTime().runAnimations(getSecondsPerTick());
     for (int i = 0; i < tickListeners.size(); i++) {
       tickListeners.get(i).onTick();
     }
     getAnimationManagerRealTime().runAnimations(AnimationManager.ANIMATION_SECONDS_PER_TICK);
-  }
-
-  @Override
-  public float getInterpolationAlpha() {
-    float secondsPerTick = getSecondsPerTick();
-    if (secondsPerTick <= 0f) {
-      return 1.0f;
-    }
-    long tickDurationNanos = (long) (secondsPerTick * 1_000_000_000L);
-    if (tickDurationNanos <= 0L) {
-      return 1.0f;
-    }
-    long elapsed = System.nanoTime() - lastTickNanos;
-    if (elapsed <= 0L) {
-      return 0.0f;
-    }
-    if (elapsed >= tickDurationNanos) {
-      return 1.0f;
-    }
-    return (float) elapsed / (float) tickDurationNanos;
   }
 
   @Override
@@ -207,7 +185,7 @@ public final class World implements SimulationClock {
     this.patch_root = new PatchGroup(this);
     this.tree_root = AbstractTreeGroup.newRoot(this, landscape.trees(), landscape.palmTrees(), terrain);
     this.element_root = AbstractElementNode.newRoot(world);
-    AbstractElementNode.buildSupplies(this, landscape.iron(), landscape.rocks(), landscape.plants(), terrain);
+    AbstractElementNode.buildSupplies(this, landscape.iron(), landscape.rocks(), landscape.plants());
     for (int i = 0; i < players.size(); i++) {
       List<SpawnLocation> locations = startingLocations.size() > i ? startingLocations.get(i) : List.of();
       players.get(i).initializeStartingEntities(locations, gamespeed);

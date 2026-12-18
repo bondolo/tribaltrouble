@@ -2,14 +2,15 @@ package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.engine.procedural.GeneratorHalos;
 import com.oddlabs.tt.engine.render.DebugFlags;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.ModelState;
 import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.ShadowListRenderer;
+import com.oddlabs.tt.engine.render.Shadowable;
 import com.oddlabs.tt.engine.render.Texture;
 import com.oddlabs.tt.engine.render.VisualPattern;
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.resource.Resources;
-import com.oddlabs.tt.simulation.model.Shadowable;
 import com.oddlabs.util.Color;
 import java.util.ArrayDeque;
 import java.util.Collection;
@@ -75,9 +76,7 @@ public final class SelectableShadowRenderer extends ShadowListRenderer {
       setPattern(VisualPattern.NONE);
       bindShadowTexture(halos.get(GeneratorHalos.HaloType.SHADOWED));
       while (!shadowed_model_list.isEmpty()) {
-        var modelState = shadowed_model_list.pop();
-        var model = Objects.requireNonNull(modelState.getModel());
-        renderShadow(context, model, modelState.getInterpolationAlpha());
+        renderModelShadow(context, shadowed_model_list.pop());
       }
       while (!shadowed_list.isEmpty()) {
         var model = shadowed_list.pop();
@@ -87,12 +86,21 @@ public final class SelectableShadowRenderer extends ShadowListRenderer {
       bindShadowTexture(halos.get(GeneratorHalos.HaloType.SELECTED));
       while (!selection_list.isEmpty()) {
         var modelState = selection_list.pop();
-        var model = Objects.requireNonNull(modelState.getModel());
         setShadowColor(modelState.getSelectionColor());
         setPattern(modelState.getPattern());
-
-        renderShadow(context, model, modelState.getInterpolationAlpha());
+        renderModelShadow(context, modelState);
       }
     }
+  }
+
+  private void renderModelShadow(RenderContext context, ModelState<?> modelState) {
+    var model = Objects.requireNonNull(modelState.getModel());
+    renderShadow(
+        context,
+        modelState.getInterpolatedPositionX(),
+        modelState.getInterpolatedPositionY(),
+        EntityVisualMetrics.shadowDiameter(model),
+        EntityVisualMetrics.shadowVerticalCenter(model),
+        EntityVisualMetrics.shadowOpacity(model));
   }
 }

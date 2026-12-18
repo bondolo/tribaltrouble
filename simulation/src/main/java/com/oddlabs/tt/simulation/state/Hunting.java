@@ -77,7 +77,7 @@ public final class Hunting implements UnitState {
     giveUpTracker.reset();
   }
 
-  /// Reusable weapon-throw animation and release cycle.
+  /// Reusable weapon-throw and release cycle.
   private static final class AttackThrowPhase {
     private enum ThrowStage {
       IDLE,
@@ -85,7 +85,7 @@ public final class Hunting implements UnitState {
       RELEASED
     }
 
-    private float animTime;
+    private float stageTimeRemaining;
     private ThrowStage stage = ThrowStage.IDLE;
 
     void reset() {
@@ -93,10 +93,10 @@ public final class Hunting implements UnitState {
     }
 
     void start(UnitContext context) {
-      float animSpeed = 1f / SECONDS_PER_ATTACK;
-      animTime = context.getWeaponSecondsPerRelease(animSpeed);
+      float attackRate = 1f / SECONDS_PER_ATTACK;
+      stageTimeRemaining = context.getWeaponSecondsPerRelease(attackRate);
       stage = ThrowStage.THROWING;
-      context.switchAnimation(animSpeed, Unit.Animation.THROWING);
+      context.startAction(Unit.Pose.ACTING, SECONDS_PER_ATTACK);
     }
 
     boolean isActive() {
@@ -104,19 +104,19 @@ public final class Hunting implements UnitState {
     }
 
     TickResult tick(float dt, UnitContext context, Selectable<?> target) {
-      animTime -= dt;
+      stageTimeRemaining -= dt;
       context.aimAtTarget(target);
       return switch (stage) {
         case IDLE -> TickResult.DONE;
         case THROWING -> {
-          if (animTime <= 0) {
+          if (stageTimeRemaining <= 0) {
             context.launchWeaponAttack(target);
-            animTime += SECONDS_PER_ATTACK - context.getWeaponSecondsPerRelease(1f / SECONDS_PER_ATTACK);
+            stageTimeRemaining += SECONDS_PER_ATTACK - context.getWeaponSecondsPerRelease(1f / SECONDS_PER_ATTACK);
             stage = ThrowStage.RELEASED;
           }
           yield TickResult.UNINTERRUPTIBLE;
         }
-        case RELEASED -> animTime > 0 ? TickResult.UNINTERRUPTIBLE : TickResult.DONE;
+        case RELEASED -> stageTimeRemaining > 0 ? TickResult.UNINTERRUPTIBLE : TickResult.DONE;
       };
     }
 

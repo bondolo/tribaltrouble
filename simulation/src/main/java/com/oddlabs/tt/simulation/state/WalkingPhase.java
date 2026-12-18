@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.state;
 
 import com.oddlabs.tt.simulation.model.AttackScanFilter;
 import com.oddlabs.tt.simulation.model.Selectable;
+import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.pathfinder.Movable;
 import com.oddlabs.tt.simulation.pathfinder.PathTracker;
 import org.jspecify.annotations.Nullable;
@@ -61,12 +62,12 @@ final class WalkingPhase {
     state = context.stepWalk(dt);
     return switch (state) {
       case OK -> {
-        context.switchToMovingAnimation();
+        context.setPose(Unit.Pose.MOVING);
         yield UnitState.TickResult.UNINTERRUPTIBLE;
       }
       case OK_INTERRUPTIBLE -> {
         retryDelay = WAIT_RETRY_DELAY;
-        context.switchToMovingAnimation();
+        context.setPose(Unit.Pose.MOVING);
         yield scanOrContinue(context, ownerState);
       }
       case DONE -> UnitState.TickResult.DONE;
@@ -85,9 +86,9 @@ final class WalkingPhase {
         UnitState.TickResult scanResult = scanOrContinue(context, ownerState);
         retryDelay = Math.min(2f * retryDelay, MAX_WAIT_RETRY_DELAY);
         retryDelayCounter = retryDelay;
-        context.switchToIdleAnimation();
+        context.setPose(Unit.Pose.IDLE);
         yield scanResult.nextState() != null
-            ? UnitState.TickResult.interruptibleWithPostIdleAnimation(scanResult.nextState())
+            ? UnitState.TickResult.interruptibleWithPostIdlePose(scanResult.nextState())
             : scanResult;
       }
     };

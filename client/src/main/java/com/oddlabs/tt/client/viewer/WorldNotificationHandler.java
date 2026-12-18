@@ -12,6 +12,7 @@ import com.oddlabs.tt.client.render.FullSceneRenderer;
 import com.oddlabs.tt.client.render.VisualSoundAccessory;
 import com.oddlabs.tt.client.resource.AudioRegistry;
 import com.oddlabs.tt.client.resource.EmojiType;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.settings.AccessibilitySettings;
 import com.oddlabs.tt.net.PeerHub;
 import com.oddlabs.tt.net.ServerMessageBundler;
@@ -169,7 +170,7 @@ final class WorldNotificationHandler implements NotificationListener {
             AudioRegistry.AUDIO_DISTANCE_DEATH,
             AudioRegistry.AUDIO_GAIN_DEATH,
             AudioRegistry.AUDIO_RADIUS_DEATH);
-    playAudioWithVisual(unit, unit.getTemplate().getStunZ(), params, EmojiType.GRAVESTONE);
+    playAudioWithVisual(unit, EntityVisualMetrics.unit(unit).stunOffset().z(), params, EmojiType.GRAVESTONE);
   }
 
   @Override

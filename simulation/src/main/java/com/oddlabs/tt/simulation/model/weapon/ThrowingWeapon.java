@@ -51,7 +51,6 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
     }
 
     setPosition(x, y, start_z);
-    capturePreviousTransform();
 
     setTarget(target);
 
@@ -148,7 +147,6 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
 
   @Override
   public void animate(float dt) {
-    capturePreviousTransform();
     if (time >= time_limit) {
       hitTarget(hit, getSrc().getOwner(), target);
       return;
@@ -178,7 +176,6 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
   public void remove() {
     super.remove();
     getWorld().getAnimationManagerGameTime().removeAnimation(this);
-    getWorld().getNotificationListener().onModelRemoved(this);
   }
 
   protected void hitTarget(boolean hit, Player owner, Selectable<?> target) {

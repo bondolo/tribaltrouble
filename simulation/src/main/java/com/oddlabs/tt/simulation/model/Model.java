@@ -5,7 +5,7 @@ import com.oddlabs.tt.simulation.landscape.World;
 import org.jspecify.annotations.Nullable;
 
 /// Represents a world entity with visual representation and world association.
-public abstract class Model extends Element<Model> implements Shadowable, Distributable {
+public abstract class Model extends Element<Model> implements Distributable {
   private final World world;
 
   // Ground height when groundBased is true.
@@ -15,7 +15,6 @@ public abstract class Model extends Element<Model> implements Shadowable, Distri
   private boolean groundBased = true;
 
   private int distributable_id = Distributable.NO_ID;
-  private transient @Nullable ClientModel clientModel;
 
   protected Model(World world) {
     super(world.getElementRoot());
@@ -27,7 +26,6 @@ public abstract class Model extends Element<Model> implements Shadowable, Distri
     return this;
   }
 
-  @Override
   public boolean isDead() {
     return !isRegistered();
   }
@@ -42,43 +40,17 @@ public abstract class Model extends Element<Model> implements Shadowable, Distri
     this.distributable_id = id;
   }
 
-  public final @Nullable ClientModel getClientModel() {
-    return clientModel;
-  }
-
-  public final <C extends ClientModel> @Nullable C getClientModel(Class<C> type) {
-    return type.cast(clientModel);
-  }
-
-  public final void setClientModel(@Nullable ClientModel clientModel) {
-    this.clientModel = clientModel;
-  }
-
-  @Override
-  public float getShadowDiameter() {
-    // no shadow
-    return 0f;
-  }
-
   public float getOffsetZ() {
     return 0f;
   }
 
-  public int getAnimation() {
-    return 0;
-  }
-
-  public float getAnimationTicks() {
-    return 0f;
-  }
-
-  /// Returns local-space bounding boxes indexed by animation index, or null if unbounded.
+  /// Returns local-space bounding boxes, or null if unbounded.
   protected abstract BoundingBox @Nullable [] getLocalBounds();
 
   protected void updateBounds() {
     var modelBounds = getLocalBounds();
     if (modelBounds != null) {
-      BoundingBox unit_bounds = modelBounds[getAnimation()];
+      BoundingBox unit_bounds = modelBounds[0];
       float x = getPositionX();
       float y = getPositionY();
       float z = getPositionZ();
@@ -142,6 +114,12 @@ public abstract class Model extends Element<Model> implements Shadowable, Distri
       }
       updateModelInternal();
     }
+  }
+
+  @Override
+  public void remove() {
+    super.remove();
+    world.getNotificationListener().onModelRemoved(this);
   }
 
   private void updateModelInternal() {

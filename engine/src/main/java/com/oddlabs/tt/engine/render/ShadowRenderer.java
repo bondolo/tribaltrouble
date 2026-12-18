@@ -2,7 +2,6 @@ package com.oddlabs.tt.engine.render;
 
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.render.state.ScopedState;
-import com.oddlabs.tt.simulation.model.Shadowable;
 import com.oddlabs.util.Color;
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
@@ -49,24 +48,23 @@ public abstract class ShadowRenderer {
   }
 
   public final void renderShadow(RenderContext context, Shadowable model) {
-    renderShadow(context, model, 1.0f);
+    renderShadow(context, model, model.getPositionX(), model.getPositionY());
   }
 
-  public final void renderShadow(RenderContext context, Shadowable model, float alpha) {
+  public final void renderShadow(RenderContext context, Shadowable model, float x, float y) {
     if (currentTexture != null && sharedRenderer != null) {
       renderShadow(
-          context,
-          model.getInterpolatedPositionX(alpha),
-          model.getInterpolatedPositionY(alpha),
-          model.getShadowDiameter(),
-          color,
-          model.getShadowVerticalCenter(),
-          model.getShadowOpacity());
+          context, x, y, model.getShadowDiameter(), color, model.getShadowVerticalCenter(), model.getShadowOpacity());
     }
   }
 
   public final void renderShadow(RenderContext context, float f_x, float f_y, float shadow_size) {
     renderShadow(context, f_x, f_y, shadow_size, color, 0.6f, 1.0f);
+  }
+
+  public final void renderShadow(
+      RenderContext context, float f_x, float f_y, float shadow_size, float shadowOffsetScale, float shadowOpacity) {
+    renderShadow(context, f_x, f_y, shadow_size, color, shadowOffsetScale, shadowOpacity);
   }
 
   public final void renderShadow(

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.simulation.model.EntityActivity;
+import com.oddlabs.tt.simulation.model.Unit;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
@@ -155,8 +156,7 @@ final class UnitStateMachineTest {
           @Override
           public Transition decide(UnitContext ctx) {
             log.add("Enter:decide");
-            ctx.switchToIdleAnimation();
-            ctx.setOffsetZ(0f);
+            ctx.setPose(Unit.Pose.IDLE);
             smRef[0].forceTransition(mountedTerminal, ctx);
             // Even if this returns Transition.to(fallbackState), the outer loop must ignore it
             return Transition.to(fallbackState);
@@ -185,7 +185,7 @@ final class UnitStateMachineTest {
     machine.requestOrder(enteringState, context);
 
     assertSame(mountedTerminal, machine.getCurrentState());
-    assertEquals(List.of("switchToIdleAnimation", "setOffsetZ:0.0"), context.getEvents());
+    assertEquals(List.of("setPose:IDLE"), context.getEvents());
     assertFalse(log.contains("Fallback:decide->stay"));
   }
 

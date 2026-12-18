@@ -182,7 +182,7 @@ final class NativeIsland7 extends Island {
         new StatuePlacement(94 * 2 + w * r.nextFloat(), 55 * 2 + w * r.nextFloat(), 0, -1, 5),
 
         // Centerpiece
-        StatuePlacement.atGrid(91, 51, 0, 1, 0, StatuePlacement.LARGE_SHADOW_DIAMETER));
+        StatuePlacement.atGrid(91, 51, 0, 1, 0));
   }
 
   @Override

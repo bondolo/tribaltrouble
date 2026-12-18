@@ -37,7 +37,7 @@ final class NativeIsland1 extends Island {
   private static final ResourceBundle bundle = ResourceBundle.getBundle(NativeIsland1.class.getName());
 
   /// Placement specification for a captive scenery peon.
-  private record CaptivePlacement(int gridX, int gridY, float dirX, float dirY, float animOffset) {}
+  private record CaptivePlacement(int gridX, int gridY, float dirX, float dirY) {}
 
   private static String i18n(String key, Object... args) {
     return Utils.getBundleString(bundle, key, args);
@@ -132,7 +132,6 @@ final class NativeIsland1 extends Island {
     final int captive_start_x = 48 * 2;
     final int captive_start_y = 96 * 2;
     var peonTemplate = local_player.getTribeInfo().getUnitTemplate(UnitType.PEON);
-    float shadow_diameter = peonTemplate.getShadowDiameter();
     var captiveBounds = peonTemplate.getBounds();
     var captiveRace = local_player.getTribeInfo().getTribe();
     var captiveType = peonTemplate.getUnitType();
@@ -142,16 +141,16 @@ final class NativeIsland1 extends Island {
 
     final var captivePlacements =
         List.of(
-            new CaptivePlacement(48, 96, 1, 0, .1f),
-            new CaptivePlacement(48, 95, dir, dir, .15f),
-            new CaptivePlacement(48, 98, dir, -dir, .75f),
-            new CaptivePlacement(49, 98, 0, -1, .54f),
-            new CaptivePlacement(50, 97, -1, 0, .47f),
-            new CaptivePlacement(51, 96, 0, -1, .9f),
-            new CaptivePlacement(51, 94, 0, 1, .23f),
-            new CaptivePlacement(52, 96, -dir, -dir, .7f),
-            new CaptivePlacement(52, 94, -dir, dir, 0f),
-            new CaptivePlacement(50, 95, 1, 0, .34f));
+            new CaptivePlacement(48, 96, 1, 0),
+            new CaptivePlacement(48, 95, dir, dir),
+            new CaptivePlacement(48, 98, dir, -dir),
+            new CaptivePlacement(49, 98, 0, -1),
+            new CaptivePlacement(50, 97, -1, 0),
+            new CaptivePlacement(51, 96, 0, -1),
+            new CaptivePlacement(51, 94, 0, 1),
+            new CaptivePlacement(52, 96, -dir, -dir),
+            new CaptivePlacement(52, 94, -dir, dir),
+            new CaptivePlacement(50, 95, 1, 0));
 
     final CaptiveScenery[] scenery_models =
         captivePlacements.stream()
@@ -165,12 +164,8 @@ final class NativeIsland1 extends Island {
                     captiveRace,
                     captiveType,
                     captiveBounds,
-                    shadow_diameter,
                     true,
-                    i18n("captive"),
-                    Unit.Animation.THROWING.ordinal(),
-                    1,
-                    p.animOffset()))
+                    i18n("captive")))
             .toArray(CaptiveScenery[]::new);
 
     // Insert guards

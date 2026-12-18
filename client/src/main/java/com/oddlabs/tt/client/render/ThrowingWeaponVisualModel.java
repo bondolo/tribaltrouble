@@ -8,6 +8,7 @@ import com.oddlabs.tt.client.resource.AudioRegistry;
 import com.oddlabs.tt.engine.render.AnimatedAccessory;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.ElementSceneContext;
+import com.oddlabs.tt.engine.render.SceneContext;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.weapon.ThrowingWeapon;
 import java.util.concurrent.ThreadLocalRandom;
@@ -42,30 +43,23 @@ abstract sealed class ThrowingWeaponVisualModel<T extends ThrowingWeapon> extend
     this.audioPlayer = audio.newAudio(weapon.getPositionX(), weapon.getPositionY(), weapon.getPositionZ(), params);
   }
 
-  protected final float computeVisualZ(float alpha) {
+  protected final float computeVisualZ(float baseZ) {
     float t = weapon.getTime();
     float totalTime = weapon.getTimeLimit();
-    float baseZ = weapon.getInterpolatedPositionZ(alpha);
     if (totalTime > 0f && t < totalTime && effectiveGravity > 0f) {
       return baseZ + 0.5f * effectiveGravity * t * (totalTime - t);
     }
     return baseZ;
   }
 
-  protected final float computeVisualZ() {
-    return computeVisualZ(1.0f);
-  }
-
   @Override
   public final void animate(float dt) {
     if (audioPlayer != null) {
-      audioPlayer.setPosition(weapon.getPositionX(), weapon.getPositionY(), computeVisualZ());
+      audioPlayer.setPosition(weapon.getPositionX(), weapon.getPositionY(), computeVisualZ(weapon.getPositionZ()));
     }
   }
 
-  public abstract void getTransform(Matrix4f dest);
-
-  public abstract void getTransform(Matrix4f dest, float alpha);
+  public abstract void getTransform(Matrix4f dest, SceneContext sceneContext);
 
   @Override
   public void visit(RenderState rs) {

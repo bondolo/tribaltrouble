@@ -250,24 +250,10 @@ public abstract class Island {
   }
 
   /// Placement specification for a campaign statue scenery object.
-  public record StatuePlacement(float x, float y, float dirX, float dirY, int treasureIndex, float shadowDiameter) {
-    public static final float DEFAULT_SHADOW_DIAMETER = 2.6f;
-    public static final float LARGE_SHADOW_DIAMETER = 4.5f;
-
-    public StatuePlacement(float x, float y, float dirX, float dirY, int treasureIndex) {
-      this(x, y, dirX, dirY, treasureIndex, DEFAULT_SHADOW_DIAMETER);
-    }
-
+  public record StatuePlacement(float x, float y, float dirX, float dirY, int treasureIndex) {
     public static StatuePlacement atGrid(int gridX, int gridY, float dirX, float dirY, int treasureIndex) {
       float offset = HeightMap.METERS_PER_UNIT_GRID * 0.5f;
-      return new StatuePlacement(
-          gridX * 2 + offset, gridY * 2 + offset, dirX, dirY, treasureIndex, DEFAULT_SHADOW_DIAMETER);
-    }
-
-    public static StatuePlacement atGrid(
-        int gridX, int gridY, float dirX, float dirY, int treasureIndex, float shadowDiameter) {
-      float offset = HeightMap.METERS_PER_UNIT_GRID * 0.5f;
-      return new StatuePlacement(gridX * 2 + offset, gridY * 2 + offset, dirX, dirY, treasureIndex, shadowDiameter);
+      return new StatuePlacement(gridX * 2 + offset, gridY * 2 + offset, dirX, dirY, treasureIndex);
     }
   }
 
@@ -284,7 +270,6 @@ public abstract class Island {
                 p.dirY(),
                 p.treasureIndex(),
                 treasures.get(p.treasureIndex()).bounds(),
-                p.shadowDiameter(),
                 true,
                 name))
         .toArray(StatueScenery[]::new);

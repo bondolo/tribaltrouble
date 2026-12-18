@@ -53,7 +53,7 @@ final class BuildingProductionAccessory implements EmitterAccessory {
   BuildingProductionAccessory(Building building, AudioImplementation audio, TextureKey[] smokeTextures) {
     this.building = building;
     this.audio = audio;
-    this.chimneyOffset = building.getTemplate().getChimney();
+    this.chimneyOffset = EntityVisualMetrics.building(building).chimneyOffset();
     this.emitter =
         new RandomAccelerationEmitter(
             building.getOwner().getWorld(),
@@ -177,6 +177,11 @@ final class BuildingProductionAccessory implements EmitterAccessory {
       return b.hasWeaponsWorkshop() && (state != State.IDLE || !emitter.isFinished());
     }
     return false;
+  }
+
+  @Override
+  public boolean isExpired() {
+    return !building.isAlive() && !emitter.hasActiveParticles();
   }
 
   @Override

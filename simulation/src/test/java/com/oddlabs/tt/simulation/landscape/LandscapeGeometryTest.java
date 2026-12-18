@@ -6,39 +6,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.geom.BoundsProvider;
-import com.oddlabs.tt.base.model.Terrain;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests for {@link LandscapeGeometry}.
-class LandscapeGeometryTest {
+@NullMarked
+final class LandscapeGeometryTest {
 
   @Test
   void testLandscapeGeometryLoading() {
     LandscapeGeometry geometry = new LandscapeGeometry();
 
-    for (int i = 0; i < LandscapeBoundsProvider.SUPPLY_FRAGMENT_COUNT; i++) {
-      BoundsProvider rockBounds = geometry.getRockBounds(i);
-      assertNotNull(rockBounds);
-      BoundingBox[] rockBoxes = rockBounds.bounds();
-      assertNotNull(rockBoxes);
-      assertTrue(rockBoxes.length > 0);
+    BoundsProvider rockBounds = geometry.getRockBounds();
+    assertNotNull(rockBounds);
+    BoundingBox[] rockBoxes = rockBounds.bounds();
+    assertNotNull(rockBoxes);
+    assertTrue(rockBoxes.length > 0);
+    assertTrue(rockBoxes[0].isValid());
 
-      BoundsProvider ironBounds = geometry.getIronBounds(i);
-      assertNotNull(ironBounds);
-      BoundingBox[] ironBoxes = ironBounds.bounds();
-      assertNotNull(ironBoxes);
-      assertTrue(ironBoxes.length > 0);
-    }
-
-    for (Terrain terrain : new Terrain[] {Terrain.NATIVE, Terrain.VIKING}) {
-      for (int i = 0; i < Landscape.NUM_PLANT_TYPES; i++) {
-        BoundsProvider plantBounds = geometry.getPlantBounds(terrain, i);
-        assertNotNull(plantBounds);
-        BoundingBox[] plantBoxes = plantBounds.bounds();
-        assertNotNull(plantBoxes);
-        assertTrue(plantBoxes.length > 0);
-      }
-    }
+    BoundsProvider ironBounds = geometry.getIronBounds();
+    assertNotNull(ironBounds);
+    BoundingBox[] ironBoxes = ironBounds.bounds();
+    assertNotNull(ironBoxes);
+    assertTrue(ironBoxes.length > 0);
+    assertTrue(ironBoxes[0].isValid());
 
     BoundsProvider chickenBounds = geometry.getChickenBounds();
     assertNotNull(chickenBounds);

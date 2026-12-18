@@ -252,8 +252,6 @@ final class NativeIsland3 extends Island {
     new NearPointTrigger(thor_x / 2, thor_x / 2, 8, local_player.getChieftain().orElseThrow(), dialog1);
 
     // Insert Thor
-    float shadow_diameter = 4.5f;
-
     float dir = (float) Math.sin(Math.PI / 4);
     var chieftainTemplate = enemy.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN);
     new GodScenery(
@@ -264,12 +262,8 @@ final class NativeIsland3 extends Island {
         dir,
         enemy.getTribeInfo().getTribe(),
         chieftainTemplate.getBounds(),
-        shadow_diameter,
         true,
-        i18n("god"),
-        Unit.Animation.THOR.ordinal(),
-        -1f,
-        0f);
+        i18n("god"));
 
     // Insert reinforcements
     reinforcements.setStartX(126 * 2);

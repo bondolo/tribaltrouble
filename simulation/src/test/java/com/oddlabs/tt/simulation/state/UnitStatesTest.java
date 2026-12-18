@@ -92,40 +92,39 @@ final class UnitStatesTest {
   }
 
   @Test
-  void testDyingStateLifecycleAndSink() {
+  void testDyingStateLifecycleTimer() {
     Dying dying = new Dying();
     UnitStateMachine machine = new UnitStateMachine(dying, context);
 
     assertEquals(EntityActivity.DEAD, machine.getActivity());
     assertThrows(IllegalStateException.class, machine::isBlocking);
-    assertEquals(Unit.Animation.DYING, context.getLastAnimation());
-    assertEquals(1f / 3f, context.getLastAnimationSpeed(), 1e-6f);
+    assertEquals(Unit.Pose.DYING, context.getLastPose());
+    assertEquals(3.0f, context.getLastActionDuration(), 1e-6f);
 
     // DYING phase: 3.0s
     for (int i = 0; i < 150; i++) {
       machine.animate(0.02f, context);
       assertEquals(UnitState.StepStatus.UNINTERRUPTIBLE, machine.getLastStepStatus());
     }
-    assertEquals(0f, machine.getOffsetZ(), 1e-5f);
+    assertEquals(3.0f, dying.getElapsedTime(), 1e-4f);
     assertFalse(context.isDead());
 
-    // Cross DYING -> LYING threshold (animTime < 0)
+    // Cross DYING -> LYING threshold (phaseTime < 0)
     machine.animate(0.02f, context);
-    assertEquals(0f, machine.getOffsetZ(), 1e-5f);
+    assertEquals(3.02f, dying.getElapsedTime(), 1e-4f);
 
-    // LYING phase: 1.0s (50 ticks of 0.02s -> animTime transitions from ~0.98 down past 0)
+    // LYING phase: 1.0s (50 ticks of 0.02s -> phaseTime transitions from ~0.98 down past 0)
     for (int i = 0; i < 50; i++) {
       machine.animate(0.02f, context);
     }
     assertFalse(context.isDead());
     assertFalse(context.getEvents().contains("removeFromWorld"));
 
-    // MOVING phase: 60.0s sinking 3 meters (0.05 m/s)
+    // MOVING phase: 60.0s before removal
     for (int i = 0; i < 3000; i++) {
       machine.animate(0.02f, context);
     }
-    assertEquals(-3f, machine.getOffsetZ(), 0.01f);
-    assertEquals(-3f, context.getOffsetZ(), 0.01f);
+    assertEquals(64.02f, dying.getElapsedTime(), 0.02f);
 
     // Final tick crosses MOVING -> removeFromWorld()
     machine.animate(0.02f, context);
@@ -155,7 +154,7 @@ final class UnitStatesTest {
       machine.animate(0.02f, context);
       assertTrue(machine.isStunned());
       assertEquals(UnitState.StepStatus.UNINTERRUPTIBLE, machine.getLastStepStatus());
-      assertEquals(Unit.Animation.IDLING, context.getLastAnimation());
+      assertEquals(Unit.Pose.IDLE, context.getLastPose());
     }
     machine.animate(0.02f, context);
     assertFalse(machine.isStunned());
@@ -223,8 +222,8 @@ final class UnitStatesTest {
     assertTrue(machine.isCastingMagic());
     assertTrue(machine.isBlocking());
     assertEquals(EntityActivity.ACTIVE, machine.getActivity());
-    assertEquals(Unit.Animation.MAGIC, context.getLastAnimation());
-    assertEquals(1f / 3.0f, context.getLastAnimationSpeed(), 1e-6f);
+    assertEquals(Unit.Pose.CASTING, context.getLastPose());
+    assertEquals(3.0f, context.getLastActionDuration(), 1e-6f);
 
     // Defer player order while uninterruptible
     Walking deferredWalk = new Walking(new LandscapeTarget(10, 10), false, idle);
@@ -398,7 +397,7 @@ final class UnitStatesTest {
 
     machine.animate(0.02f, context);
     assertEquals(UnitState.StepStatus.UNINTERRUPTIBLE, machine.getLastStepStatus());
-    assertEquals(Unit.Animation.MOVING, context.getLastAnimation());
+    assertEquals(Unit.Pose.MOVING, context.getLastPose());
 
     machine.animate(0.02f, context);
     assertEquals(UnitState.StepStatus.INTERRUPTIBLE, machine.getLastStepStatus());
@@ -418,7 +417,7 @@ final class UnitStatesTest {
     blockedMachine.animate(0.02f, context);
     assertTrue(blocker.isMarkedBlocking());
     assertTrue(blockedMachine.isBlocking());
-    assertEquals(Unit.Animation.IDLING, context.getLastAnimation());
+    assertEquals(Unit.Pose.IDLE, context.getLastPose());
 
     // While retryDelayCounter > 0 and blocker hasn't moved, stepWalk is NOT called
     context.clearEvents();
@@ -509,7 +508,7 @@ final class UnitStatesTest {
       assertTrue(attackMachine.isAttacking());
       assertFalse(attackMachine.isAttackWeaponReleased());
       assertSame(enemy, attackMachine.getAttackTarget());
-      assertEquals(Unit.Animation.THROWING, context.getLastAnimation());
+      assertEquals(Unit.Pose.ACTING, context.getLastPose());
 
       // Before 0.88s: not released yet, uninterruptible
       attackMachine.animate(0.50f, context);
@@ -528,7 +527,7 @@ final class UnitStatesTest {
       attackMachine.animate(1.10f, context);
       assertSame(attacking, attackMachine.getCurrentState());
       assertFalse(attackMachine.isAttackWeaponReleased());
-      assertTrue(context.getEvents().contains("switchAnimation:THROWING"));
+      assertTrue(context.getEvents().contains("startAction:ACTING"));
 
       // Move out of range -> complete THROWING then RELEASED to pop to fallback
       context.setGridPosition(0, 0);
@@ -650,7 +649,7 @@ final class UnitStatesTest {
     CastingMagic casting = new CastingMagic(factory, idle);
 
     UnitStateMachine machine = new UnitStateMachine(casting, context);
-    assertEquals(Unit.Animation.MAGIC, context.getLastAnimation());
+    assertEquals(Unit.Pose.CASTING, context.getLastPose());
 
     // Advance past PREPARING (executeMagic called once), then preempt with Stunned during CASTING
     machine.animate(1.0f, context);
@@ -661,13 +660,13 @@ final class UnitStatesTest {
     machine.forceTransition(stun, context);
     assertSame(stun, machine.getCurrentState());
     machine.animate(0.25f, context);
-    assertEquals(Unit.Animation.IDLING, context.getLastAnimation());
+    assertEquals(Unit.Pose.IDLE, context.getLastPose());
 
-    // Expire stun -> CastingMagic resumes and must restart from PREPARING and MAGIC animation
+    // Expire stun -> CastingMagic resumes and must restart from PREPARING and CASTING pose
     context.clearEvents();
     machine.animate(0.25f, context);
     assertSame(casting, machine.getCurrentState());
-    assertEquals(Unit.Animation.MAGIC, context.getLastAnimation());
+    assertEquals(Unit.Pose.CASTING, context.getLastPose());
     assertFalse(context.getEvents().contains("executeMagic"));
     assertFalse(context.getEvents().contains("registerMagic"));
 
@@ -759,8 +758,8 @@ final class UnitStatesTest {
     assertSame(harvesting, machine.getCurrentState());
     assertFalse(machine.isMoving());
     assertTrue(machine.isBlocking());
-    assertEquals(Unit.Animation.THROWING, context.getLastAnimation());
-    assertEquals(1f, context.getLastAnimationSpeed(), 1e-6f);
+    assertEquals(Unit.Pose.ACTING, context.getLastPose());
+    assertEquals(1f, context.getLastActionDuration(), 1e-6f);
 
     // Before release threshold (0.6f): no swing event yet
     context.clearEvents();
@@ -1149,9 +1148,7 @@ final class UnitStatesTest {
       // PopAndPush resolved fallbackHunt (which started AttackThrowPhase -> THROWING animation)
       // before pushing EnteringBuilding (which failed canEnter and popped back to fallbackHunt)
       assertEquals(
-          Unit.Animation.THROWING,
-          context.getLastAnimation(),
-          "Fallback Hunting.decide() must run before EnteringBuilding");
+          Unit.Pose.ACTING, context.getLastPose(), "Fallback Hunting.decide() must run before EnteringBuilding");
       assertSame(fallbackHunt, machine.getCurrentState());
       assertTrue(machine.isAttacking());
     } finally {

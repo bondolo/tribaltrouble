@@ -16,10 +16,9 @@ public final class StatueScenery extends SceneryModel {
       float dir_y,
       int treasureIndex,
       BoundingBox[] bounds,
-      float shadow_diameter,
       boolean occupy,
       @Nullable String name) {
-    super(world, x, y, dir_x, dir_y, bounds, shadow_diameter, occupy, name);
+    super(world, x, y, dir_x, dir_y, bounds, occupy, name);
     this.treasureIndex = treasureIndex;
   }
 

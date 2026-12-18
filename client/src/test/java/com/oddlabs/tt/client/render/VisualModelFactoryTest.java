@@ -2,11 +2,9 @@ package com.oddlabs.tt.client.render;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.audio.AudioImplementation;
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.model.Terrain;
@@ -21,11 +19,15 @@ import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
+import com.oddlabs.tt.simulation.model.CaptiveScenery;
+import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Model;
+import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberGroup;
 import com.oddlabs.tt.simulation.model.RubberSupply;
+import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
@@ -66,10 +68,10 @@ final class VisualModelFactoryTest {
     List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
     Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
     this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
-    this.rockSprite = new SpriteKey(1, new BoundingBox[0], new AnimationInfo.AnimationType[0]);
-    this.ironSprite = new SpriteKey(2, new BoundingBox[0], new AnimationInfo.AnimationType[0]);
-    this.chickenSprite = new SpriteKey(3, new BoundingBox[0], new AnimationInfo.AnimationType[0]);
-    SpriteKey plantSprite = new SpriteKey(4, new BoundingBox[0], new AnimationInfo.AnimationType[0]);
+    this.rockSprite = new SpriteKey(1, new BoundingBox[0]);
+    this.ironSprite = new SpriteKey(2, new BoundingBox[0]);
+    this.chickenSprite = new SpriteKey(3, new BoundingBox[0]);
+    SpriteKey plantSprite = new SpriteKey(4, new BoundingBox[0]);
     this.landscapeAssets =
         new AssetRegistry.LandscapeAssets(
             List.of(rockSprite),
@@ -81,7 +83,7 @@ final class VisualModelFactoryTest {
   }
 
   private SpriteKey newSpriteKey() {
-    return new SpriteKey(nextKeyId.getAndIncrement(), new BoundingBox[0], new AnimationInfo.AnimationType[0]);
+    return new SpriteKey(nextKeyId.getAndIncrement(), new BoundingBox[0]);
   }
 
   private TextureKey newTextureKey() {
@@ -171,24 +173,8 @@ final class VisualModelFactoryTest {
     IronSupplyVisualModel ironVm = assertInstanceOf(IronSupplyVisualModel.class, factory.create(iron));
     assertSame(ironSprite, ironVm.getSpriteKey());
 
-    GenericSupplyVisualModel rubberVm = assertInstanceOf(GenericSupplyVisualModel.class, factory.create(rubber));
+    RubberSupplyVisualModel rubberVm = assertInstanceOf(RubberSupplyVisualModel.class, factory.create(rubber));
     assertSame(chickenSprite, rubberVm.getSpriteKey());
-  }
-
-  @Test
-  void modelDirectClientModelBinding() {
-    DummyModel model = new DummyModel(world);
-    assertNull(model.getClientModel());
-    assertNull(model.getClientModel(VisualModel.class));
-
-    VisualModel vm = factory.create(model);
-    model.setClientModel(vm);
-    assertSame(vm, model.getClientModel());
-    assertSame(vm, model.getClientModel(VisualModel.class));
-
-    model.setClientModel(null);
-    assertNull(model.getClientModel());
-    assertNull(model.getClientModel(VisualModel.class));
   }
 
   @Test
@@ -231,5 +217,20 @@ final class VisualModelFactoryTest {
 
     LightningCloud cloud = new LightningCloud(world, 0f, 0f, 0f, 5f, 0.5f, 1f, 2f, 0.5f, 10, 10f, peon);
     assertInstanceOf(LightningCloudVisualModel.class, gameFactory.create(cloud));
+
+    BoundingBox[] sceneryBounds = {new BoundingBox()};
+    assertInstanceOf(
+        SceneryVisualModel.class,
+        gameFactory.create(
+            new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, sceneryBounds, false, null)));
+    assertInstanceOf(
+        SceneryVisualModel.class,
+        gameFactory.create(new GodScenery(world, 10f, 10f, 1f, 0f, Tribe.VIKINGS, sceneryBounds, false, null)));
+    assertInstanceOf(
+        SceneryVisualModel.class,
+        gameFactory.create(new StatueScenery(world, 12f, 12f, 1f, 0f, 0, sceneryBounds, false, "statue")));
+    assertInstanceOf(
+        SceneryVisualModel.class,
+        gameFactory.create(new RallyPointScenery(world, 14f, 14f, 1f, 0f, Tribe.NATIVES, sceneryBounds)));
   }
 }

@@ -1,6 +1,5 @@
 package com.oddlabs.tt.client.render;
 
-import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.resource.AssetRegistry;
@@ -15,17 +14,17 @@ import com.oddlabs.tt.engine.procedural.GeneratorRing;
 import com.oddlabs.tt.engine.render.Accessory;
 import com.oddlabs.tt.engine.render.AttachedRenderState;
 import com.oddlabs.tt.engine.render.CameraState;
-import com.oddlabs.tt.engine.render.DebugFlags;
 import com.oddlabs.tt.engine.render.DecalRenderer;
 import com.oddlabs.tt.engine.render.ElementSceneContext;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.ModelVisitor;
 import com.oddlabs.tt.engine.render.RenderQueues;
-import com.oddlabs.tt.engine.render.RenderTools;
 import com.oddlabs.tt.engine.render.SceneContext;
 import com.oddlabs.tt.engine.render.ShadowListKey;
+import com.oddlabs.tt.engine.render.Shadowable;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.StaticAccessory;
-import com.oddlabs.tt.engine.render.WaveAnimation;
+import com.oddlabs.tt.engine.render.TransformInterpolator;
 import com.oddlabs.tt.engine.render.WhiteModelVisitor;
 import com.oddlabs.tt.net.PeerHub;
 import com.oddlabs.tt.simulation.model.AbstractElementNode;
@@ -33,12 +32,10 @@ import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.ElementNode;
 import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Plants;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RubberSupply;
 import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.Selectable;
-import com.oddlabs.tt.simulation.model.Shadowable;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.SupplyModel;
 import com.oddlabs.tt.simulation.model.Target;
@@ -47,11 +44,9 @@ import com.oddlabs.tt.simulation.model.weapon.ThrowingWeapon;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.util.Color;
 import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.LinkedHashSet;
 import java.util.Queue;
 import java.util.SequencedCollection;
-import java.util.Set;
+import java.util.function.BooleanSupplier;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
@@ -78,13 +73,14 @@ public final class RenderState implements SceneContext, AutoCloseable {
   private final Player local_player;
   private final Matrix4f emitterTransform = new Matrix4f();
   private final AssetRegistry assets;
-  private final VisualModelFactory visualModelFactory;
+  private final VisualModelRegistry visualModels;
+  private final TransformInterpolator transformInterpolator;
+  private final BooleanSupplier paused;
   private final ModelVisitor<Selectable<?>> selectable_visitor;
   private final WhiteModelVisitor<Model> default_model_visitor = new WhiteModelVisitor<>();
-  private final Set<VisualModel> activeVisualModels = new LinkedHashSet<>();
-  private final Deque<VisualModel> detachedVisualModels = new ArrayDeque<>();
 
   private @Nullable CameraState camera;
+  private float frameAlpha = 1.0f;
 
   RenderState(
       Player local_player,
@@ -92,13 +88,17 @@ public final class RenderState implements SceneContext, AutoCloseable {
       Picker picker,
       @Nullable Selection selection,
       AssetRegistry assets,
-      VisualModelFactory visualModelFactory) {
+      VisualModelFactory visualModelFactory,
+      TransformInterpolator transformInterpolator,
+      BooleanSupplier paused) {
     this.local_player = local_player;
     this.selection = selection;
     this.picker = picker;
     this.render_queues = render_queues;
     this.assets = assets;
-    this.visualModelFactory = visualModelFactory;
+    this.visualModels = new VisualModelRegistry(visualModelFactory::create);
+    this.transformInterpolator = transformInterpolator;
+    this.paused = paused;
     this.selectable_visitor = new SelectableVisitor<>(assets);
     var respondKey =
         render_queues.registerShadowRenderer(
@@ -142,26 +142,11 @@ public final class RenderState implements SceneContext, AutoCloseable {
 
   private void visitModel(Model model) {
     if (!model.isRegistered() || model.isFinished()) {
-      model.remove();
-      if (model instanceof Animated animated) {
-        local_player.getWorld().getAnimationManagerGameTime().removeAnimation(animated);
-      }
-      detachOrCloseVisualModel(model);
+      visualModels.detachOrClose(model);
+      transformInterpolator.remove(model);
       return;
     }
-    if (model instanceof SceneryModel scenery) {
-      visitScenery(scenery);
-    } else {
-      getOrCreateVisualModel(model).visit(this);
-    }
-  }
-
-  private void visitScenery(final SceneryModel scenery) {
-    if (scenery instanceof Plants plants) {
-      visitPlants(plants);
-    } else {
-      visitSceneryModel(scenery);
-    }
+    getOrCreateVisualModel(model).visit(this);
   }
 
   Player getLocalPlayer() {
@@ -183,10 +168,10 @@ public final class RenderState implements SceneContext, AutoCloseable {
   }
 
   private float lastFrameTime = -1f;
-  private final WaveAnimation plantWaveAnimation = new WaveAnimation(PLANT_WAVE_SCALE);
 
   void setup(CameraState camera_state, float currentTime) {
     this.camera = camera_state;
+    this.frameAlpha = transformInterpolator.getAlpha();
     render_state_cache.clear();
     attached_state_cache.clear();
     crack_state_cache.clear();
@@ -195,32 +180,32 @@ public final class RenderState implements SceneContext, AutoCloseable {
     lightning_queue.clear();
     sonic_blast_queue.clear();
 
-    if (currentTime >= 0f && lastFrameTime >= 0f) {
-      float dt = Math.clamp(currentTime - lastFrameTime, 0.001f, 0.1f);
-      float gameSpeedFactor = local_player.getWorld().getSecondsPerTick() / AnimationManager.ANIMATION_SECONDS_PER_TICK;
-      float gameDt = dt * gameSpeedFactor;
-      activeVisualModels.forEach(vm -> vm.update(gameDt));
-      detachedVisualModels.forEach(vm -> vm.update(gameDt));
-      detachedVisualModels.removeIf(vm -> {
-        if (vm.isExpired()) {
-          vm.close();
-          return true;
-        }
-        return false;
-      });
+    float gameDt =
+        computeVisualUpdateDt(
+            currentTime, lastFrameTime, local_player.getWorld().getSecondsPerTick(), paused.getAsBoolean());
+    if (gameDt > 0f) {
+      visualModels.update(gameDt);
     }
     if (currentTime >= 0f) {
       lastFrameTime = currentTime;
-      plantWaveAnimation.setTime(currentTime);
     }
     prepareTargetResponds();
     prepareEffects();
     prepareDetachedVisualEffects();
   }
 
+  static float computeVisualUpdateDt(float currentTime, float lastFrameTime, float secondsPerTick, boolean paused) {
+    if (paused || secondsPerTick <= 0f || currentTime < 0f || lastFrameTime < 0f) {
+      return 0f;
+    }
+    float dt = Math.clamp(currentTime - lastFrameTime, 0.001f, 0.1f);
+    float gameSpeedFactor = secondsPerTick / AnimationManager.ANIMATION_SECONDS_PER_TICK;
+    return dt * gameSpeedFactor;
+  }
+
   private void prepareEffects() {
-    collectEffects(activeVisualModels);
-    collectEffects(detachedVisualModels);
+    collectEffects(visualModels.activeModels());
+    collectEffects(visualModels.detachedModels());
   }
 
   private void collectEffects(Iterable<VisualModel> models) {
@@ -239,7 +224,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
   }
 
   private void prepareDetachedVisualEffects() {
-    for (VisualModel vm : detachedVisualModels) {
+    for (VisualModel vm : visualModels.detachedModels()) {
       Model model = vm.getModel();
       ElementSceneContext<Model> parentState = getCachedState(default_model_visitor, model);
       for (Accessory accessory : vm.getAccessories()) {
@@ -284,12 +269,6 @@ public final class RenderState implements SceneContext, AutoCloseable {
     return state;
   }
 
-  <M extends Model> ElementSceneContext<M> getCachedState(ModelVisitor<M> visitor, M model, float dist_squared) {
-    ElementSceneContext<M> state = doGetCachedState();
-    state.setup(visitor, model, dist_squared);
-    return state;
-  }
-
   boolean isHovered(Selectable<?> selectable) {
     return selectable == picker.getCurrentHovered();
   }
@@ -298,14 +277,14 @@ public final class RenderState implements SceneContext, AutoCloseable {
     return selection != null && selection.getCurrentSelection().contains(selectable);
   }
 
-  void visitSelectable(Selectable<?> selectable, float z_offset) {
+  void visitSelectable(Selectable<?> selectable) {
     Player owner = selectable.getOwnerNoCheck();
     boolean isMapPoint =
         camera != null
             && camera.inNoDetailMode()
             && (!local_player.isEnemy(owner)
                 || (!owner.teamHasBuilding() && PeerHub.getFreeQuitTimeLeft(local_player.getWorld()) < 0f));
-    ElementSceneContext<Selectable<?>> state = getCachedState(selectable_visitor, selectable, z_offset);
+    ElementSceneContext<Selectable<?>> state = getCachedState(selectable_visitor, selectable);
     if (isMapPoint) {
       state.markDetailPoint();
     } else {
@@ -315,7 +294,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
         SelectableShadowRenderer shadow_renderer = render_queues.getShadowRenderer(shadowKey);
         if (isHovered(selectable) || isSelected(selectable)) {
           shadow_renderer.addToSelectionList(state);
-        } else if (selectable instanceof Unit && selectable.getShadowDiameter() > 0f) {
+        } else if (selectable instanceof Unit && EntityVisualMetrics.shadowDiameter(selectable) > 0f) {
           shadow_renderer.addToShadowList(state);
         }
       }
@@ -324,13 +303,21 @@ public final class RenderState implements SceneContext, AutoCloseable {
   }
 
   VisualModel getOrCreateVisualModel(Model model) {
-    VisualModel vm = model.getClientModel(VisualModel.class);
-    if (vm == null) {
-      vm = visualModelFactory.create(model);
-      model.setClientModel(vm);
-      activeVisualModels.add(vm);
-    }
-    return vm;
+    return visualModels.getOrCreate(model);
+  }
+
+  int getModelAnimation(Model model) {
+    return getOrCreateVisualModel(model) instanceof AnimatedVisualModel avm ? avm.getAnimation() : 0;
+  }
+
+  float getModelAnimationTicks(Model model) {
+    return getOrCreateVisualModel(model) instanceof AnimatedVisualModel avm ? avm.getAnimationTicks() : 0f;
+  }
+
+  float getVisualOffsetZ(Selectable<?> selectable) {
+    return getOrCreateVisualModel(selectable) instanceof SelectableVisualModel<?> svm
+        ? svm.getVisualOffsetZ()
+        : selectable.getOffsetZ();
   }
 
   <M extends Model> void visitAccessories(M model, ElementSceneContext<M> parentState) {
@@ -399,8 +386,23 @@ public final class RenderState implements SceneContext, AutoCloseable {
   }
 
   @Override
-  public float getInterpolationAlpha() {
-    return local_player.getWorld().getInterpolationAlpha();
+  public float getInterpolatedPositionX(Model model) {
+    return transformInterpolator.getPositionX(model, frameAlpha);
+  }
+
+  @Override
+  public float getInterpolatedPositionY(Model model) {
+    return transformInterpolator.getPositionY(model, frameAlpha);
+  }
+
+  @Override
+  public float getInterpolatedPositionZ(Model model) {
+    return transformInterpolator.getPositionZ(model, frameAlpha);
+  }
+
+  @Override
+  public float getInterpolatedAngle(Model model) {
+    return transformInterpolator.getAngle(model, frameAlpha);
   }
 
   float getVisuallyCorrectHeight(float x_f, float y_f) {
@@ -460,37 +462,41 @@ public final class RenderState implements SceneContext, AutoCloseable {
         @Override
         public void getTransform(ElementSceneContext<RubberSupply> render_state, Matrix4f dest) {
           RubberSupply model = render_state.model;
-          float alpha = render_state.sceneContext.getInterpolationAlpha();
-          float x = model.getInterpolatedPositionX(alpha);
-          float y = model.getInterpolatedPositionY(alpha);
-          float z =
-              render_state.sceneContext instanceof RenderState rs
-                  ? rs.getVisuallyCorrectHeight(x, y) + model.getOffsetZ()
-                  : render_state.f;
-          float angle = model.getInterpolatedAngle(alpha);
+          float x = getInterpolatedPositionX(model);
+          float y = getInterpolatedPositionY(model);
+          float z = getVisuallyCorrectHeight(x, y) + model.getOffsetZ();
+          float angle = getInterpolatedAngle(model);
           dest.translation(x, y, z).rotate(angle, 0f, 0f, 1f);
+        }
+
+        @Override
+        public int getAnimation(ElementSceneContext<RubberSupply> render_state) {
+          return getModelAnimation(render_state.getModel());
+        }
+
+        @Override
+        public float getAnimationTicks(ElementSceneContext<RubberSupply> render_state) {
+          return getModelAnimationTicks(render_state.getModel());
         }
       };
 
   void visitRubberSupply(final RubberSupply model) {
-    float z_offset = getVisuallyCorrectHeight(model.getPositionX(), model.getPositionY()) + model.getOffsetZ();
-    ElementSceneContext<RubberSupply> state = getCachedState(rubber_model_visitor, model, z_offset);
+    ElementSceneContext<RubberSupply> state = getCachedState(rubber_model_visitor, model);
     state.addToRenderList();
-    if (!model.isHit()) default_shadow_renderer.addToShadowList(state);
     visitAccessories(model, state);
   }
 
   static Color.Linear resolveSceneryTeamColor(SceneryModel scenery) {
     return switch (scenery) {
       case CaptiveScenery _, GodScenery _, RallyPointScenery _ -> Color.Linear.WHITE;
-      case Plants _, StatueScenery _ -> Color.Linear.TRANSPARENT;
+      case StatueScenery _ -> Color.Linear.TRANSPARENT;
     };
   }
 
   static Color.Linear resolveSceneryMaskColor(SceneryModel scenery) {
     return switch (scenery) {
       case CaptiveScenery _, GodScenery _ -> Color.Linear.WHITE;
-      case Plants _, RallyPointScenery _, StatueScenery _ -> Color.Linear.TRANSPARENT;
+      case RallyPointScenery _, StatueScenery _ -> Color.Linear.TRANSPARENT;
     };
   }
 
@@ -510,65 +516,27 @@ public final class RenderState implements SceneContext, AutoCloseable {
         public Color getMaskColor(ElementSceneContext<SceneryModel> render_state) {
           return resolveSceneryMaskColor(render_state.getModel());
         }
+
+        @Override
+        public int getAnimation(ElementSceneContext<SceneryModel> render_state) {
+          return getModelAnimation(render_state.getModel());
+        }
+
+        @Override
+        public float getAnimationTicks(ElementSceneContext<SceneryModel> render_state) {
+          return getModelAnimationTicks(render_state.getModel());
+        }
       };
 
   static boolean hasSceneryShadow(SceneryModel scenery) {
-    return scenery.getShadowDiameter() > 0f;
+    return EntityVisualMetrics.shadowDiameter(scenery) > 0f;
   }
 
-  private void visitSceneryModel(final SceneryModel model) {
+  void visitSceneryModel(final SceneryModel model) {
     ElementSceneContext<SceneryModel> state = getCachedState(scenery_model_visitor, model);
     state.addToRenderList();
     if (hasSceneryShadow(model)) {
       default_shadow_renderer.addToShadowList(state);
-    }
-  }
-
-  private static final float START_FADE_DIST = 120f;
-  private static final float PLANTS_CUT_DIST = 350f;
-  private static final float PLANT_WAVE_SCALE = 0.010f;
-  private static final int PLANT_FADE_STEPS = 256;
-  private static final Color.Linear[] PLANT_FADE_COLORS = new Color.Linear[PLANT_FADE_STEPS];
-
-  static {
-    for (int i = 0; i < PLANT_FADE_STEPS; i++) {
-      PLANT_FADE_COLORS[i] = new Color.Linear(1f, 1f, 1f, i / 255.0f);
-    }
-  }
-
-  private final ModelVisitor<Plants> plants_model_visitor =
-      new WhiteModelVisitor<>() {
-        @Override
-        public SpriteKey getSpriteKey(ElementSceneContext<Plants> render_state) {
-          Plants plants = render_state.getModel();
-          return assets.getPlantSprite(plants.getTerrain(), plants.getIndex());
-        }
-
-        @Override
-        public void getTransform(ElementSceneContext<Plants> render_state, Matrix4f dest) {
-          Plants plants = render_state.getModel();
-          float angle = (float) Math.atan2(plants.getDirectionY(), plants.getDirectionX());
-          dest.translation(plants.getPositionX(), plants.getPositionY(), plants.getPositionZ())
-              .rotate(angle, 0f, 0f, 1f);
-          plantWaveAnimation.mulRotation(dest);
-
-          float dist_squared = render_state.f;
-          if (dist_squared > START_FADE_DIST * START_FADE_DIST) {
-            float camera_dist = (float) Math.sqrt(dist_squared);
-            float t = Math.clamp((camera_dist - START_FADE_DIST) / (PLANTS_CUT_DIST - START_FADE_DIST), 0f, 1f);
-            float alpha = 1f - (t * t * (3f - 2f * t));
-            int index = Math.clamp(Math.round(alpha * 255f), 0, 255);
-            render_state.setColor(PLANT_FADE_COLORS[index]);
-          }
-        }
-      };
-
-  private void visitPlants(final Plants plants) {
-    if (DebugFlags.draw_plants) {
-      float camera_dist_sqr =
-          RenderTools.getEyeDistanceSquared(plants, camera.getCurrentX(), camera.getCurrentY(), camera.getCurrentZ());
-      if (camera_dist_sqr <= PLANTS_CUT_DIST * PLANTS_CUT_DIST)
-        getCachedState(plants_model_visitor, plants, camera_dist_sqr).addToRenderList();
     }
   }
 
@@ -583,9 +551,8 @@ public final class RenderState implements SceneContext, AutoCloseable {
 
         @Override
         public void getTransform(ElementSceneContext<ThrowingWeapon> render_state, Matrix4f dest) {
-          if (render_state.sceneContext instanceof RenderState rs
-              && rs.getOrCreateVisualModel(render_state.getModel()) instanceof ThrowingWeaponVisualModel<?> vm) {
-            vm.getTransform(dest, render_state.sceneContext.getInterpolationAlpha());
+          if (getOrCreateVisualModel(render_state.getModel()) instanceof ThrowingWeaponVisualModel<?> vm) {
+            vm.getTransform(dest, RenderState.this);
           }
         }
 
@@ -635,31 +602,14 @@ public final class RenderState implements SceneContext, AutoCloseable {
   }
 
   public void onModelRemoved(Model model) {
-    detachOrCloseVisualModel(model);
-  }
-
-  private void detachOrCloseVisualModel(Model model) {
-    VisualModel vm = model.getClientModel(VisualModel.class);
-    if (vm != null) {
-      model.setClientModel(null);
-      activeVisualModels.remove(vm);
-      if (!vm.isExpired()) {
-        detachedVisualModels.add(vm);
-      } else {
-        vm.close();
-      }
-    }
+    visualModels.detachOrClose(model);
+    transformInterpolator.remove(model);
   }
 
   @Override
   public void close() {
-    for (VisualModel vm : activeVisualModels) {
-      vm.getModel().setClientModel(null);
-      vm.close();
-    }
-    activeVisualModels.clear();
-    detachedVisualModels.forEach(VisualModel::close);
-    detachedVisualModels.clear();
+    visualModels.close();
+    transformInterpolator.close();
   }
 
   /// Reusable {@link Shadowable} adapter avoiding per-frame allocations for supply crack decals.

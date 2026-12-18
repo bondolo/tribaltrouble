@@ -23,7 +23,6 @@ import com.oddlabs.tt.simulation.model.Ability;
 import com.oddlabs.tt.simulation.model.Action;
 import com.oddlabs.tt.simulation.model.Army;
 import com.oddlabs.tt.simulation.model.Building;
-import com.oddlabs.tt.simulation.model.ModelToolTip;
 import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Target;
@@ -101,6 +100,7 @@ public final class Picker implements Updatable<TimerAnimation> {
   private final AnimationManager manager;
   private final TimerAnimation tool_tip_timer;
   private final LandscapeRenderer landscape_renderer;
+  private final TransformInterpolator transform_interpolator;
   private final @Nullable GUIIcons icons;
   private final RespondManager respond_manager;
   private final Player local_player;
@@ -136,8 +136,13 @@ public final class Picker implements Updatable<TimerAnimation> {
 
   private @Nullable Target old_set_target_target;
 
-  public Picker(AnimationManager manager, Player local_player, GUIRoot gui_root, LandscapeRenderer landscape_renderer) {
-    this(manager, local_player, gui_root, landscape_renderer, null);
+  public Picker(
+      AnimationManager manager,
+      Player local_player,
+      GUIRoot gui_root,
+      LandscapeRenderer landscape_renderer,
+      TransformInterpolator transform_interpolator) {
+    this(manager, local_player, gui_root, landscape_renderer, transform_interpolator, null);
   }
 
   public Picker(
@@ -145,6 +150,7 @@ public final class Picker implements Updatable<TimerAnimation> {
       Player local_player,
       GUIRoot gui_root,
       LandscapeRenderer landscape_renderer,
+      TransformInterpolator transform_interpolator,
       @Nullable GUIIcons icons) {
     this.manager = manager;
     this.tool_tip_timer = new TimerAnimation(manager, this, TOOL_TIP_DELAY);
@@ -152,6 +158,7 @@ public final class Picker implements Updatable<TimerAnimation> {
     this.gui_root = gui_root;
     this.respond_manager = new RespondManager(manager);
     this.landscape_renderer = landscape_renderer;
+    this.transform_interpolator = transform_interpolator;
     this.icons = icons;
   }
 
@@ -494,8 +501,8 @@ public final class Picker implements Updatable<TimerAnimation> {
     }
     if (current_hovered != new_current_hovered) {
       tool_tip_timer.resetTime();
-      boolean old_tip = current_hovered instanceof ModelToolTip;
-      boolean new_tip = new_current_hovered instanceof ModelToolTip;
+      boolean old_tip = ToolTipAdapter.supportsToolTip(current_hovered);
+      boolean new_tip = ToolTipAdapter.supportsToolTip(new_current_hovered);
       if (!old_tip && new_tip) {
         tool_tip_timer.start();
         render_tool_tip = false;
@@ -506,7 +513,9 @@ public final class Picker implements Updatable<TimerAnimation> {
       }
       current_hovered = new_current_hovered;
       current_tooltip =
-          (new_tip && icons != null) ? new ToolTipAdapter((ModelToolTip) current_hovered, local_player, icons) : null;
+          (new_current_hovered != null && new_tip && icons != null)
+              ? new ToolTipAdapter(new_current_hovered, local_player, icons)
+              : null;
     }
   }
 
@@ -576,7 +585,7 @@ public final class Picker implements Updatable<TimerAnimation> {
 
   private void pickObjects() {
     element_pick_list.clear();
-    ElementPicker.pick(local_player.getWorld(), tmp_camera, element_pick_list);
+    ElementPicker.pick(local_player.getWorld(), tmp_camera, transform_interpolator, element_pick_list);
   }
 
   private void pickResources() {

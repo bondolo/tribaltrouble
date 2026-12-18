@@ -121,16 +121,21 @@ final class WeaponAccessory implements StaticAccessory {
 
   @Override
   public boolean isVisible(Model parent, CameraState camera) {
-    if (unit.isDead()) {
+    if (!unit.isRegistered() || unit.isDead()) {
       return false;
     }
     if (unit.getAttackTarget() != null) {
       return !unit.isAttackWeaponReleased();
     }
-    if (unit.getAnimation() == Unit.Animation.THROWING.ordinal()) {
-      return unit.getAnimationTicks() < unit.getWeaponFactory().getReleaseRatio();
+    if (visualModel.getAnimation() == UnitAnimation.THROWING.ordinal()) {
+      return visualModel.getAnimationTicks() < unit.getWeaponFactory().getReleaseRatio();
     }
     return true;
+  }
+
+  @Override
+  public boolean isExpired() {
+    return !unit.isRegistered();
   }
 
   private float getSpearMetersPerSecond() {
@@ -170,7 +175,7 @@ final class WeaponAccessory implements StaticAccessory {
       return;
     }
 
-    boolean isThrowing = parentState.getAnimation() == Unit.Animation.THROWING.ordinal();
+    boolean isThrowing = parentState.getAnimation() == UnitAnimation.THROWING.ordinal();
     if (isViking && isThrowing && handLocalTransform != null) {
       if (handBoneIndex < 0) {
         handBoneIndex = spriteList.getSocketIndex(SOCKET_HAND);

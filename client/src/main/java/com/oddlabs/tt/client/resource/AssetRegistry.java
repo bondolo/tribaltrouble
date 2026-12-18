@@ -3,6 +3,7 @@ package com.oddlabs.tt.client.resource;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.render.SelectableShadowRenderer;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.TextureKey;
@@ -11,7 +12,6 @@ import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.IronSupply;
-import com.oddlabs.tt.simulation.model.Plants;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberSupply;
@@ -288,7 +288,6 @@ public final class AssetRegistry {
       case CaptiveScenery captive -> getUnitSprite(captive.getTribe(), captive.getUnitType());
       case GodScenery god -> getUnitSprite(god.getTribe(), UnitType.CHIEFTAIN);
       case RallyPointScenery rally -> getRallyPoint(rally.getTribe());
-      case Plants plants -> getPlantSprite(plants.getTerrain(), plants.getIndex());
     };
   }
 
@@ -302,8 +301,8 @@ public final class AssetRegistry {
 
   public SpriteKey getSupplySprite(SupplyModel supply) {
     return switch (supply) {
-      case RockSupply rock -> getRockFragmentSprite(rock.getFragmentIndex());
-      case IronSupply iron -> getIronFragmentSprite(iron.getFragmentIndex());
+      case RockSupply rock -> getRockFragmentSprite(EntityVisualMetrics.supplyFragmentIndex(rock));
+      case IronSupply iron -> getIronFragmentSprite(EntityVisualMetrics.supplyFragmentIndex(iron));
       case RubberSupply _ -> getChickenSprite();
     };
   }

@@ -11,28 +11,27 @@ import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 
 /// Represents a rubber resource, visually represented as a chicken.
 public final class RubberSupply extends SupplyModel implements Animated, Movable {
-  private static final float MIN_TREE_FALL_HEIGHT = 4f;
-  private static final float MAX_TREE_FALL_HEIGHT = 8f;
   private static final float METERS_PER_SECOND = 8f;
 
   private static final int INITIAL_SUPPLIES = 1;
   private static final int MAX_MOVE_GRIDS = 5;
 
-  public enum Animation {
+  /// Behavioral states of a rubber chicken supply.
+  public enum State {
     IDLING(1f / (50f / 25f)),
     PECKING(1f / (120f / 50f)),
-    DYING(1f / (150f / 50f)),
-    RUNNING(METERS_PER_SECOND),
-    FLYING(METERS_PER_SECOND);
+    DYING(0f),
+    RUNNING(0f),
+    FLYING(0f);
 
-    private final float speed;
+    private final float decisionRate;
 
-    Animation(float speed) {
-      this.speed = speed;
+    State(float decisionRate) {
+      this.decisionRate = decisionRate;
     }
 
-    public float getSpeed() {
-      return speed;
+    float decisionRate() {
+      return decisionRate;
     }
   }
 
@@ -42,8 +41,9 @@ public final class RubberSupply extends SupplyModel implements Animated, Movable
 
   private final RubberGroup group;
 
-  private float anim_time = 0;
-  private Animation animation = Animation.IDLING;
+  private float decision_progress = 0f;
+  private State state = State.IDLING;
+  private int state_epoch = 0;
   private boolean is_hit = false;
   private boolean spawning;
   private float spawn_time;
@@ -64,8 +64,7 @@ public final class RubberSupply extends SupplyModel implements Animated, Movable
       world.getRandom().nextFloat();
       spawning = true;
     }
-    capturePreviousTransform();
-    setNewAnimation(Animation.IDLING);
+    setState(State.IDLING);
   }
 
   @Override
@@ -113,7 +112,6 @@ public final class RubberSupply extends SupplyModel implements Animated, Movable
 
   @Override
   public void animate(float dt) {
-    capturePreviousTransform();
     if (spawning) {
       spawn_time += dt;
       if (spawn_time >= 2f) {
@@ -121,85 +119,87 @@ public final class RubberSupply extends SupplyModel implements Animated, Movable
       }
       return;
     }
-    anim_time += animation.getSpeed() * dt;
-    if (animation == Animation.FLYING || animation == Animation.RUNNING) {
+    if (state == State.FLYING || state == State.RUNNING) {
       fly(dt);
-    } else if (!is_hit && anim_time >= 1f) {
-      float random = getWorld().getRandom().nextFloat();
-      if (random < .75) {
-        setNewAnimation(Animation.IDLING);
-        if (random < .05) {
-          if (AppConfig.LEGACY_DETERMINISTIC) {
-            getWorld().getRandom().nextInt(4);
+    } else if (!is_hit) {
+      decision_progress += state.decisionRate() * dt;
+      if (decision_progress >= 1f) {
+        float random = getWorld().getRandom().nextFloat();
+        if (random < .75) {
+          setState(State.IDLING);
+          if (random < .05) {
+            if (AppConfig.LEGACY_DETERMINISTIC) {
+              getWorld().getRandom().nextInt(4);
+            }
+            getWorld().getNotificationListener().onChickenCluck(this);
           }
-          getWorld().getNotificationListener().onChickenCluck(this);
-        }
-      } else if (random < .85) {
-        // move
-        int new_grid_x;
-        int new_grid_y;
-        if (AppConfig.LEGACY_DETERMINISTIC) {
-          new_grid_x = start_grid_x + (int) ((getWorld().getRandom().nextFloat() * 2 - 1) * MAX_MOVE_GRIDS);
-          new_grid_y = start_grid_y + (int) ((getWorld().getRandom().nextFloat() * 2 - 1) * MAX_MOVE_GRIDS);
-        } else {
-          int max_grids = (int) MAX_MOVE_GRIDS;
-          new_grid_x = start_grid_x + getWorld().getRandom().nextInt(-max_grids, max_grids + 1);
-          new_grid_y = start_grid_y + getWorld().getRandom().nextInt(-max_grids, max_grids + 1);
-        }
-        UnitGrid grid = getWorld().getUnitGrid();
-        if (new_grid_x >= 0 && new_grid_y >= 0 && new_grid_x < grid.getGridSize() && new_grid_y < grid.getGridSize()) {
-          Target target = grid.findGridTarget(new_grid_x, new_grid_y, false);
-          if (target != null) {
-            path_tracker.setTarget(new TargetTrackerAlgorithm(grid, 0f, target));
-            float move_random = getWorld().getRandom().nextFloat();
-            if (move_random < .25f) {
-              setNewAnimation(Animation.FLYING);
-              getWorld().getNotificationListener().onChickenPeck(this);
-            } else {
-              setNewAnimation(Animation.RUNNING);
+        } else if (random < .85) {
+          // move
+          int new_grid_x;
+          int new_grid_y;
+          if (AppConfig.LEGACY_DETERMINISTIC) {
+            new_grid_x = start_grid_x + (int) ((getWorld().getRandom().nextFloat() * 2 - 1) * MAX_MOVE_GRIDS);
+            new_grid_y = start_grid_y + (int) ((getWorld().getRandom().nextFloat() * 2 - 1) * MAX_MOVE_GRIDS);
+          } else {
+            int max_grids = (int) MAX_MOVE_GRIDS;
+            new_grid_x = start_grid_x + getWorld().getRandom().nextInt(-max_grids, max_grids + 1);
+            new_grid_y = start_grid_y + getWorld().getRandom().nextInt(-max_grids, max_grids + 1);
+          }
+          UnitGrid grid = getWorld().getUnitGrid();
+          if (new_grid_x >= 0
+              && new_grid_y >= 0
+              && new_grid_x < grid.getGridSize()
+              && new_grid_y < grid.getGridSize()) {
+            Target target = grid.findGridTarget(new_grid_x, new_grid_y, false);
+            if (target != null) {
+              path_tracker.setTarget(new TargetTrackerAlgorithm(grid, 0f, target));
+              float move_random = getWorld().getRandom().nextFloat();
+              if (move_random < .25f) {
+                setState(State.FLYING);
+                getWorld().getNotificationListener().onChickenPeck(this);
+              } else {
+                setState(State.RUNNING);
+              }
             }
           }
-        }
-      } else {
-        setNewAnimation(Animation.PECKING);
-        if (random > .98f) {
-          getWorld().getNotificationListener().onChickenPeck(this);
+        } else {
+          setState(State.PECKING);
+          if (random > .98f) {
+            getWorld().getNotificationListener().onChickenPeck(this);
+          }
         }
       }
     }
   }
 
   private void fly(float t) {
-    PathTracker.State state = path_tracker.animate(METERS_PER_SECOND * t);
-    switch (state) {
+    PathTracker.State trackerState = path_tracker.animate(METERS_PER_SECOND * t);
+    switch (trackerState) {
       case OK, OK_INTERRUPTIBLE -> {}
-      case DONE, BLOCKED, SOFTBLOCKED -> setNewAnimation(Animation.IDLING);
-      default -> throw new IllegalStateException("Invalid tracker state: " + state);
+      case DONE, BLOCKED, SOFTBLOCKED -> setState(State.IDLING);
+      default -> throw new IllegalStateException("Invalid tracker state: " + trackerState);
     }
   }
 
-  private void setNewAnimation(Animation animation) {
-    anim_time = 0;
-    this.animation = animation;
+  private void setState(State state) {
+    decision_progress = 0f;
+    this.state = state;
+    this.state_epoch++;
   }
 
-  @Override
-  public int getAnimation() {
-    // This method is called during super constructor before field is initialized.
-    //noinspection ConstantValue
-    return null != animation ? animation.ordinal() : 0;
+  public State getState() {
+    return state;
   }
 
-  @Override
-  public float getAnimationTicks() {
-    return anim_time;
+  public int getStateEpoch() {
+    return state_epoch;
   }
 
   @Override
   public boolean hit() {
     if (!is_hit) {
       is_hit = true;
-      setNewAnimation(Animation.DYING);
+      setState(State.DYING);
       getWorld().getNotificationListener().onChickenDeath(this);
       group.remove(this);
     }

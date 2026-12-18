@@ -59,9 +59,8 @@ final class FakeUnitContext implements UnitContext {
   private @Nullable Target lastWalkTarget;
   private float lastWalkRange;
 
-  private float offsetZ;
-  private Unit.@Nullable Animation lastAnimation;
-  private float lastAnimationSpeed;
+  private Unit.@Nullable Pose lastPose;
+  private float lastActionDuration;
   private @Nullable Magic magicResult;
   private @Nullable Magic lastRegisteredMagic;
 
@@ -186,22 +185,16 @@ final class FakeUnitContext implements UnitContext {
   }
 
   @Override
-  public void switchToIdleAnimation() {
-    this.lastAnimation = Unit.Animation.IDLING;
-    events.add("switchToIdleAnimation");
+  public void setPose(Unit.Pose pose) {
+    this.lastPose = pose;
+    events.add("setPose:" + pose.name());
   }
 
   @Override
-  public void switchToMovingAnimation() {
-    this.lastAnimation = Unit.Animation.MOVING;
-    events.add("switchToMovingAnimation");
-  }
-
-  @Override
-  public void switchAnimation(float speed, Unit.Animation animation) {
-    this.lastAnimationSpeed = speed;
-    this.lastAnimation = animation;
-    events.add("switchAnimation:" + animation.name());
+  public void startAction(Unit.Pose pose, float durationSeconds) {
+    this.lastPose = pose;
+    this.lastActionDuration = durationSeconds;
+    events.add("startAction:" + pose.name());
   }
 
   @Override
@@ -275,27 +268,17 @@ final class FakeUnitContext implements UnitContext {
     return lastWalkRange;
   }
 
-  public Unit.@Nullable Animation getLastAnimation() {
-    return lastAnimation;
+  public Unit.@Nullable Pose getLastPose() {
+    return lastPose;
   }
 
-  public float getLastAnimationSpeed() {
-    return lastAnimationSpeed;
+  public float getLastActionDuration() {
+    return lastActionDuration;
   }
 
   @Override
   public void aimAtTarget(Target target) {
     events.add("aimAtTarget");
-  }
-
-  @Override
-  public void setOffsetZ(float z) {
-    this.offsetZ = z;
-    events.add("setOffsetZ:" + z);
-  }
-
-  public float getOffsetZ() {
-    return offsetZ;
   }
 
   @Override

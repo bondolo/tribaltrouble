@@ -2,12 +2,11 @@ package com.oddlabs.tt.simulation.state;
 
 import com.oddlabs.tt.simulation.model.Unit;
 
-/// Death animation, corpse pause, and terrain-sink sequence before removing a unit from the world.
+/// Death, corpse pause, and body persistence timer before removing a unit from the world.
 public final class Dying implements UnitState {
   private static final float SECONDS_PER_DEATH = 3f;
   private static final float LYING_SECONDS = 1f;
   private static final float MOVING_SECONDS = 60f;
-  private static final int MOVING_METERS = 3;
 
   private enum Phase {
     DYING,
@@ -15,16 +14,14 @@ public final class Dying implements UnitState {
     MOVING
   }
 
-  private float animTime = SECONDS_PER_DEATH;
+  private float phaseTime = SECONDS_PER_DEATH;
   private Phase phase = Phase.DYING;
-  private float offsetZ;
-  private float dz;
   private boolean initialized;
 
   @Override
   public Transition decide(UnitContext context) {
     if (!initialized) {
-      context.switchAnimation(1f / animTime, Unit.Animation.DYING);
+      context.startAction(Unit.Pose.DYING, SECONDS_PER_DEATH);
       initialized = true;
     }
     return Transition.stay();
@@ -32,19 +29,16 @@ public final class Dying implements UnitState {
 
   @Override
   public TickResult tick(float dt, UnitContext context) {
-    animTime -= dt;
-    offsetZ -= dz * dt;
-    context.setOffsetZ(offsetZ);
-    if (animTime < 0) {
+    phaseTime -= dt;
+    if (phaseTime < 0) {
       switch (phase) {
         case DYING -> {
-          animTime += LYING_SECONDS;
+          phaseTime += LYING_SECONDS;
           phase = Phase.LYING;
         }
         case LYING -> {
-          animTime += MOVING_SECONDS;
+          phaseTime += MOVING_SECONDS;
           phase = Phase.MOVING;
-          dz = MOVING_METERS / MOVING_SECONDS;
         }
         case MOVING -> context.removeFromWorld();
       }
@@ -52,7 +46,11 @@ public final class Dying implements UnitState {
     return TickResult.UNINTERRUPTIBLE;
   }
 
-  float getOffsetZ() {
-    return offsetZ;
+  public float getElapsedTime() {
+    return switch (phase) {
+      case DYING -> SECONDS_PER_DEATH - phaseTime;
+      case LYING -> SECONDS_PER_DEATH + (LYING_SECONDS - phaseTime);
+      case MOVING -> SECONDS_PER_DEATH + LYING_SECONDS + (MOVING_SECONDS - phaseTime);
+    };
   }
 }

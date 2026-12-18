@@ -2,13 +2,13 @@ package com.oddlabs.tt.client.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
-import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.engine.render.CameraState;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
+import com.oddlabs.tt.engine.render.TransformInterpolator;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -16,7 +16,6 @@ import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingTemplate;
 import com.oddlabs.tt.simulation.model.BuildingType;
-import com.oddlabs.tt.simulation.model.Plants;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberGroup;
 import com.oddlabs.tt.simulation.model.RubberSupply;
@@ -32,9 +31,11 @@ import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 final class ElementPickerTest {
   private static final float CAMERA_Z = 50f;
   private static final float DEFAULT_NEAR = 1f;
@@ -42,6 +43,7 @@ final class ElementPickerTest {
 
   private World world;
   private Player player;
+  private TransformInterpolator interpolator;
 
   @BeforeEach
   void setUp() {
@@ -52,6 +54,7 @@ final class ElementPickerTest {
     Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
     this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
     this.player = world.getPlayers().getFirst();
+    this.interpolator = new TransformInterpolator(world);
   }
 
   private static CameraState createDownwardOrthoCamera(float centerX, float centerY, float halfExtent) {
@@ -69,13 +72,13 @@ final class ElementPickerTest {
 
   private List<Target> pick(CameraState camera) {
     List<Target> results = new ArrayList<>();
-    ElementPicker.pick(world, camera, results);
+    ElementPicker.pick(world, camera, interpolator, results);
     return results;
   }
 
   private List<Target> pick(CameraState camera, float interpolationAlpha) {
     List<Target> results = new ArrayList<>();
-    ElementPicker.pick(world, camera, interpolationAlpha, results);
+    ElementPicker.pick(world, camera, interpolator, interpolationAlpha, results);
     return results;
   }
 
@@ -85,14 +88,16 @@ final class ElementPickerTest {
     float unitY = UnitGrid.coordinateFromGrid(16);
     float deltaX = 4f;
     Unit unit = new Unit(player, startUnitX, unitY, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
+    interpolator.capture(unit);
     unit.setPosition(startUnitX + deltaX, unitY);
     unit.reinsert();
-    float unitRadius = unit.getSelectionRadius();
+    float unitRadius = EntityVisualMetrics.selectionRadius(unit);
 
     float startRubberX = UnitGrid.coordinateFromGrid(30);
     float rubberY = UnitGrid.coordinateFromGrid(30);
     RubberSupply rubber =
         new RubberSupply(world, 30, 30, startRubberX, rubberY, new RubberGroup(world), startRubberX + 1f, rubberY + 1f);
+    interpolator.capture(rubber);
     rubber.setPosition(startRubberX + deltaX, rubberY);
     rubber.reinsert();
     float rubberRadius = Math.max(1f, rubber.getSize());
@@ -121,14 +126,13 @@ final class ElementPickerTest {
   }
 
   @Test
-  void unitPickingRespectsFrustumNoDetailAndLeavesClientModelNull() {
+  void unitPickingRespectsFrustumAndNoDetail() {
     float unitX = UnitGrid.coordinateFromGrid(16);
     float unitY = UnitGrid.coordinateFromGrid(16);
     Unit unit = new Unit(player, unitX, unitY, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
 
     CameraState insideCamera = createDownwardOrthoCamera(unitX, unitY, 5f);
     assertEquals(List.of(unit), pick(insideCamera));
-    assertNull(unit.getClientModel(), "Picking must not instantiate a VisualModel");
 
     CameraState outsideCamera = createDownwardOrthoCamera(90f, 90f, 5f);
     assertTrue(pick(outsideCamera).isEmpty());
@@ -163,8 +167,9 @@ final class ElementPickerTest {
     Building quarters = new Building(player, player.getTribeInfo().getBuildingTemplate(BuildingType.QUARTERS), 16, 16);
     quarters.place();
     BuildingTemplate template = quarters.getTemplate();
-    float startRadius = template.getStartSelectionRadius();
-    float builtRadius = template.getBuiltSelectionRadius();
+    var metrics = EntityVisualMetrics.building(quarters);
+    float startRadius = metrics.startSelectionRadius();
+    float builtRadius = metrics.builtSelectionRadius();
     assertTrue(startRadius > builtRadius + 1f);
 
     float halfExtent = 0.5f;
@@ -180,8 +185,8 @@ final class ElementPickerTest {
 
     Building quartersForHeight = new Building(player, template, 36, 36);
     quartersForHeight.place();
-    float startHeight = template.getStartSelectionHeight();
-    float builtHeight = template.getBuiltSelectionHeight();
+    float startHeight = metrics.startSelectionHeight();
+    float builtHeight = metrics.builtSelectionHeight();
     assertTrue(builtHeight > startHeight + 2f);
 
     float baseZ =
@@ -222,28 +227,24 @@ final class ElementPickerTest {
 
     CameraState rockCamera = createDownwardOrthoCamera(rockX, rockY, 3f);
     assertEquals(List.of(rock), pick(rockCamera));
-    assertNull(rock.getClientModel());
 
     CameraState rubberCamera = createDownwardOrthoCamera(rubberX, rubberY, 3f);
     assertEquals(List.of(rubber), pick(rubberCamera));
-    assertNull(rubber.getClientModel());
 
     CameraState emptyCamera = createDownwardOrthoCamera(90f, 90f, 3f);
     assertTrue(pick(emptyCamera).isEmpty());
   }
 
   @Test
-  void sceneryPickedAndPlantsAndUnregisteredElementsExcluded() {
+  void sceneryPickedAndUnregisteredElementsExcluded() {
     float x = UnitGrid.coordinateFromGrid(20);
     float y = UnitGrid.coordinateFromGrid(20);
     BoundingBox[] statueBounds = new BoundingBox[] {new BoundingBox(-1f, 1f, -1f, 1f, 0f, 2f)};
-    StatueScenery statue = new StatueScenery(world, x, y, 1f, 0f, 0, statueBounds, 2f, false, "statue");
-    Plants plants = new Plants(world, x, y, 1f, 0f, Terrain.NATIVE, 0);
+    StatueScenery statue = new StatueScenery(world, x, y, 1f, 0f, 0, statueBounds, false, "statue");
 
     CameraState camera = createDownwardOrthoCamera(x, y, 5f);
     List<Target> results = pick(camera);
     assertEquals(List.of(statue), results);
-    assertFalse(results.contains(plants));
 
     statue.remove();
     assertTrue(pick(camera).isEmpty());

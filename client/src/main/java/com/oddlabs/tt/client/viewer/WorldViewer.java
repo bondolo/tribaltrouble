@@ -27,6 +27,7 @@ import com.oddlabs.tt.engine.render.IconQuad;
 import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.Texture;
+import com.oddlabs.tt.engine.render.TransformInterpolator;
 import com.oddlabs.tt.engine.resource.WorldInfo;
 import com.oddlabs.tt.engine.settings.AccessibilitySettings;
 import com.oddlabs.tt.gui.GUIRoot;
@@ -157,7 +158,9 @@ public final class WorldViewer implements Animated, AutoCloseable {
     this.selection = new Selection(local_player);
     peer.setPathfindCountSupplier(world.getUnitGrid()::getAndResetPathfindCount);
     landscape_renderer = new LandscapeRenderer(world, world_info, animation_manager_local);
-    this.picker = new Picker(animation_manager_local, local_player, gui_root, landscape_renderer, icons);
+    TransformInterpolator transformInterpolator = new TransformInterpolator(world);
+    this.picker =
+        new Picker(animation_manager_local, local_player, gui_root, landscape_renderer, transformInterpolator, icons);
     this.renderer =
         new FullSceneRenderer(
             cheat,
@@ -170,6 +173,8 @@ public final class WorldViewer implements Animated, AutoCloseable {
             audioManager,
             assets,
             peer.getSettings(),
+            transformInterpolator,
+            this::isPaused,
             gui_root.getWidth(),
             gui_root.getHeight());
     WorldNotificationHandler notificationHandler =

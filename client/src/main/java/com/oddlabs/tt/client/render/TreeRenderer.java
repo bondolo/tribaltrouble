@@ -9,9 +9,11 @@ import com.oddlabs.tt.client.viewer.Cheat;
 import com.oddlabs.tt.engine.render.BoundingMode;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.DebugFlags;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.InstancedSpriteRenderer;
 import com.oddlabs.tt.engine.render.RenderConfig;
 import com.oddlabs.tt.engine.render.RenderTools;
+import com.oddlabs.tt.engine.render.Shadowable;
 import com.oddlabs.tt.engine.render.Sprite;
 import com.oddlabs.tt.engine.render.SpriteList;
 import com.oddlabs.tt.engine.render.SubSceneRenderer;
@@ -26,7 +28,6 @@ import com.oddlabs.tt.simulation.landscape.LandscapeGeometry;
 import com.oddlabs.tt.simulation.landscape.TreeGroup;
 import com.oddlabs.tt.simulation.landscape.TreeLeaf;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
-import com.oddlabs.tt.simulation.model.Shadowable;
 import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -92,22 +93,22 @@ final class TreeRenderer implements SubSceneRenderer, AutoCloseable, Animated {
     return map;
   }
 
-  private static Tree loadTree(TreeType type, float shadowDiameter, float shadowOpacity, float shadowVerticalCenter) {
+  private static Tree loadTree(TreeType type) {
     SpriteList crown =
         Resources.findResource(
             new SpriteFile(LandscapeGeometry.crownPath(type), CROWN_MIPMAP_CUTOFF, false, false, true, false, true));
     SpriteList trunk =
         Resources.findResource(
             new SpriteFile(LandscapeGeometry.trunkPath(type), CROWN_MIPMAP_CUTOFF, true, true, true, false));
-    return new Tree(trunk, crown, shadowDiameter, shadowOpacity, shadowVerticalCenter);
+    var shadow = EntityVisualMetrics.tree(type);
+    return new Tree(trunk, crown, shadow.shadowDiameter(), shadow.shadowOpacity(), shadow.shadowVerticalCenter());
   }
 
   private static Map<TreeType, Tree> loadTrees() {
     var trees = new EnumMap<TreeType, Tree>(TreeType.class);
-    trees.put(TreeType.JUNGLE, loadTree(TreeType.JUNGLE, 16.0f, 0.5f, 0.6f));
-    trees.put(TreeType.PALM, loadTree(TreeType.PALM, 20.0f, 0.3f, 1.0f));
-    trees.put(TreeType.OAK, loadTree(TreeType.OAK, 20.0f, 0.5f, 0.6f));
-    trees.put(TreeType.PINE, loadTree(TreeType.PINE, 12.0f, 0.6f, 0.3f));
+    for (TreeType type : TreeType.values()) {
+      trees.put(type, loadTree(type));
+    }
     return Collections.unmodifiableMap(trees);
   }
 
@@ -163,11 +164,12 @@ final class TreeRenderer implements SubSceneRenderer, AutoCloseable, Animated {
 
   private TreeRenderState createRenderState(TreeSupply tree) {
     Tree visual = trees.get(tree.getTreeType());
+    Matrix4f matrix = TreeTransform.create(tree);
     BoundingBox visualBounds = new BoundingBox();
     if (visual != null) {
-      visualBounds.setTransformedBounds(visual.modelBounds(), tree.getMatrix());
+      visualBounds.setTransformedBounds(visual.modelBounds(), matrix);
     }
-    return new TreeRenderState(new Matrix4f(tree.getMatrix()), visualBounds);
+    return new TreeRenderState(matrix, visualBounds);
   }
 
   void setup(CameraState camera_state) {

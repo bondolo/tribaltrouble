@@ -7,14 +7,12 @@ import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.pathfinder.Occupant;
 import com.oddlabs.tt.simulation.pathfinder.Region;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
-import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 /// A harvestable tree resource in the game world. Provides wood supplies when harvested by peon units.
 public final class TreeSupply extends AbstractTreeGroup implements Supply, Target, Distributable {
   private static final int INITIAL_SUPPLIES = 10;
 
-  private final Matrix4f matrix;
   private final TreeType tree_type;
   private final float x;
   private final float y;
@@ -37,7 +35,6 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
       int grid_y,
       int grid_size,
       float size,
-      Matrix4f matrix,
       TreeType tree_type) {
     super(parent);
     this.world = world;
@@ -48,9 +45,8 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
     this.grid_size = grid_size;
     this.size = size;
     this.tree_type = tree_type;
-    this.matrix = matrix;
     float canopy = tree_type.canopyRadius();
-    float z = matrix.m32();
+    float z = world.getHeightMap().getNearestHeight(x, y);
     setBounds(x - canopy, x + canopy, y - canopy, y + canopy, z, z + tree_type.nominalHeight());
     if (world.getUnitGrid().getOccupant(grid_x, grid_y) == null) occupyTree();
     world.getSupplyManager(getSupplyType()).newSupply();
@@ -181,9 +177,5 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
   public boolean initBounds() {
     super.initBounds();
     return true;
-  }
-
-  public Matrix4f getMatrix() {
-    return matrix;
   }
 }

@@ -78,10 +78,10 @@ public final class Repairing implements UnitState {
   /// Consumes 1 wood upfront and executes up to `REPAIRS_PER_SUPPLY` 1-second repair cycles.
   static final class RepairCyclePhase {
     static final int REPAIRS_PER_SUPPLY = 5;
-    private static final float SECONDS_PER_ANIMATION_CYCLE = 1f;
+    private static final float SECONDS_PER_CYCLE = 1f;
 
     private boolean active;
-    private float animTime;
+    private float cycleTime;
     private int repairs;
     private boolean sound;
 
@@ -93,7 +93,7 @@ public final class Repairing implements UnitState {
       this.active = true;
       this.repairs = 0;
       context.aimAtTarget(building);
-      restartAnimation(context);
+      restartCycle(context);
       context.consumeOneWoodForRepair();
     }
 
@@ -101,20 +101,20 @@ public final class Repairing implements UnitState {
       return active;
     }
 
-    private void restartAnimation(UnitContext context) {
-      animTime = 0f;
+    private void restartCycle(UnitContext context) {
+      cycleTime = 0f;
       sound = false;
-      context.switchAnimation(1f / SECONDS_PER_ANIMATION_CYCLE, Unit.Animation.THROWING);
+      context.startAction(Unit.Pose.ACTING, SECONDS_PER_CYCLE);
     }
 
     TickResult tick(float dt, UnitContext context, Building building) {
-      animTime += dt;
-      if (animTime > context.getWeaponSecondsPerRelease(1f / SECONDS_PER_ANIMATION_CYCLE) && !sound) {
+      cycleTime += dt;
+      if (cycleTime > context.getWeaponSecondsPerRelease(1f / SECONDS_PER_CYCLE) && !sound) {
         sound = true;
         context.onRepairSwing();
       }
-      if (animTime > SECONDS_PER_ANIMATION_CYCLE) {
-        restartAnimation(context);
+      if (cycleTime > SECONDS_PER_CYCLE) {
+        restartCycle(context);
         repairs++;
         if (building.isDead() || (building.isBuilt() && !building.isDamaged())) {
           return TickResult.DONE;

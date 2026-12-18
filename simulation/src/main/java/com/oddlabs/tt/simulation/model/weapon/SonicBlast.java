@@ -70,7 +70,6 @@ public final class SonicBlast extends Model implements Magic {
   public void remove() {
     super.remove();
     owner.getWorld().getAnimationManagerGameTime().removeAnimation(this);
-    owner.getWorld().getNotificationListener().onModelRemoved(this);
   }
 
   @Override

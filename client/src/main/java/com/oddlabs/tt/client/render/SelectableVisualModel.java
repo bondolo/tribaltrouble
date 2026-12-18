@@ -13,12 +13,12 @@ abstract sealed class SelectableVisualModel<S extends Selectable<?>> extends Abs
     this.selectable = selectable;
   }
 
+  float getVisualOffsetZ() {
+    return selectable.getOffsetZ();
+  }
+
   @Override
   public void visit(RenderState rs) {
-    float alpha = rs.getInterpolationAlpha();
-    float x = selectable.getInterpolatedPositionX(alpha);
-    float y = selectable.getInterpolatedPositionY(alpha);
-    float z_offset = rs.getVisuallyCorrectHeight(x, y) + selectable.getOffsetZ();
-    rs.visitSelectable(selectable, z_offset);
+    rs.visitSelectable(selectable);
   }
 }

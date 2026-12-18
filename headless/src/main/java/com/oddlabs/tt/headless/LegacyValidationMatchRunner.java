@@ -12,6 +12,8 @@ import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jspecify.annotations.NullMarked;
@@ -21,8 +23,16 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 public final class LegacyValidationMatchRunner {
   private static final Logger logger = Logger.getLogger(LegacyValidationMatchRunner.class.getSimpleName());
+  private static final int CANCEL_CHECK_MASK = 0xFF;
 
   public HeadlessMatchResult run(HeadlessMatchConfig config) {
+    return runCancellable(config, () -> false).orElseThrow();
+  }
+
+  public Optional<HeadlessMatchResult> runCancellable(HeadlessMatchConfig config, BooleanSupplier shouldCancel) {
+    if (shouldCancel.getAsBoolean()) {
+      return Optional.empty();
+    }
     IslandGenerator generator = new IslandGenerator(config.islandConfig());
     Landscape landscape = generator.generate(config.players().size(), config.worldParameters().initialUnitCount(), 0f);
 
@@ -68,6 +78,9 @@ public final class LegacyValidationMatchRunner {
     int dumpInterval = dumpIntervalStr != null ? Integer.parseInt(dumpIntervalStr) : 0;
 
     for (int currentTick = 1; currentTick <= maxTicks; currentTick++) {
+      if ((currentTick & CANCEL_CHECK_MASK) == 0 && shouldCancel.getAsBoolean()) {
+        return Optional.empty();
+      }
       world.tick();
       if ((dumpInterval > 0 && currentTick % dumpInterval == 0)
           || (dumpTicks != null && matchesFilter(currentTick, dumpTicks))) {
@@ -129,19 +142,21 @@ public final class LegacyValidationMatchRunner {
             survivingPlayers.add(i);
           }
         }
-        return new HeadlessMatchResult(
-            winningTeam,
-            true,
-            world.getTick(),
-            world.getChecksum(),
-            WorldMerkleTree.capture(world).rootHash(),
-            survivingPlayers);
+        return Optional.of(
+            new HeadlessMatchResult(
+                winningTeam,
+                true,
+                world.getTick(),
+                world.getChecksum(),
+                WorldMerkleTree.capture(world).rootHash(),
+                survivingPlayers));
       }
 
       if (!anyPlayerAlive) {
         logger.info(() -> "All teams eliminated at tick " + tick);
-        return new HeadlessMatchResult(
-            -1, false, world.getTick(), world.getChecksum(), WorldMerkleTree.capture(world).rootHash(), List.of());
+        return Optional.of(
+            new HeadlessMatchResult(
+                -1, false, world.getTick(), world.getChecksum(), WorldMerkleTree.capture(world).rootHash(), List.of()));
       }
     }
 
@@ -152,8 +167,14 @@ public final class LegacyValidationMatchRunner {
         survivingPlayers.add(i);
       }
     }
-    return new HeadlessMatchResult(
-        -1, false, world.getTick(), world.getChecksum(), WorldMerkleTree.capture(world).rootHash(), survivingPlayers);
+    return Optional.of(
+        new HeadlessMatchResult(
+            -1,
+            false,
+            world.getTick(),
+            world.getChecksum(),
+            WorldMerkleTree.capture(world).rootHash(),
+            survivingPlayers));
   }
 
   static boolean matchesFilter(int value, @Nullable String filterSpec) {

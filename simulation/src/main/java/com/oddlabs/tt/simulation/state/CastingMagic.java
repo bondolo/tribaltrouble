@@ -16,7 +16,7 @@ public final class CastingMagic implements UnitState {
   private final MagicFactory magicFactory;
   private final UnitState fallbackState;
   private @Nullable Magic magic;
-  private float animTime;
+  private float phaseTimeRemaining;
   private Phase phase = Phase.PREPARING;
   private boolean shouldPop;
 
@@ -32,35 +32,35 @@ public final class CastingMagic implements UnitState {
     }
     phase = Phase.PREPARING;
     magic = null;
-    animTime = magicFactory.getSecondsPerInit();
-    context.switchAnimation(1f / magicFactory.getSecondsPerAnim(), Unit.Animation.MAGIC);
+    phaseTimeRemaining = magicFactory.getSecondsPerInit();
+    context.startAction(Unit.Pose.CASTING, magicFactory.getSecondsPerAnim());
     return Transition.stay();
   }
 
   @Override
   public TickResult tick(float dt, UnitContext context) {
-    animTime -= dt;
+    phaseTimeRemaining -= dt;
     return switch (phase) {
       case PREPARING -> {
-        if (animTime <= 0) {
+        if (phaseTimeRemaining <= 0) {
           phase = Phase.CASTING;
           magic = context.executeMagic(magicFactory);
-          animTime += magicFactory.getSecondsPerRelease() - magicFactory.getSecondsPerInit();
+          phaseTimeRemaining += magicFactory.getSecondsPerRelease() - magicFactory.getSecondsPerInit();
         }
         yield TickResult.UNINTERRUPTIBLE;
       }
       case CASTING -> {
-        if (animTime <= 0) {
+        if (phaseTimeRemaining <= 0) {
           phase = Phase.ENDING;
           if (magic != null) {
             context.registerMagic(magic);
           }
-          animTime += magicFactory.getSecondsPerAnim() - magicFactory.getSecondsPerRelease();
+          phaseTimeRemaining += magicFactory.getSecondsPerAnim() - magicFactory.getSecondsPerRelease();
         }
         yield TickResult.UNINTERRUPTIBLE;
       }
       case ENDING -> {
-        if (animTime > 0) {
+        if (phaseTimeRemaining > 0) {
           yield TickResult.UNINTERRUPTIBLE;
         } else {
           shouldPop = true;

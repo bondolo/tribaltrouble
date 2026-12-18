@@ -2,6 +2,7 @@ package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.audio.AudioImplementation;
 import com.oddlabs.tt.client.resource.AudioRegistry;
+import com.oddlabs.tt.engine.render.SceneContext;
 import com.oddlabs.tt.simulation.model.weapon.DirectedThrowingWeapon;
 import org.joml.Matrix4f;
 
@@ -15,15 +16,10 @@ final class DirectedThrowingWeaponVisualModel extends ThrowingWeaponVisualModel<
   }
 
   @Override
-  public void getTransform(Matrix4f dest) {
-    getTransform(dest, 1.0f);
-  }
-
-  @Override
-  public void getTransform(Matrix4f dest, float alpha) {
-    float x = weapon.getInterpolatedPositionX(alpha);
-    float y = weapon.getInterpolatedPositionY(alpha);
-    float baseZ = weapon.getInterpolatedPositionZ(alpha);
+  public void getTransform(Matrix4f dest, SceneContext sceneContext) {
+    float x = sceneContext.getInterpolatedPositionX(weapon);
+    float y = sceneContext.getInterpolatedPositionY(weapon);
+    float baseZ = sceneContext.getInterpolatedPositionZ(weapon);
     float t = weapon.getTime();
     float totalTime = weapon.getTimeLimit();
     float visualZ;
@@ -39,7 +35,7 @@ final class DirectedThrowingWeaponVisualModel extends ThrowingWeaponVisualModel<
       pitchRad = (float) Math.atan2(baselineVz, weapon.getMetersPerSecond());
     }
 
-    float yawRad = weapon.getInterpolatedAngle(alpha);
+    float yawRad = sceneContext.getInterpolatedAngle(weapon);
     dest.translation(x, y, visualZ)
         .rotate(yawRad, 0f, 0f, 1f)
         .rotate(-pitchRad, 0f, 1f, 0f)

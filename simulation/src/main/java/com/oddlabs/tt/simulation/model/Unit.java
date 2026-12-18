@@ -4,7 +4,6 @@ import static com.oddlabs.tt.simulation.model.Ability.ATTACK;
 import static com.oddlabs.tt.simulation.model.Ability.BUILD;
 import static com.oddlabs.tt.simulation.model.Ability.THROW;
 
-import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
@@ -42,22 +41,19 @@ import org.jspecify.annotations.Nullable;
 /// Represents a mobile unit in the game world.
 public final class Unit extends Selectable<UnitTemplate> implements Occupant, Movable, UnitContext {
 
-  private static final float IDLE_SPEED = 1f / 2.5f;
-
   // Unit speed scale when transporting resources.
   private static final float TRANSPORT_SPEED_SCALE = 4f / 5f;
 
   private static final int PENALTY_INCREMENT = 3;
   private static final int INITIAL_PATH_PENALTY = 5;
 
-  /// Animation clip indices for unit models.
-  public enum Animation {
-    IDLING,
+  /// Semantic behavioral pose of a unit. Ordinals preserve legacy global checksum ordering.
+  public enum Pose {
+    IDLE,
     MOVING,
-    THROWING, // or Harvest/Build/Hit for peon/chieftan
+    ACTING,
     DYING,
-    MAGIC,
-    THOR
+    CASTING
   }
 
   // Non-null for peons, which can carry resources.
@@ -68,14 +64,13 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   private final PathTracker path_tracker;
 
   private int hit_points;
-  private Animation animation = Animation.IDLING;
-  private float anim_speed;
-  private float anim_time;
+  private Pose pose = Pose.IDLE;
+  private float actionDuration;
+  private int actionEpoch;
   private int path_penalty;
 
   private @Nullable UnitMount mount;
   private boolean legacyDeferMountRangeBonus;
-  private float deathOffsetZ;
   private @Nullable FinderTrackerAlgorithm<? extends Supply> activeSupplyFinderTracker;
   private @Nullable FinderTrackerAlgorithm<Building> activeBuildingFinderTracker;
   private UnitState defaultState = new Idling(AttackScanFilter.UNIT_RANGE, true);
@@ -221,7 +216,6 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
 
     occupy();
     reinsert();
-    capturePreviousTransform();
   }
 
   @Override
@@ -293,16 +287,6 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
     return !isDead() && !isMounted();
   }
 
-  @Override
-  public float getSelectionRadius() {
-    return getTemplate().getSelectionRadius();
-  }
-
-  @Override
-  public float getSelectionHeight() {
-    return getTemplate().getSelectionHeight();
-  }
-
   public float getMetersPerSecond() {
     assert !isDead();
     return supply_container != null && supply_container.getNumSupplies() > 0
@@ -321,16 +305,20 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
     setDirection(dx, dy);
   }
 
-  @Override
-  public void switchToIdleAnimation() {
-    assert !isDead();
-    switchAnimation(IDLE_SPEED, Animation.IDLING);
+  public Pose getPose() {
+    return pose;
   }
 
-  @Override
-  public void switchToMovingAnimation() {
-    assert !isDead();
-    switchAnimation(getMetersPerSecond(), Animation.MOVING);
+  public float getActionDuration() {
+    return actionDuration;
+  }
+
+  public int getActionEpoch() {
+    return actionEpoch;
+  }
+
+  public float getDeathElapsedTime() {
+    return getStateMachine().getCurrentState() instanceof Dying d ? d.getElapsedTime() : 0f;
   }
 
   public WeaponFactory getWeaponFactory() {
@@ -358,9 +346,10 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   @Override
   public void doAnimate(float t) {
     getStateMachine().animate(t, this);
-    anim_time += anim_speed * t;
-    if (isDead() || isMounted()) reinsert();
-    getOwner().getWorld().updateGlobalChecksum(animation.ordinal());
+    if (isMounted()) reinsert();
+    if (AppConfig.LEGACY_DETERMINISTIC) {
+      getOwner().getWorld().updateGlobalChecksum(pose.ordinal());
+    }
 
     if (magicCapability != null) {
       magicCapability.rechargeAll(getOwner().getTribeInfo().getMagics(), t);
@@ -676,25 +665,17 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   }
 
   @Override
-  public void switchAnimation(float anim_speed, Animation animation) {
+  public void setPose(Pose pose) {
     assert !isDead();
-    this.anim_speed = anim_speed;
-    if (this.animation != animation) {
-      this.animation = animation;
-      this.anim_time = 0f;
-    } else if (getTemplate().getAnimationType(animation) == AnimationInfo.AnimationType.PLAIN) {
-      this.anim_time = 0f;
-    }
+    this.pose = pose;
   }
 
   @Override
-  public int getAnimation() {
-    return animation.ordinal();
-  }
-
-  @Override
-  public float getAnimationTicks() {
-    return anim_time;
+  public void startAction(Pose pose, float durationSeconds) {
+    assert !isDead();
+    this.pose = pose;
+    this.actionDuration = durationSeconds;
+    this.actionEpoch++;
   }
 
   public float getMountOffset() {
@@ -704,7 +685,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
 
   @Override
   public float getOffsetZ() {
-    return mount != null ? mount.host().getOffsetZ() + mount.offsetZ() : isDead() ? deathOffsetZ : 0f;
+    return mount != null ? mount.host().getOffsetZ() + mount.offsetZ() : 0f;
   }
 
   public PathTracker getPathTracker() {
@@ -863,11 +844,6 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   public @Nullable Movable getCurrentWalkBlocker() {
     Occupant blocker = path_tracker.getBlocker();
     return blocker instanceof Movable movable ? movable : null;
-  }
-
-  @Override
-  public void setOffsetZ(float z) {
-    this.deathOffsetZ = z;
   }
 
   @Override

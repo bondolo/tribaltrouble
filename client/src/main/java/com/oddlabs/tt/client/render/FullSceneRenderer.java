@@ -13,12 +13,14 @@ import com.oddlabs.tt.effects.render.SonicBlastRenderer;
 import com.oddlabs.tt.engine.render.BoundingMode;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.DebugFlags;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.GpuPass;
 import com.oddlabs.tt.engine.render.PostProcessor;
 import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.SpriteRenderer;
 import com.oddlabs.tt.engine.render.Texture;
+import com.oddlabs.tt.engine.render.TransformInterpolator;
 import com.oddlabs.tt.engine.render.shader.DebugShaderRenderer;
 import com.oddlabs.tt.engine.render.shader.ShaderProgram;
 import com.oddlabs.tt.engine.render.state.GlobalUniforms;
@@ -43,6 +45,7 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.window.WindowSettings;
 import com.oddlabs.util.Color;
+import java.util.function.BooleanSupplier;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
@@ -63,6 +66,7 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
   private final World world;
   private final RenderState renderState;
   private final TreeRenderer tree_renderer;
+  private final PlantRenderer plantRenderer;
   private final RenderQueues render_queues;
   private final Selection selection;
   private final LightningRenderer lightningRenderer;
@@ -93,6 +97,8 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
       AudioManager audioManager,
       AssetRegistry assets,
       Settings settings,
+      TransformInterpolator transformInterpolator,
+      BooleanSupplier paused,
       int width,
       int height) {
     this.world = local_player.getWorld();
@@ -103,7 +109,9 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
     this.picker = picker;
     this.selection = selection;
     var visualModelFactory = new VisualModelFactory(audioManager, assets);
-    this.renderState = new RenderState(local_player, render_queues, picker, selection, assets, visualModelFactory);
+    this.renderState =
+        new RenderState(
+            local_player, render_queues, picker, selection, assets, visualModelFactory, transformInterpolator, paused);
     this.tree_renderer =
         new TreeRenderer(
             cheat,
@@ -112,6 +120,13 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
             picker.getAnimationManager(),
             landscape_renderer);
     this.tree_renderer.initTreeBounds(world.getTreeRoot());
+    this.plantRenderer =
+        new PlantRenderer(
+            world.getHeightMap(),
+            world_info.landscape().terrain(),
+            world_info.landscape().plants(),
+            assets,
+            render_queues);
     this.landscape_renderer = landscape_renderer;
     this.ringMesh = new ConcentricRingMesh(world.getHeightMap(), HORIZON_RADIUS, RING_MESH_SUBDIV_AXIS);
     this.sky =
@@ -173,7 +188,7 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
     float y = rally_point.getPositionY();
     float z = world.getHeightMap().getNearestHeight(rally_point.getPositionX(), rally_point.getPositionY());
     if (rally_point instanceof Building rally_building) {
-      var rally = rally_building.getTemplate().getRally();
+      var rally = EntityVisualMetrics.building(rally_building).rallyOffset();
       x += rally.x();
       y += rally.y();
       z += rally.z();
@@ -375,6 +390,7 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
     }
     if (DebugFlags.process_misc) {
       gpu.begin(GpuPass.PLANTS);
+      plantRenderer.render(frustum_state, currentTime);
       render_queues.renderPlants(context, frustum_state);
       gpu.end();
     }

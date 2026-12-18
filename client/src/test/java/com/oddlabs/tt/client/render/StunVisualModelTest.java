@@ -7,11 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.oddlabs.tt.audio.AudioImplementation;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.effects.particle.Emitter;
+import com.oddlabs.tt.engine.render.CameraState;
+import com.oddlabs.tt.engine.render.ElementSceneContext;
+import com.oddlabs.tt.engine.render.RenderQueues;
+import com.oddlabs.tt.engine.render.SceneContext;
 import com.oddlabs.tt.engine.render.TextureKey;
+import com.oddlabs.tt.engine.render.WhiteModelVisitor;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
+import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.weapon.Stun;
@@ -23,9 +29,13 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
+import org.joml.Matrix4f;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 final class StunVisualModelTest {
 
   private World world;
@@ -106,8 +116,7 @@ final class StunVisualModelTest {
   @Test
   void testStunAnimationLifecycle() {
     Stun stun = new Stun(2.57f, 0f, 3.8f, 36f, 30f, 10f, chieftain);
-    StunVisualModel visualModel = new StunVisualModel(stun, createDummyAudio(), noteTextures);
-    stun.setClientModel(visualModel);
+    new StunVisualModel(stun, createDummyAudio(), noteTextures);
 
     assertFalse(stun.isDead(), "Stun should be alive before release animation executes");
     stun.animate(0.02f);
@@ -117,21 +126,28 @@ final class StunVisualModelTest {
   @Test
   void testStunTransformInWhiteModelVisitor() {
     Stun stun = new Stun(2.57f, 0f, 3.8f, 36f, 30f, 10f, chieftain);
-    org.joml.Matrix4f transform = new org.joml.Matrix4f();
-    com.oddlabs.tt.engine.render.SceneContext sc =
-        (com.oddlabs.tt.engine.render.SceneContext)
-            Proxy.newProxyInstance(
-                com.oddlabs.tt.engine.render.SceneContext.class.getClassLoader(),
-                new Class<?>[] {com.oddlabs.tt.engine.render.SceneContext.class},
-                (proxy, method, args) -> method.getName().equals("getInterpolationAlpha") ? 0.5f : null);
-    com.oddlabs.tt.engine.render.ElementSceneContext<com.oddlabs.tt.simulation.model.Model> esc =
-        new com.oddlabs.tt.engine.render.ElementSceneContext<>(sc);
-    com.oddlabs.tt.engine.render.WhiteModelVisitor<com.oddlabs.tt.simulation.model.Model> visitor =
-        new com.oddlabs.tt.engine.render.WhiteModelVisitor<>();
+    Matrix4f transform = new Matrix4f();
+    SceneContext sc =
+        new SceneContext() {
+          @Override
+          public RenderQueues getRenderQueues() {
+            throw new UnsupportedOperationException();
+          }
+
+          @Override
+          public @Nullable CameraState getCamera() {
+            return null;
+          }
+
+          @Override
+          public boolean isResponding(Model model) {
+            return false;
+          }
+        };
+    ElementSceneContext<Model> esc = new ElementSceneContext<>(sc);
+    WhiteModelVisitor<Model> visitor = new WhiteModelVisitor<>();
     esc.setup(visitor, stun);
     visitor.getTransform(esc, transform);
-    System.out.println(
-        "Stun transform translation: x=" + transform.m30() + " y=" + transform.m31() + " z=" + transform.m32());
     assertTrue(transform.m32() > 0f, "Z should be above ground");
   }
 
@@ -139,7 +155,6 @@ final class StunVisualModelTest {
   void testStunVisualModelDetachedLifecycle() {
     Stun stun = new Stun(2.57f, 0f, 3.8f, 36f, 30f, 10f, chieftain);
     StunVisualModel visualModel = new StunVisualModel(stun, createDummyAudio(), noteTextures);
-    stun.setClientModel(visualModel);
 
     for (int i = 0; i < 10; i++) {
       visualModel.update(0.05f);

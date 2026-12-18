@@ -1,31 +1,13 @@
 package com.oddlabs.tt.simulation.model;
 
-import com.oddlabs.geometry.AnimationInfo.AnimationType;
 import com.oddlabs.tt.base.geom.BoundingBox;
 
-/// Predefined bounding boxes and animation types for tribe buildings and units.
+/// Predefined bounding boxes for tribe buildings and units.
 final class TribeGeometry {
 
   record BuildingBounds(BoundingBox[] built, BoundingBox[] halfbuilt, BoundingBox[] start) {}
 
-  record UnitBounds(BoundingBox[] bounds, AnimationType[] animTypes) {}
-
-  private static final AnimationType[] STANDARD_UNIT_ANIM_TYPES = {
-    AnimationType.LOOP, AnimationType.LOOP, AnimationType.PLAIN, AnimationType.PLAIN
-  };
-
-  private static final AnimationType[] VIKING_CHIEFTAIN_ANIM_TYPES = {
-    AnimationType.LOOP,
-    AnimationType.LOOP,
-    AnimationType.PLAIN,
-    AnimationType.PLAIN,
-    AnimationType.PLAIN,
-    AnimationType.LOOP
-  };
-
-  private static final AnimationType[] NATIVE_CHIEFTAIN_ANIM_TYPES = {
-    AnimationType.LOOP, AnimationType.LOOP, AnimationType.PLAIN, AnimationType.PLAIN, AnimationType.PLAIN
-  };
+  record UnitBounds(BoundingBox[] bounds) {}
 
   private static BoundingBox box(float radius, float minZ, float maxZ) {
     return new BoundingBox(-radius, radius, -radius, radius, minZ, maxZ);
@@ -78,8 +60,7 @@ final class TribeGeometry {
             box(1.4483f, -0.0803f, 2.7070f),
             box(2.3132f, -0.0207f, 3.2753f),
             box(2.9025f, -0.0649f, 2.3677f)
-          },
-          STANDARD_UNIT_ANIM_TYPES);
+          });
 
   static final UnitBounds VIKING_PEON =
       new UnitBounds(
@@ -88,8 +69,7 @@ final class TribeGeometry {
             box(1.2768f, -0.1812f, 2.2373f),
             box(1.5251f, -0.2061f, 1.9787f),
             box(2.8993f, -0.1547f, 2.0181f)
-          },
-          STANDARD_UNIT_ANIM_TYPES);
+          });
 
   static final UnitBounds VIKING_CHIEFTAIN =
       new UnitBounds(
@@ -100,8 +80,7 @@ final class TribeGeometry {
             box(5.5353f, -0.4045f, 5.5463f),
             box(4.8117f, -0.5369f, 5.6095f),
             box(3.1135f, -0.2702f, 4.6702f)
-          },
-          VIKING_CHIEFTAIN_ANIM_TYPES);
+          });
 
   static final UnitBounds NATIVE_WARRIOR =
       new UnitBounds(
@@ -110,8 +89,7 @@ final class TribeGeometry {
             box(1.6364f, -0.5440f, 3.1482f),
             box(2.3921f, -0.5585f, 2.9483f),
             box(3.3991f, -0.2001f, 2.9365f)
-          },
-          STANDARD_UNIT_ANIM_TYPES);
+          });
 
   static final UnitBounds NATIVE_PEON =
       new UnitBounds(
@@ -120,8 +98,7 @@ final class TribeGeometry {
             box(1.3432f, -0.2234f, 2.2690f),
             box(1.4201f, -0.1561f, 2.0763f),
             box(2.5860f, -0.2534f, 2.1919f)
-          },
-          STANDARD_UNIT_ANIM_TYPES);
+          });
 
   static final UnitBounds NATIVE_CHIEFTAIN =
       new UnitBounds(
@@ -131,8 +108,7 @@ final class TribeGeometry {
             box(4.3586f, -0.5000f, 3.6981f),
             box(3.3748f, -0.7023f, 5.4011f),
             box(3.9240f, -0.6144f, 4.3340f)
-          },
-          NATIVE_CHIEFTAIN_ANIM_TYPES);
+          });
 
   private TribeGeometry() {}
 }

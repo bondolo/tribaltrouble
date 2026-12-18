@@ -4,6 +4,7 @@ import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
 /// Manages the geometry and textures for a single sprite type.
@@ -59,6 +60,10 @@ public final class SpriteRenderer {
     } else {
       render_list.add(model);
     }
+  }
+
+  public void addOpaqueInstance(Matrix4fc modelMatrix, Color color, Color decalColor) {
+    opaqueBatch.addInstance(modelMatrix, color, decalColor);
   }
 
   void renderAll() {

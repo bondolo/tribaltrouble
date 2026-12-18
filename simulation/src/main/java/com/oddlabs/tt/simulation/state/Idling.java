@@ -4,6 +4,7 @@ import static com.oddlabs.tt.simulation.model.Ability.ATTACK;
 
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.model.Selectable;
+import com.oddlabs.tt.simulation.model.Unit;
 
 /// Default resting state that periodically scans for nearby enemies and initiates combat or leashed pursuit.
 public final class Idling implements UnitState {
@@ -48,7 +49,7 @@ public final class Idling implements UnitState {
 
   @Override
   public TickResult tick(float dt, UnitContext context) {
-    context.switchToIdleAnimation();
+    context.setPose(Unit.Pose.IDLE);
     return shouldSleep(dt) ? TickResult.INTERRUPTIBLE : TickResult.DONE;
   }
 }

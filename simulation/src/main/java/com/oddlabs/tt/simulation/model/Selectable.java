@@ -8,7 +8,7 @@ import com.oddlabs.tt.simulation.player.Player;
 import org.jspecify.annotations.Nullable;
 
 /// Represents a {@link Model} that can be selected, commanded. Base class for both {@link Unit} and {@link Building}.
-public abstract sealed class Selectable<T extends Template> extends Model implements Target, Animated, ModelToolTip
+public abstract sealed class Selectable<T extends Template> extends Model implements Target, Animated
     permits Unit, Building {
 
   private final Player owner;
@@ -26,11 +26,6 @@ public abstract sealed class Selectable<T extends Template> extends Model implem
     this.template = template;
   }
 
-  @Override
-  public float getShadowDiameter() {
-    return template.getShadowDiameter();
-  }
-
   public final T getTemplate() {
     return template;
   }
@@ -41,17 +36,12 @@ public abstract sealed class Selectable<T extends Template> extends Model implem
 
   public abstract boolean isEnabled();
 
-  public abstract float getSelectionRadius();
-
-  public abstract float getSelectionHeight();
-
   public float getHitOffsetZ() {
     return template.getHitOffsetZ(0);
   }
 
   @Override
   public final void animate(float dt) {
-    capturePreviousTransform();
     doAnimate(dt);
     owner.getWorld().updateGlobalChecksum(grid_x + grid_y);
   }

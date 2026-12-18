@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 final class LegacyValidationSimulationTest {
 
   private static final int NUM_RANDOM_SCENARIOS = 10;
-  private static final long EXPECTED_SEED_42_MERKLE_ROOT_HASH = 0xa8f51312a78cad35L;
+  private static final long EXPECTED_SEED_42_MERKLE_ROOT_HASH = 0xcdbd6118aa752aa0L;
 
   static Stream<LegacyLibraryValidationSimulationTest.LegacyRunRecord> provideRandomLegacyScenarios()
       throws IOException {

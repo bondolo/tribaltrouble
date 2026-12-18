@@ -94,7 +94,6 @@ public final class LightningCloud extends Model implements Magic {
       owner.getWorld().getAnimationManagerGameTime().removeAnimation(legacyCloudEmitter);
     }
     owner.getWorld().getAnimationManagerGameTime().removeAnimation(this);
-    owner.getWorld().getNotificationListener().onModelRemoved(this);
   }
 
   @Override

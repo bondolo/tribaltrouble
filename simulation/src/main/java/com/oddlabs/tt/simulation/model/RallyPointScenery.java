@@ -9,7 +9,7 @@ public final class RallyPointScenery extends SceneryModel {
   private final Tribe tribe;
 
   public RallyPointScenery(World world, float x, float y, float dir_x, float dir_y, Tribe tribe, BoundingBox[] bounds) {
-    super(world, x, y, dir_x, dir_y, bounds, 0f, false, null);
+    super(world, x, y, dir_x, dir_y, bounds, false, null);
     this.tribe = tribe;
   }
 

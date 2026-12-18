@@ -26,6 +26,7 @@ import com.oddlabs.tt.client.settings.OptionsMenu;
 import com.oddlabs.tt.client.viewer.Selection;
 import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.Texture;
+import com.oddlabs.tt.engine.render.TransformInterpolator;
 import com.oddlabs.tt.engine.resource.WorldInfo;
 import com.oddlabs.tt.engine.settings.AccessibilitySettings;
 import com.oddlabs.tt.gui.FocusDirection;
@@ -346,6 +347,7 @@ public abstract class Menu extends CameraDelegate<Camera> {
     LandscapeRenderer landscape_renderer = new LandscapeRenderer(world, world_info, menuAnimationManager);
     Player local_player = world.getPlayers().getFirst();
     Selection selection = new Selection(local_player);
+    TransformInterpolator transformInterpolator = new TransformInterpolator(world);
     var renderer =
         new FullSceneRenderer(
             null,
@@ -353,11 +355,13 @@ public abstract class Menu extends CameraDelegate<Camera> {
             render_queues,
             world_info,
             landscape_renderer,
-            new Picker(menuAnimationManager, local_player, gui_root, landscape_renderer),
+            new Picker(menuAnimationManager, local_player, gui_root, landscape_renderer, transformInterpolator),
             selection,
             peer.getAudioManager(),
             assets,
             peer.getSettings(),
+            transformInterpolator,
+            () -> false,
             gui_root.getWidth(),
             gui_root.getHeight());
     peer.getAudioManager().setMusic(AudioRegistry.MUSIC_MENU, 0f);

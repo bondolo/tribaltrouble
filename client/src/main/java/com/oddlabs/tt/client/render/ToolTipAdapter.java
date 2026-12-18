@@ -3,30 +3,34 @@ package com.oddlabs.tt.client.render;
 import static com.oddlabs.tt.simulation.model.Ability.MAGIC;
 
 import com.oddlabs.tt.client.gui.GUIIcons;
-import com.oddlabs.tt.engine.render.*;
 import com.oddlabs.tt.gui.ToolTip;
 import com.oddlabs.tt.gui.ToolTipBox;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.EntityActivity;
-import com.oddlabs.tt.simulation.model.ModelToolTip;
 import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Supply;
+import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.player.Player;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
-/// Adapter that maps simulation-side ModelToolTip entities to the UI ToolTip representation.
-public final class ToolTipAdapter implements ToolTip {
-  private final ModelToolTip model;
+/// Adapter that maps simulation-side {@link Target} entities to the UI {@link ToolTip} representation.
+final class ToolTipAdapter implements ToolTip {
+  private final Target model;
   private final Player local_player;
   private final GUIIcons icons;
 
-  public ToolTipAdapter(ModelToolTip model, Player local_player, GUIIcons icons) {
+  ToolTipAdapter(Target model, Player local_player, GUIIcons icons) {
     this.local_player = local_player;
     this.model = model;
     this.icons = icons;
+  }
+
+  static boolean supportsToolTip(@Nullable Target target) {
+    return target instanceof Selectable<?> || target instanceof Supply || target instanceof SceneryModel;
   }
 
   private void visitPlayer(ToolTipBox tool_tip, Player player) {

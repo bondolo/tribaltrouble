@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.model.Tribe;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests for {@link TribeData}.
+@NullMarked
 class TribeDataTest {
 
   @Test
@@ -44,9 +46,6 @@ class TribeDataTest {
         assertTrue(unitTemplate.getMetersPerSecond() > 0);
         assertNotNull(unitTemplate.getBounds());
         assertTrue(unitTemplate.getBounds().length > 0);
-        assertNotNull(unitTemplate.getAnimationType(Unit.Animation.IDLING));
-        assertNotNull(unitTemplate.getAnimationType(Unit.Animation.MOVING));
-        assertNotNull(unitTemplate.getAnimationType(Unit.Animation.DYING));
       }
 
       // Validate magics

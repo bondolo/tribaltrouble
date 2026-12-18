@@ -5,6 +5,7 @@ import com.oddlabs.tt.simulation.model.EntityActivity;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
+import com.oddlabs.tt.simulation.model.Unit;
 import org.jspecify.annotations.Nullable;
 
 /// Drives a `Unit`'s `UnitState` lifecycle while enforcing zero-tick cascades, interruptibility gating, forced
@@ -204,10 +205,10 @@ public final class UnitStateMachine {
         } else if (next != null) {
           resolveDecide(context);
           if (context.isLegacyDeterministic()
-              && result.idleAnimationAfterDecide()
+              && result.idlePoseAfterDecide()
               && previousStepStatus != UnitState.StepStatus.UNINTERRUPTIBLE
               && !context.isDead()) {
-            context.switchToIdleAnimation();
+            context.setPose(Unit.Pose.IDLE);
           }
         }
       }
@@ -364,10 +365,6 @@ public final class UnitStateMachine {
 
   public boolean isMoving() {
     return walkingPhase.isActive();
-  }
-
-  public float getOffsetZ() {
-    return currentState instanceof Dying d ? d.getOffsetZ() : 0f;
   }
 
   public void resetGiveUpCounters() {

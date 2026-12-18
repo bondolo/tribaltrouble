@@ -1,6 +1,5 @@
 package com.oddlabs.tt.engine.render;
 
-import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.engine.image.GLImage;
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.resource.Resources;
@@ -167,8 +166,7 @@ public final class RenderQueues implements AutoCloseable {
     SpriteRenderer sprite_renderer = new SpriteRenderer(sprite_list, tex_index, spriteRenderer);
     sprite_list_lookup.add(sprite_renderer);
     registerSpriteRenderer(sprite_renderer, sprite_file.getLocation());
-    AnimationInfo.AnimationType[] animation_types = sprite_list.getAnimationTypes();
-    return new SpriteKey(index, sprite_list.getBounds(), animation_types);
+    return new SpriteKey(index, sprite_list.getBounds());
   }
 
   public SpriteRenderer getRenderer(SpriteKey key) {
@@ -181,8 +179,7 @@ public final class RenderQueues implements AutoCloseable {
     SpriteRenderer sprite_renderer = new SpriteRenderer(sprite_list, texture, spriteRenderer);
     sprite_list_lookup.add(sprite_renderer);
     registerSpriteRenderer(sprite_renderer, "dynamic_emoji");
-    AnimationInfo.AnimationType[] animation_types = sprite_list.getAnimationTypes();
-    return new SpriteKey(index, sprite_list.getBounds(), animation_types);
+    return new SpriteKey(index, sprite_list.getBounds());
   }
 
   public SpriteKey registerDynamicSprite(SpriteList sprite_list, TextureKey texture_key) {

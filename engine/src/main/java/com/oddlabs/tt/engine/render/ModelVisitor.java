@@ -37,4 +37,12 @@ public abstract class ModelVisitor<M extends Model> {
   public float getNoDetailSize(ElementSceneContext<M> render_state) {
     return 0f;
   }
+
+  public int getAnimation(ElementSceneContext<M> render_state) {
+    return 0;
+  }
+
+  public float getAnimationTicks(ElementSceneContext<M> render_state) {
+    return 0f;
+  }
 }

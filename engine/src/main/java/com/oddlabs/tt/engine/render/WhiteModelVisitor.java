@@ -31,11 +31,10 @@ public class WhiteModelVisitor<M extends Model> extends ModelVisitor<M> {
   @Override
   public void getTransform(ElementSceneContext<M> render_state, Matrix4f dest) {
     Model model = render_state.getModel();
-    float alpha = render_state.sceneContext.getInterpolationAlpha();
-    float x = model.getInterpolatedPositionX(alpha);
-    float y = model.getInterpolatedPositionY(alpha);
-    float z = model.getInterpolatedPositionZ(alpha);
-    float angle = model.getInterpolatedAngle(alpha);
+    float x = render_state.sceneContext.getInterpolatedPositionX(model);
+    float y = render_state.sceneContext.getInterpolatedPositionY(model);
+    float z = render_state.sceneContext.getInterpolatedPositionZ(model);
+    float angle = render_state.sceneContext.getInterpolatedAngle(model);
     dest.translation(x, y, z).rotate(angle, 0f, 0f, 1f);
   }
 }

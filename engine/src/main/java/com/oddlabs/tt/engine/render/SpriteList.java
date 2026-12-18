@@ -213,10 +213,6 @@ public final class SpriteList implements AutoCloseable {
     return sprite;
   }
 
-  public AnimationInfo.AnimationType[] getAnimationTypes() {
-    return type_array;
-  }
-
   public String[] getAnimationNames() {
     return animation_names;
   }

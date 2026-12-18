@@ -209,27 +209,15 @@ final class BuildingCapabilitiesTest {
         new BuildingTemplate(
             BuildingType.ARMORY,
             base.getPlacingSize(),
-            base.getSmokeRadius(),
-            base.getSmokeHeight(),
-            base.getNumFragments(),
-            base.getShadowDiameter(),
             base.getBuiltBounds(),
-            base.getBuiltSelectionRadius(),
-            base.getBuiltSelectionHeight(),
             base.getHalfbuiltBounds(),
-            base.getHalfbuiltSelectionRadius(),
-            base.getHalfbuiltSelectionHeight(),
             base.getStartBounds(),
-            base.getStartSelectionRadius(),
-            base.getStartSelectionHeight(),
             base.getMaxHitPoints(),
             ShipStyleRole::new,
             Set.of(Ability.TARGET),
             new float[] {0f, 1f, 3f},
             base.getMountOffset(),
             base.getDefenseChance(),
-            base.getRally(),
-            base.getChimney(),
             "CustomShipyard");
 
     Building customBuilding = new Building(viking, customTemplate, 24, 24);
@@ -262,31 +250,28 @@ final class BuildingCapabilitiesTest {
   }
 
   @Test
-  void buildingCapturesTransformOnConstructionAndPlacement() {
+  void buildingSetsPositionOnConstructionAndPlacement() {
     World world = createCleanWorld();
     Player viking = world.getPlayers().getFirst();
     var quartersTemplate = viking.getTribeInfo().getBuildingTemplate(BuildingType.QUARTERS);
-    float[] alphas = {0f, 0.25f, 0.5f, 0.75f, 1f};
 
     Building unplaced = new Building(viking, quartersTemplate, 1, 1);
     float unplacedX = UnitGrid.coordinateFromGrid(1);
     float unplacedY = UnitGrid.coordinateFromGrid(1);
-    for (float alpha : alphas) {
-      assertEquals(unplacedX, unplaced.getInterpolatedPositionX(alpha), 1e-5f);
-      assertEquals(unplacedY, unplaced.getInterpolatedPositionY(alpha), 1e-5f);
-    }
+    assertEquals(unplacedX, unplaced.getPositionX(), 1e-5f);
+    assertEquals(unplacedY, unplaced.getPositionY(), 1e-5f);
+    assertEquals(1f, unplaced.getDirectionX(), 1e-5f);
+    assertEquals(0f, unplaced.getDirectionY(), 1e-5f);
 
     Building placed = new Building(viking, quartersTemplate, 16, 16);
     placed.place();
     float placedX = UnitGrid.coordinateFromGrid(16);
     float placedY = UnitGrid.coordinateFromGrid(16);
-    float placedZ = placed.getPositionZ();
-    for (float alpha : alphas) {
-      assertEquals(placedX, placed.getInterpolatedPositionX(alpha), 1e-5f);
-      assertEquals(placedY, placed.getInterpolatedPositionY(alpha), 1e-5f);
-      assertEquals(placedZ, placed.getInterpolatedPositionZ(alpha), 1e-5f);
-      assertEquals(0f, placed.getInterpolatedAngle(alpha), 1e-5f);
-    }
+    assertEquals(placedX, placed.getPositionX(), 1e-5f);
+    assertEquals(placedY, placed.getPositionY(), 1e-5f);
+    assertEquals(world.getHeightMap().getNearestHeight(placedX, placedY), placed.getPositionZ(), 1e-5f);
+    assertEquals(1f, placed.getDirectionX(), 1e-5f);
+    assertEquals(0f, placed.getDirectionY(), 1e-5f);
   }
 
   private static Building buildComplete(Player owner, BuildingType type, int gridX, int gridY) {

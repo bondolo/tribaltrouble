@@ -45,15 +45,28 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
   @Override
   public void getTransform(ElementSceneContext<S> render_state, Matrix4f dest) {
     S model = render_state.model;
-    float alpha = render_state.sceneContext.getInterpolationAlpha();
-    float x = model.getInterpolatedPositionX(alpha);
-    float y = model.getInterpolatedPositionY(alpha);
+    float x = render_state.sceneContext.getInterpolatedPositionX(model);
+    float y = render_state.sceneContext.getInterpolatedPositionY(model);
     float z =
         render_state.sceneContext instanceof RenderState rs
-            ? rs.getVisuallyCorrectHeight(x, y) + model.getOffsetZ()
-            : render_state.f;
-    float angle = model.getInterpolatedAngle(alpha);
+            ? rs.getVisuallyCorrectHeight(x, y) + rs.getVisualOffsetZ(model)
+            : render_state.sceneContext.getInterpolatedPositionZ(model);
+    float angle = render_state.sceneContext.getInterpolatedAngle(model);
     dest.translation(x, y, z).rotate(angle, 0f, 0f, 1f);
+  }
+
+  @Override
+  public int getAnimation(ElementSceneContext<S> render_state) {
+    return render_state.model != null && render_state.sceneContext instanceof RenderState rs
+        ? rs.getModelAnimation(render_state.model)
+        : 0;
+  }
+
+  @Override
+  public float getAnimationTicks(ElementSceneContext<S> render_state) {
+    return render_state.model != null && render_state.sceneContext instanceof RenderState rs
+        ? rs.getModelAnimationTicks(render_state.model)
+        : 0f;
   }
 
   public static Color.Linear getTeamColor(Selectable<?> model) {

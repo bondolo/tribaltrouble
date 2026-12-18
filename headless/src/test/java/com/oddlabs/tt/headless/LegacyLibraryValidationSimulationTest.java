@@ -18,20 +18,34 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.opentest4j.TestAbortedException;
 
 /// Validates simulation execution parity against the legacy simulation baseline library.
 @NullMarked
 @Tag("integration")
 @Tag("release")
 @Execution(ExecutionMode.CONCURRENT)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 final class LegacyLibraryValidationSimulationTest {
+  static final int DEFAULT_MAX_FAILURES = 10;
+
+  private final AtomicInteger failureCount = new AtomicInteger(0);
+  private final int maxFailures =
+      parseMaxFailures(System.getProperty("maxFailures", System.getProperty("test.maxFailures")));
 
   record LegacyRunRecord(
       int lineNumber,
@@ -68,14 +82,46 @@ final class LegacyLibraryValidationSimulationTest {
   @MethodSource("provideLegacyRuns")
   @Execution(ExecutionMode.CONCURRENT)
   void validateLegacyRun(LegacyRunRecord record) {
-    LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
-    runAndAssert(runner, record);
+    executeWithFailureLimit(
+        failureCount,
+        maxFailures,
+        record,
+        cancelled -> new LegacyValidationMatchRunner().runCancellable(toMatchConfig(record), cancelled));
+  }
+
+  static int parseMaxFailures(@Nullable String raw) {
+    if (raw == null || raw.isBlank()) {
+      return DEFAULT_MAX_FAILURES;
+    }
+    return Integer.parseInt(raw.trim());
+  }
+
+  static void executeWithFailureLimit(
+      AtomicInteger failureCount,
+      int maxFailures,
+      LegacyRunRecord record,
+      Function<BooleanSupplier, Optional<HeadlessMatchResult>> runner) {
+    BooleanSupplier limitReached = () -> maxFailures > 0 && failureCount.get() >= maxFailures;
+    Assumptions.assumeTrue(!limitReached.getAsBoolean(), () -> "Skipped after reaching " + maxFailures + " failures");
+    try {
+      Optional<HeadlessMatchResult> result = runner.apply(limitReached);
+      if (result.isEmpty()) {
+        Assumptions.abort("Aborted in-flight run after reaching " + maxFailures + " failures");
+      }
+      assertResult(record, result.orElseThrow());
+    } catch (TestAbortedException e) {
+      throw e;
+    } catch (AssertionError | RuntimeException e) {
+      failureCount.incrementAndGet();
+      throw e;
+    }
   }
 
   static void runAndAssert(LegacyValidationMatchRunner runner, LegacyRunRecord record) {
-    HeadlessMatchConfig config = toMatchConfig(record);
-    HeadlessMatchResult result = runner.run(config);
+    assertResult(record, runner.run(toMatchConfig(record)));
+  }
 
+  static void assertResult(LegacyRunRecord record, HeadlessMatchResult result) {
     assertEquals(
         record.expectedWinningTeam(), result.winningTeam(), "Run " + record.runId() + " winning team mismatch");
     assertEquals(record.expectedFinishTick(), result.finalTick(), "Run " + record.runId() + " finish tick mismatch");

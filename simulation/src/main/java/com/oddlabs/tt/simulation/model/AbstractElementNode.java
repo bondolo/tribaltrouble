@@ -2,7 +2,6 @@ package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.global.AppConfig;
-import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.PlantLocation;
 import com.oddlabs.tt.simulation.landscape.SupplyPlacement;
@@ -10,7 +9,6 @@ import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.util.LinkedList;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 import org.jspecify.annotations.Nullable;
 
 /// Base class for spatial partition tree nodes in the world entity grid.
@@ -79,11 +77,12 @@ public abstract sealed class AbstractElementNode<T extends Element<T>> extends B
       World world,
       List<SupplyPlacement> ironPlacements,
       List<SupplyPlacement> rockPlacements,
-      List<PlantLocation>[] plants,
-      Terrain terrain) {
+      List<PlantLocation>[] plants) {
     buildRockSupplies(world, rockPlacements);
     buildIronSupplies(world, ironPlacements);
-    addPlants(world, plants, terrain);
+    if (AppConfig.LEGACY_DETERMINISTIC) {
+      consumeLegacyPlantRandom(world, plants);
+    }
   }
 
   private static void buildRockSupplies(World world, List<SupplyPlacement> placements) {
@@ -114,42 +113,21 @@ public abstract sealed class AbstractElementNode<T extends Element<T>> extends B
     });
   }
 
-  private static void addPlants(World world, List<PlantLocation>[] plants, Terrain terrain) {
-    int num_plants = 0;
-    for (int t = 0; t < plants.length; t++) {
-      num_plants += plants[t].size();
-      for (PlantLocation placement : plants[t]) {
-        float dir_x =
-            AppConfig.LEGACY_DETERMINISTIC ? world.getRandom().nextFloat() : ThreadLocalRandom.current().nextFloat();
-        float dir_y =
-            AppConfig.LEGACY_DETERMINISTIC ? world.getRandom().nextFloat() : ThreadLocalRandom.current().nextFloat();
-        float len_sqr = dir_x * dir_x + dir_y * dir_y;
-        if (len_sqr < .001) {
-          dir_x = 1f;
-          dir_y = 0f;
-        } else {
-          float inv_len = 1f / (float) Math.sqrt(len_sqr);
-          dir_x *= inv_len;
-          dir_y *= inv_len;
-        }
-        new Plants(world, placement.x(), placement.y(), dir_x, dir_y, terrain, t);
-      }
-      if (AppConfig.LEGACY_DETERMINISTIC) {
-        int sizeMultiplier =
-            switch (world.getHeightMap().getMetersPerWorld()) {
-              case 256 -> 1;
-              case 512 -> 4;
-              case 1024 -> 16;
-              default -> 1;
-            };
-        int maxPlantsPerType = sizeMultiplier * 64;
-        int dummySlots = maxPlantsPerType - plants[t].size();
-        for (int i = 0; i < dummySlots; i++) {
-          world.getRandom().nextFloat();
-          world.getRandom().nextFloat();
-        }
+  private static void consumeLegacyPlantRandom(World world, List<PlantLocation>[] plants) {
+    int sizeMultiplier =
+        switch (world.getHeightMap().getMetersPerWorld()) {
+          case 256 -> 1;
+          case 512 -> 4;
+          case 1024 -> 16;
+          default -> 1;
+        };
+    int maxPlantsPerType = sizeMultiplier * 64;
+    for (List<PlantLocation> typePlants : plants) {
+      int draws = Math.max(typePlants.size(), maxPlantsPerType);
+      for (int i = 0; i < draws; i++) {
+        world.getRandom().nextFloat();
+        world.getRandom().nextFloat();
       }
     }
-    IO.println("num_plants = " + num_plants);
   }
 }

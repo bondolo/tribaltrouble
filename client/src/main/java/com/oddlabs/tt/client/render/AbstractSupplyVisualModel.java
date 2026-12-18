@@ -1,7 +1,6 @@
 package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.engine.render.SpriteKey;
-import com.oddlabs.tt.simulation.model.RubberSupply;
 import com.oddlabs.tt.simulation.model.SupplyModel;
 import com.oddlabs.util.Color;
 import org.jspecify.annotations.Nullable;
@@ -49,14 +48,6 @@ abstract class AbstractSupplyVisualModel<S extends SupplyModel> extends Abstract
   }
 
   @Override
-  public ShadowProperties getShadowProperties() {
-    float ratio = supplyModel.getSupplyRatio();
-    float diameter = supplyModel instanceof RubberSupply ? 1.2f : 7.0f * ratio;
-    float opacity = spawning ? 0.0f : 0.5f * ratio;
-    return new ShadowProperties(diameter, opacity, 0.3f);
-  }
-
-  @Override
   public DecalProperties getDecalProperties() {
     return DecalProperties.NONE;
   }
@@ -100,10 +91,6 @@ abstract class AbstractSupplyVisualModel<S extends SupplyModel> extends Abstract
 
   @Override
   public void visit(RenderState rs) {
-    if (supplyModel instanceof RubberSupply rubber) {
-      rs.visitRubberSupply(rubber);
-    } else {
-      rs.visitSupplyModel(supplyModel);
-    }
+    rs.visitSupplyModel(supplyModel);
   }
 }

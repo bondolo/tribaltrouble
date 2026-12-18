@@ -121,8 +121,9 @@ public final class AttachedRenderState implements ModelState<Model> {
   @Override
   public int getAnimation() {
     assert accessory != null;
+    assert parentState != null;
 
-    return accessory.getAnimation();
+    return accessory.getAnimation(parentState);
   }
 
   @Override
@@ -130,6 +131,6 @@ public final class AttachedRenderState implements ModelState<Model> {
     assert accessory != null;
     assert parentState != null;
 
-    return accessory.getAnimationTicks(parentState.model);
+    return accessory.getAnimationTicks(parentState);
   }
 }

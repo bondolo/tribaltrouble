@@ -6,12 +6,14 @@ import static com.oddlabs.tt.simulation.model.Ability.THROW;
 import com.oddlabs.tt.audio.AudioImplementation;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.resource.AssetRegistry;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.RockSupply;
-import com.oddlabs.tt.simulation.model.SupplyModel;
+import com.oddlabs.tt.simulation.model.RubberSupply;
+import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.WeaponTier;
@@ -45,17 +47,23 @@ final class VisualModelFactory {
       case SonicBlast blast -> new SonicBlastVisualModel(blast, audio);
       case PoisonFog fog -> new PoisonFogVisualModel(fog, audio, assets.getPoisonTextures());
       case Stun stun -> new StunVisualModel(stun, audio, assets.getNoteTextures());
-      case IronSupply iron ->
-          new IronSupplyVisualModel(
-              iron,
-              audio,
-              assets.getRockFragmentSprite(iron.getFragmentIndex()),
-              assets.getIronFragmentSprite(iron.getFragmentIndex()),
-              assets::getSmokeTextures);
+      case IronSupply iron -> {
+        int fragmentIndex = EntityVisualMetrics.supplyFragmentIndex(iron);
+        yield new IronSupplyVisualModel(
+            iron,
+            audio,
+            assets.getRockFragmentSprite(fragmentIndex),
+            assets.getIronFragmentSprite(fragmentIndex),
+            assets::getSmokeTextures);
+      }
       case RockSupply rock ->
           new RockSupplyVisualModel(
-              rock, audio, assets.getRockFragmentSprite(rock.getFragmentIndex()), assets::getSmokeTextures);
-      case SupplyModel supply -> new GenericSupplyVisualModel(supply, assets.getSupplySprite(supply));
+              rock,
+              audio,
+              assets.getRockFragmentSprite(EntityVisualMetrics.supplyFragmentIndex(rock)),
+              assets::getSmokeTextures);
+      case RubberSupply rubber -> new RubberSupplyVisualModel(rubber, assets.getChickenSprite());
+      case SceneryModel scenery -> new SceneryVisualModel(scenery);
       case DirectedThrowingWeapon spear -> new DirectedThrowingWeaponVisualModel(spear, audio);
       case RotatingThrowingWeapon axe -> new RotatingThrowingWeaponVisualModel(axe, audio);
       default -> new DynamicVisualModel(model);

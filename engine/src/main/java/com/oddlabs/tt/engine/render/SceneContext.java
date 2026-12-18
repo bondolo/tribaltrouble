@@ -13,8 +13,19 @@ public interface SceneContext {
   /// Returns whether `model` is currently in a response state (e.g., selection animation).
   boolean isResponding(Model model);
 
-  /// Returns the sub-tick presentation interpolation factor in `[0, 1]`.
-  default float getInterpolationAlpha() {
-    return 1.0f;
+  default float getInterpolatedPositionX(Model model) {
+    return model.getPositionX();
+  }
+
+  default float getInterpolatedPositionY(Model model) {
+    return model.getPositionY();
+  }
+
+  default float getInterpolatedPositionZ(Model model) {
+    return model.getPositionZ();
+  }
+
+  default float getInterpolatedAngle(Model model) {
+    return (float) Math.atan2(model.getDirectionY(), model.getDirectionX());
   }
 }

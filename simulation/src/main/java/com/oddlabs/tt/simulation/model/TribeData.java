@@ -28,7 +28,6 @@ import java.util.EnumMap;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.stream.IntStream;
-import org.joml.Vector3f;
 
 /// Central model-side registry for game tribe statistics and template configs.
 public final class TribeData {
@@ -49,7 +48,6 @@ public final class TribeData {
   public static final int NATIVE_CHIEFTAIN_HIT_POINTS = 40;
 
   public static final float THROW_RANGE = 6f;
-  public static final float BUILDING_RING_PHYSICAL_THICKNESS = 0.2f;
   private static final int MAX_UNIT_RESOURCES = 1;
 
   private final EnumMap<Tribe, TribeInfo> tribeInfos;
@@ -79,54 +77,26 @@ public final class TribeData {
   private static BuildingTemplate createBuildingTemplate(
       BuildingType buildingType,
       TribeGeometry.BuildingBounds bounds,
-      float builtSelectionRadius,
-      float builtSelectionHeight,
-      float halfbuiltSelectionRadius,
-      float halfbuiltSelectionHeight,
-      float startSelectionRadius,
-      float startSelectionHeight,
-      float shadowDiameter,
       int placingSize,
-      float smokeRadius,
-      float smokeHeight,
-      int numFragments,
       int maxHitPoints,
       BuildingRoleFactory roleFactory,
       Set<Ability> abilities,
       float[] hitOffsetZ,
       float mountOffset,
-      float rallyX,
-      float rallyY,
-      float rallyZ,
-      float chimneyX,
-      float chimneyY,
-      float chimneyZ,
       String name) {
     assert hitOffsetZ.length == 3;
     return new BuildingTemplate(
         buildingType,
         placingSize,
-        smokeRadius,
-        smokeHeight,
-        numFragments,
-        shadowDiameter,
         bounds.built(),
-        builtSelectionRadius,
-        builtSelectionHeight,
         bounds.halfbuilt(),
-        halfbuiltSelectionRadius,
-        halfbuiltSelectionHeight,
         bounds.start(),
-        startSelectionRadius,
-        startSelectionHeight,
         maxHitPoints,
         roleFactory,
         abilities,
         hitOffsetZ,
         mountOffset,
         0f,
-        new Vector3f(rallyX, rallyY, rallyZ),
-        new Vector3f(chimneyX, chimneyY, chimneyZ),
         name);
   }
 
@@ -135,27 +105,11 @@ public final class TribeData {
         createBuildingTemplate(
             BuildingType.QUARTERS,
             TribeGeometry.VIKING_QUARTERS,
-            3.5f,
-            7f,
-            3.5f,
-            6f,
-            5f,
-            1f,
-            22f,
             QUARTERS_SIZE,
-            6f,
-            9f,
-            30,
             QUARTERS_HIT_POINTS,
             QuartersRole::new,
             Set.of(TARGET),
             new float[] {0f, 1f, 3f},
-            0f,
-            3.65f,
-            .25f,
-            8f,
-            0f,
-            0f,
             0f,
             i18n("quarters"));
 
@@ -163,61 +117,25 @@ public final class TribeData {
         createBuildingTemplate(
             BuildingType.ARMORY,
             TribeGeometry.VIKING_ARMORY,
-            3.5f,
-            7f,
-            3.5f,
-            6f,
-            5f,
-            1f,
-            22f,
             ARMORY_SIZE,
-            6f,
-            9f,
-            30,
             ARMORY_HIT_POINTS,
             ArmoryRole::new,
             Set.of(TARGET),
             new float[] {0f, 1f, 3f},
             0f,
-            0f,
-            2.25f,
-            10f,
-            .25f,
-            -2.8f,
-            13.1f,
             i18n("armory"));
 
     BuildingTemplate vikingTower =
         createBuildingTemplate(
             BuildingType.TOWER,
             TribeGeometry.VIKING_TOWER,
-            1.25f,
-            11f,
-            2f,
-            7f,
-            2.5f,
-            1f,
-            10f,
             TOWER_SIZE,
-            3f,
-            12f,
-            20,
             TOWER_HIT_POINTS,
             TowerRole::new,
             Set.of(ATTACK, TARGET),
             new float[] {0f, 2f, 7.5f},
             9.55f,
-            .85f,
-            .85f,
-            9.5f,
-            0f,
-            0f,
-            0f,
             i18n("tower"));
-
-    final float shadowDiameterWarrior = 1.9f;
-    final float shadowDiameterPeon = 1.6f;
-    final float shadowDiameterChieftain = 2.2f;
 
     TribeGeometry.UnitBounds warriorGeom = TribeGeometry.VIKING_WARRIOR;
     TribeGeometry.UnitBounds peonGeom = TribeGeometry.VIKING_PEON;
@@ -232,112 +150,72 @@ public final class TribeData {
 
     UnitTemplate vikingWarriorRock =
         new UnitTemplate(
-            .4f,
-            1.2f,
             Set.of(ATTACK, TARGET, THROW),
             4f,
             vikingWarriorRockWeapon,
             UnitType.WARRIOR_ROCK,
             warriorGeom.bounds(),
-            warriorGeom.animTypes(),
-            shadowDiameterWarrior,
             null,
-            .25f,
             new float[] {1.2f},
             .5f,
             i18n("rock_warrior"),
             1,
-            0f,
-            0f,
-            2f,
             3);
 
     UnitTemplate vikingWarriorIron =
         new UnitTemplate(
-            .4f,
-            1.2f,
             Set.of(ATTACK, TARGET, THROW),
             4f,
             vikingWarriorIronWeapon,
             UnitType.WARRIOR_IRON,
             warriorGeom.bounds(),
-            warriorGeom.animTypes(),
-            shadowDiameterWarrior,
             null,
-            .25f,
             new float[] {1.2f},
             .7f,
             i18n("iron_warrior"),
             1,
-            0f,
-            0f,
-            2f,
             5);
 
     UnitTemplate vikingWarriorRubber =
         new UnitTemplate(
-            .4f,
-            1.2f,
             Set.of(ATTACK, TARGET, THROW),
             4f,
             vikingWarriorRubberWeapon,
             UnitType.WARRIOR_RUBBER,
             warriorGeom.bounds(),
-            warriorGeom.animTypes(),
-            shadowDiameterWarrior,
             null,
-            .25f,
             new float[] {1.2f},
             .7f,
             i18n("chicken_warrior"),
             1,
-            0f,
-            0f,
-            2f,
             10);
 
     UnitTemplate vikingPeon =
         new UnitTemplate(
-            .4f,
-            1.1f,
             Set.of(BUILD, HARVEST, ATTACK, TARGET),
             5f,
             new InstantHitFactory(1 / 5f, 0f, 11f / 38f),
             UnitType.PEON,
             peonGeom.bounds(),
-            peonGeom.animTypes(),
-            shadowDiameterPeon,
             new UnitSupplyContainerFactory(MAX_UNIT_RESOURCES),
-            .25f,
             new float[] {.7f},
             0f,
             i18n("peon"),
             1,
-            .1f,
-            0f,
-            1.75f,
             1);
 
     UnitTemplate vikingChieftain =
         new UnitTemplate(
-            .4f,
-            1.4f,
             Set.of(ATTACK, TARGET, MAGIC),
             4f,
             new InstantHitFactory(3 / 4f, 0f, 75f / 119f),
             UnitType.CHIEFTAIN,
             chieftainGeom.bounds(),
-            chieftainGeom.animTypes(),
-            shadowDiameterChieftain,
             null,
-            .15f,
             new float[] {1.7f},
             0.5f,
             i18n("chieftain"),
             VIKING_CHIEFTAIN_HIT_POINTS,
-            -.07f,
-            .312f,
-            2.7f,
             40);
 
     EnumMap<MagicType, MagicFactory> vikingMagic = new EnumMap<>(MagicType.class);
@@ -364,27 +242,11 @@ public final class TribeData {
         createBuildingTemplate(
             BuildingType.QUARTERS,
             TribeGeometry.NATIVE_QUARTERS,
-            4f,
-            8f,
-            4f,
-            6f,
-            5f,
-            1f,
-            16f,
             QUARTERS_SIZE,
-            6f,
-            9f,
-            30,
             QUARTERS_HIT_POINTS,
             QuartersRole::new,
             Set.of(TARGET),
             new float[] {0f, 1f, 3f},
-            0f,
-            -1.15f,
-            -.77f,
-            11f,
-            0f,
-            0f,
             0f,
             i18n("quarters"));
 
@@ -392,61 +254,25 @@ public final class TribeData {
         createBuildingTemplate(
             BuildingType.ARMORY,
             TribeGeometry.NATIVE_ARMORY,
-            4f,
-            8f,
-            4f,
-            6f,
-            5f,
-            1f,
-            16f,
             ARMORY_SIZE,
-            6f,
-            9f,
-            30,
             ARMORY_HIT_POINTS,
             ArmoryRole::new,
             Set.of(TARGET),
             new float[] {0f, 1f, 3f},
             0f,
-            0f,
-            -.4f,
-            12f,
-            0f,
-            -1f,
-            11.5f,
             i18n("armory"));
 
     BuildingTemplate nativeTower =
         createBuildingTemplate(
             BuildingType.TOWER,
             TribeGeometry.NATIVE_TOWER,
-            1f,
-            14f,
-            1f,
-            14f,
-            1.5f,
-            2f,
-            5f,
             TOWER_SIZE,
-            3f,
-            12f,
-            20,
             TOWER_HIT_POINTS,
             TowerRole::new,
             Set.of(ATTACK, TARGET),
             new float[] {0f, 11.5f, 11.5f},
             13f,
-            .95f,
-            0f,
-            13f,
-            0f,
-            0f,
-            0f,
             i18n("tower"));
-
-    final float shadowDiameterWarrior = 1.9f;
-    final float shadowDiameterPeon = 1.6f;
-    final float shadowDiameterChieftain = 2.2f;
 
     TribeGeometry.UnitBounds warriorGeom = TribeGeometry.NATIVE_WARRIOR;
     TribeGeometry.UnitBounds peonGeom = TribeGeometry.NATIVE_PEON;
@@ -462,112 +288,72 @@ public final class TribeData {
 
     UnitTemplate nativeWarriorRock =
         new UnitTemplate(
-            .4f,
-            1.2f,
             Set.of(ATTACK, TARGET, THROW),
             4f,
             nativeWarriorRockWeapon,
             UnitType.WARRIOR_ROCK,
             warriorGeom.bounds(),
-            warriorGeom.animTypes(),
-            shadowDiameterWarrior,
             null,
-            .25f,
             new float[] {1.2f},
             .5f,
             i18n("rock_warrior"),
             1,
-            0f,
-            0f,
-            2f,
             3);
 
     UnitTemplate nativeWarriorIron =
         new UnitTemplate(
-            .4f,
-            1.2f,
             Set.of(ATTACK, TARGET, THROW),
             4f,
             nativeWarriorIronWeapon,
             UnitType.WARRIOR_IRON,
             warriorGeom.bounds(),
-            warriorGeom.animTypes(),
-            shadowDiameterWarrior,
             null,
-            .25f,
             new float[] {1.2f},
             .7f,
             i18n("iron_warrior"),
             1,
-            0f,
-            0f,
-            2f,
             5);
 
     UnitTemplate nativeWarriorRubber =
         new UnitTemplate(
-            .4f,
-            1.2f,
             Set.of(ATTACK, TARGET, THROW),
             4f,
             nativeWarriorRubberWeapon,
             UnitType.WARRIOR_RUBBER,
             warriorGeom.bounds(),
-            warriorGeom.animTypes(),
-            shadowDiameterWarrior,
             null,
-            .25f,
             new float[] {1.2f},
             .7f,
             i18n("chicken_warrior"),
             1,
-            0f,
-            0f,
-            2f,
             10);
 
     UnitTemplate nativePeon =
         new UnitTemplate(
-            .4f,
-            1.1f,
             Set.of(BUILD, HARVEST, ATTACK, TARGET),
             5f,
             new InstantHitFactory(1 / 5f, 0f, 51f / 83f),
             UnitType.PEON,
             peonGeom.bounds(),
-            peonGeom.animTypes(),
-            shadowDiameterPeon,
             new UnitSupplyContainerFactory(MAX_UNIT_RESOURCES),
-            .25f,
             new float[] {.7f},
             0f,
             i18n("peon"),
             1,
-            0f,
-            0f,
-            1.75f,
             1);
 
     UnitTemplate nativeChieftain =
         new UnitTemplate(
-            .4f,
-            1.4f,
             Set.of(ATTACK, TARGET, MAGIC),
             4f,
             new InstantHitFactory(3 / 4f, 0f, 75f / 129f),
             UnitType.CHIEFTAIN,
             chieftainGeom.bounds(),
-            chieftainGeom.animTypes(),
-            shadowDiameterChieftain,
             null,
-            .15f,
             new float[] {1.7f},
             0.5f,
             i18n("chieftain"),
             NATIVE_CHIEFTAIN_HIT_POINTS,
-            .878f,
-            .151f,
-            2.8f,
             40);
 
     EnumMap<MagicType, MagicFactory> nativeMagic = new EnumMap<>(MagicType.class);

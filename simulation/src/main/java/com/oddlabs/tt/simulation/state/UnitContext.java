@@ -40,11 +40,9 @@ public interface UnitContext {
 
   float nextRandomFloat();
 
-  void switchToIdleAnimation();
+  void setPose(Unit.Pose pose);
 
-  void switchToMovingAnimation();
-
-  void switchAnimation(float speed, Unit.Animation animation);
+  void startAction(Unit.Pose pose, float durationSeconds);
 
   void initWalkTarget(Target target, float range);
 
@@ -61,8 +59,6 @@ public interface UnitContext {
   @Nullable Movable getCurrentWalkBlocker();
 
   void aimAtTarget(Target target);
-
-  void setOffsetZ(float z);
 
   float getWeaponSecondsPerRelease(float animSpeed);
 

@@ -19,24 +19,24 @@ import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4f;
-import org.junit.jupiter.api.BeforeEach;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 final class TreePickerTest {
   private static final float CAMERA_Z = 50f;
   private static final float DEFAULT_NEAR = 1f;
   private static final float DEFAULT_FAR = 100f;
 
-  private World world;
+  private final World world = createWorld();
 
-  @BeforeEach
-  void setUp() {
+  private static World createWorld() {
     int gridSize = 64;
     Landscape landscape = FlatLandscape.create(gridSize);
     WorldParameters worldParams = new WorldParameters("1", 5, 20);
     List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
     Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
-    this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
+    return new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
   }
 
   private static CameraState createDownwardOrthoCamera(float centerX, float centerY, float halfExtent) {
@@ -103,7 +103,7 @@ final class TreePickerTest {
     TreeSupply pine = spawnTree(TreeType.PINE, 24, 24);
     BoundingBox modelBounds = world.getLandscapeResources().getTreeBounds(TreeType.PINE).bounds()[0];
     BoundingBox worldBounds = new BoundingBox();
-    worldBounds.setTransformedBounds(modelBounds, pine.getMatrix());
+    worldBounds.setTransformedBounds(modelBounds, TreeTransform.create(pine));
 
     float minZ = worldBounds.bmin_z;
     float maxZ = worldBounds.bmax_z;

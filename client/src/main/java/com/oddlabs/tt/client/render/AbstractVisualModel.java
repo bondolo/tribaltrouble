@@ -49,7 +49,7 @@ abstract class AbstractVisualModel implements VisualModel {
 
   /// Returns whether the primary model or visual effect represented directly by this visual model has expired.
   protected boolean isSelfExpired() {
-    return model.isDead();
+    return model.isDead() || !model.isRegistered();
   }
 
   @Override
@@ -99,8 +99,7 @@ abstract class AbstractVisualModel implements VisualModel {
 
   @Override
   public void visit(RenderState rs) {
-    float z_offset = rs.getVisuallyCorrectHeight(model.getPositionX(), model.getPositionY());
-    ElementSceneContext<Model> state = rs.getCachedState(rs.getDefaultModelVisitor(), model, z_offset);
+    ElementSceneContext<Model> state = rs.getCachedState(rs.getDefaultModelVisitor(), model);
     rs.visitAccessories(model, state);
   }
 }

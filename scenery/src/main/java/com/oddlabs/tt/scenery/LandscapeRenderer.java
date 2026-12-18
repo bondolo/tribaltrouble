@@ -71,7 +71,7 @@ public final class LandscapeRenderer implements SubSceneRenderer, Animated, Auto
     this.normalMap = world_info.maps().normal();
     this.detailMap = world_info.detail();
     this.detailNormalMap = world_info.detailNormal();
-    this.persistentShadowMap = new PersistentShadowMap(world);
+    this.persistentShadowMap = new PersistentShadowMap(world, world_info.landscape().plants());
 
     manager.registerAnimation(this);
   }

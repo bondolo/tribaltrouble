@@ -34,6 +34,11 @@ public final class EmitterAttachedAccessory implements EmitterAccessory {
   }
 
   @Override
+  public boolean isExpired() {
+    return emitter.isFinished();
+  }
+
+  @Override
   public void getRelativeTransform(Matrix4f dest, Model parent) {
     dest.translate(relativeOffset);
   }

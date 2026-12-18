@@ -63,10 +63,10 @@ public final class Harvesting implements UnitState {
 
   /// Reusable 1-second harvesting swing cycle striking a supply node at the weapon release point.
   private static final class HarvestCyclePhase {
-    private static final float SECONDS_PER_ANIMATION_CYCLE = 1f;
+    private static final float SECONDS_PER_CYCLE = 1f;
 
     private @Nullable Supply supply;
-    private float animTime;
+    private float cycleTime;
     private boolean sound;
 
     void reset() {
@@ -76,16 +76,16 @@ public final class Harvesting implements UnitState {
     void start(Supply supply, UnitContext context) {
       this.supply = supply;
       context.aimAtTarget(supply);
-      restartAnimation(context);
+      restartCycle(context);
     }
 
     boolean isActive() {
       return supply != null;
     }
 
-    private void restartAnimation(UnitContext context) {
-      context.switchAnimation(1f / SECONDS_PER_ANIMATION_CYCLE, Unit.Animation.THROWING);
-      animTime = 0f;
+    private void restartCycle(UnitContext context) {
+      context.startAction(Unit.Pose.ACTING, SECONDS_PER_CYCLE);
+      cycleTime = 0f;
       sound = false;
     }
 
@@ -94,13 +94,13 @@ public final class Harvesting implements UnitState {
       if (activeSupply == null) {
         return TickResult.DONE;
       }
-      animTime += dt;
-      if (animTime > context.getWeaponSecondsPerRelease(1f / SECONDS_PER_ANIMATION_CYCLE) && !sound) {
+      cycleTime += dt;
+      if (cycleTime > context.getWeaponSecondsPerRelease(1f / SECONDS_PER_CYCLE) && !sound) {
         sound = true;
         context.onHarvestSwing(activeSupply);
       }
-      if (animTime > SECONDS_PER_ANIMATION_CYCLE) {
-        restartAnimation(context);
+      if (cycleTime > SECONDS_PER_CYCLE) {
+        restartCycle(context);
         if (context.isSupplyFull() || activeSupply.isEmpty()) {
           return TickResult.DONE;
         }

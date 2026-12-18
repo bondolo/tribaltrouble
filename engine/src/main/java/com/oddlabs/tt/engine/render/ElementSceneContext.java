@@ -11,7 +11,6 @@ public final class ElementSceneContext<M extends Model> implements ModelState<M>
   public final SceneContext sceneContext;
   public @Nullable ModelVisitor<M> visitor;
   public @Nullable M model;
-  public float f;
   private Color.Linear color = Color.Linear.WHITE;
 
   public ElementSceneContext(SceneContext sceneContext) {
@@ -44,12 +43,12 @@ public final class ElementSceneContext<M extends Model> implements ModelState<M>
 
   @Override
   public int getAnimation() {
-    return model.getAnimation();
+    return visitor.getAnimation(this);
   }
 
   @Override
   public float getAnimationTicks() {
-    return model.getAnimationTicks();
+    return visitor.getAnimationTicks(this);
   }
 
   @Override
@@ -77,13 +76,6 @@ public final class ElementSceneContext<M extends Model> implements ModelState<M>
     return visitor.getNoDetailSize(this);
   }
 
-  public void setup(ModelVisitor<M> visitor, M model, float f) {
-    this.visitor = visitor;
-    this.model = model;
-    this.f = f;
-    resetColor();
-  }
-
   public void setup(ModelVisitor<M> visitor, M model) {
     this.visitor = visitor;
     this.model = model;
@@ -109,7 +101,12 @@ public final class ElementSceneContext<M extends Model> implements ModelState<M>
   }
 
   @Override
-  public float getInterpolationAlpha() {
-    return sceneContext.getInterpolationAlpha();
+  public float getInterpolatedPositionX() {
+    return model != null ? sceneContext.getInterpolatedPositionX(model) : 0f;
+  }
+
+  @Override
+  public float getInterpolatedPositionY() {
+    return model != null ? sceneContext.getInterpolatedPositionY(model) : 0f;
   }
 }

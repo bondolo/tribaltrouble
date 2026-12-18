@@ -9,9 +9,6 @@ import org.jspecify.annotations.Nullable;
 interface SupplyVisualModel extends VisualModel {
   SpriteKey getSpriteKey();
 
-  /// Properties defining the drop shadow for a supply model.
-  record ShadowProperties(float diameter, float opacity, float verticalCenter) {}
-
   /// Properties defining the ground crack decal for a spawning supply model.
   record DecalProperties(Color.@Nullable Linear color, float opacity, float diameter, float pattern) {
     static final DecalProperties NONE = new DecalProperties(null, 0.0f, 0.0f, 0.0f);
@@ -25,8 +22,6 @@ interface SupplyVisualModel extends VisualModel {
   float getRotation();
 
   Color.@Nullable Linear getSpawnColorTint();
-
-  ShadowProperties getShadowProperties();
 
   DecalProperties getDecalProperties();
 

@@ -64,7 +64,7 @@ public sealed interface UnitState
   }
 
   /// Outcome of a single simulation tick on the active state.
-  record TickResult(StepStatus status, @Nullable UnitState nextState, boolean idleAnimationAfterDecide) {
+  record TickResult(StepStatus status, @Nullable UnitState nextState, boolean idlePoseAfterDecide) {
     public static final TickResult UNINTERRUPTIBLE = new TickResult(StepStatus.UNINTERRUPTIBLE, null, false);
 
     public static final TickResult INTERRUPTIBLE = new TickResult(StepStatus.INTERRUPTIBLE, null, false);
@@ -95,7 +95,7 @@ public sealed interface UnitState
       return of(StepStatus.INTERRUPTIBLE, nextState);
     }
 
-    public static TickResult interruptibleWithPostIdleAnimation(UnitState nextState) {
+    public static TickResult interruptibleWithPostIdlePose(UnitState nextState) {
       return new TickResult(StepStatus.INTERRUPTIBLE, nextState, true);
     }
   }

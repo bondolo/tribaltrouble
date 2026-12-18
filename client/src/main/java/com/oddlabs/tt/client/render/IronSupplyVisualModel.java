@@ -106,14 +106,6 @@ final class IronSupplyVisualModel extends AbstractSupplyVisualModel<IronSupply> 
   }
 
   @Override
-  public ShadowProperties getShadowProperties() {
-    float ratio = ironSupply.getSupplyRatio();
-    float diameter = 7.0f * ratio;
-    float opacity = isSpawning() ? 0.0f : 0.5f * ratio;
-    return new ShadowProperties(diameter, opacity, 0.3f);
-  }
-
-  @Override
   public DecalProperties getDecalProperties() {
     if (!isSpawning()) {
       return DecalProperties.NONE;

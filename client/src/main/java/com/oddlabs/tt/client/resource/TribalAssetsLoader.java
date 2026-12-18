@@ -9,6 +9,7 @@ import com.oddlabs.tt.engine.procedural.GeneratorLightning;
 import com.oddlabs.tt.engine.procedural.GeneratorPoison;
 import com.oddlabs.tt.engine.procedural.GeneratorSmoke;
 import com.oddlabs.tt.engine.render.DecalRenderer;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.RenderConfig;
 import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.ShadowListKey;
@@ -20,7 +21,6 @@ import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.tt.engine.resource.TextureFile;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.SupplyType;
-import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.WeaponTier;
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ public final class TribalAssetsLoader {
       float no_detail_size) {
     final float ring_mid = 0.445f;
     final float fadeout = 0.002f;
-    final float ring_thickness = TribeData.BUILDING_RING_PHYSICAL_THICKNESS / shadow_diameter;
+    final float ring_thickness = EntityVisualMetrics.BUILDING_RING_PHYSICAL_THICKNESS / shadow_diameter;
     Supplier<Texture[]> building_shadow_desc =
         new GeneratorHalos(
             DecalRenderer.HALO_LUT_RESOLUTION,
@@ -139,7 +139,7 @@ public final class TribalAssetsLoader {
             "/geometry/vikings/quarters.binsprite",
             "/geometry/vikings/quarters_halfbuilt.binsprite",
             "/geometry/vikings/quarters_start.binsprite",
-            22f,
+            EntityVisualMetrics.building(Tribe.VIKINGS, BuildingType.QUARTERS).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
 
@@ -150,7 +150,7 @@ public final class TribalAssetsLoader {
             "/geometry/vikings/armory.binsprite",
             "/geometry/vikings/armory_halfbuilt.binsprite",
             "/geometry/vikings/armory_start.binsprite",
-            22f,
+            EntityVisualMetrics.building(Tribe.VIKINGS, BuildingType.ARMORY).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
 
@@ -161,7 +161,7 @@ public final class TribalAssetsLoader {
             "/geometry/vikings/tower.binsprite",
             "/geometry/vikings/tower_halfbuilt.binsprite",
             "/geometry/vikings/tower_start.binsprite",
-            10f,
+            EntityVisualMetrics.building(Tribe.VIKINGS, BuildingType.TOWER).shadowDiameter(),
             2.5f));
     ProgressListener.progress(1f / num_progress);
 
@@ -173,7 +173,7 @@ public final class TribalAssetsLoader {
             "/geometry/natives/quarters.binsprite",
             "/geometry/natives/quarters_halfbuilt.binsprite",
             "/geometry/natives/quarters_start.binsprite",
-            16f,
+            EntityVisualMetrics.building(Tribe.NATIVES, BuildingType.QUARTERS).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
 
@@ -184,7 +184,7 @@ public final class TribalAssetsLoader {
             "/geometry/natives/armory.binsprite",
             "/geometry/natives/armory_halfbuilt.binsprite",
             "/geometry/natives/armory_start.binsprite",
-            16f,
+            EntityVisualMetrics.building(Tribe.NATIVES, BuildingType.ARMORY).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
 
@@ -195,7 +195,7 @@ public final class TribalAssetsLoader {
             "/geometry/natives/tower.binsprite",
             "/geometry/natives/tower_halfbuilt.binsprite",
             "/geometry/natives/tower_start.binsprite",
-            5f,
+            EntityVisualMetrics.building(Tribe.NATIVES, BuildingType.TOWER).shadowDiameter(),
             2.5f));
     ProgressListener.progress(1f / num_progress);
     ProgressListener.progress(1f / num_progress);

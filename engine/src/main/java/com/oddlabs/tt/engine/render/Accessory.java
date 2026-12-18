@@ -23,8 +23,13 @@ public sealed interface Accessory extends AutoCloseable permits StaticAccessory,
     return 0;
   }
 
-  default float getAnimationTicks(Model parent) {
-    return parent.getAnimationTicks();
+  /// {@return animation index for the attached state relative to its parent state.}
+  default int getAnimation(ModelState<?> parentState) {
+    return getAnimation();
+  }
+
+  default float getAnimationTicks(ModelState<?> parentState) {
+    return parentState.getAnimationTicks();
   }
 
   /// {@return whether this accessory should inherit and output the parent's team color in stencil masks.}

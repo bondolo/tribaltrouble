@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.render.SelectableShadowRenderer;
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.TextureKey;
@@ -24,7 +24,6 @@ import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.IronSupply;
-import com.oddlabs.tt.simulation.model.Plants;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.RubberGroup;
@@ -49,7 +48,7 @@ final class AssetRegistryTest {
   private final AtomicInteger nextKeyId = new AtomicInteger(1);
 
   private SpriteKey newSpriteKey() {
-    return new SpriteKey(nextKeyId.getAndIncrement(), new BoundingBox[0], new AnimationInfo.AnimationType[0]);
+    return new SpriteKey(nextKeyId.getAndIncrement(), new BoundingBox[0]);
   }
 
   private TextureKey newTextureKey() {
@@ -146,10 +145,9 @@ final class AssetRegistryTest {
 
     World world = createTestWorld();
     Player player = world.getPlayers().getFirst();
-    Plants plants = new Plants(world, 4f, 4f, 1f, 0f, Terrain.VIKING, 1);
-    assertSame(landscape.plantSprites().get(Terrain.VIKING).get(1), registry.getScenerySprite(plants));
     RockSupply rock = new RockSupply(world, 5, 5, 10f, 10f, false);
-    assertSame(registry.getRockFragmentSprite(rock.getFragmentIndex()), registry.getSupplySprite(rock));
+    assertSame(
+        registry.getRockFragmentSprite(EntityVisualMetrics.supplyFragmentIndex(rock)), registry.getSupplySprite(rock));
 
     assertThrows(IllegalStateException.class, () -> registry.getUnitSprite(Tribe.VIKINGS, UnitType.PEON));
     assertThrows(IllegalStateException.class, () -> registry.getBuildingVisuals(Tribe.NATIVES, BuildingType.TOWER));
@@ -218,23 +216,23 @@ final class AssetRegistryTest {
     RockSupply rock = new RockSupply(world, 5, 5, 10f, 10f, false);
     IronSupply iron = new IronSupply(world, 6, 6, 12f, 12f, false);
     RubberSupply rubber = new RubberSupply(world, 4, 4, 8f, 8f, new RubberGroup(world), 6f, 6f);
-    assertSame(registry.getRockFragmentSprite(rock.getFragmentIndex()), registry.getSupplySprite(rock));
-    assertSame(registry.getIronFragmentSprite(iron.getFragmentIndex()), registry.getSupplySprite(iron));
+    assertSame(
+        registry.getRockFragmentSprite(EntityVisualMetrics.supplyFragmentIndex(rock)), registry.getSupplySprite(rock));
+    assertSame(
+        registry.getIronFragmentSprite(EntityVisualMetrics.supplyFragmentIndex(iron)), registry.getSupplySprite(iron));
     assertSame(landscape.chickenSprite(), registry.getSupplySprite(rubber));
 
     BoundingBox[] bounds = new BoundingBox[] {new BoundingBox()};
-    StatueScenery statue = new StatueScenery(world, 8f, 8f, 1f, 0f, 1, bounds, 2f, false, "statue");
+    StatueScenery statue = new StatueScenery(world, 8f, 8f, 1f, 0f, 1, bounds, false, "statue");
     CaptiveScenery captive =
-        new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, 0f, false, null, 0, 1f, 0f);
-    GodScenery god = new GodScenery(world, 8f, 8f, 1f, 0f, Tribe.VIKINGS, bounds, 0f, false, null, 0, 1f, 0f);
+        new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, false, null);
+    GodScenery god = new GodScenery(world, 8f, 8f, 1f, 0f, Tribe.VIKINGS, bounds, false, null);
     RallyPointScenery rally = new RallyPointScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, bounds);
-    Plants plants = new Plants(world, 8f, 8f, 1f, 0f, Terrain.NATIVE, 0);
 
     assertSame(game.treasures().get(1), registry.getScenerySprite(statue));
     assertSame(game.tribes().get(Tribe.NATIVES).units().get(UnitType.PEON), registry.getScenerySprite(captive));
     assertSame(game.tribes().get(Tribe.VIKINGS).units().get(UnitType.CHIEFTAIN), registry.getScenerySprite(god));
     assertSame(game.tribes().get(Tribe.NATIVES).rallyPoint(), registry.getScenerySprite(rally));
-    assertSame(landscape.plantSprites().get(Terrain.NATIVE).get(0), registry.getScenerySprite(plants));
 
     TextureKey[] smokeCopy = registry.getSmokeTextures();
     TextureKey originalSmoke = smokeCopy[0];

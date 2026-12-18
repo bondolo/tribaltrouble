@@ -158,6 +158,7 @@ final class BuildingDamagedAccessory implements EmitterAccessory {
         AudioRegistry.BUILDING_COLLAPSE);
     final Terrain terrain = building.getOwner().getWorld().getTerrainType();
     final Color.Linear dustColor = TerrainDustColors.forTerrain(terrain).desaturate(0.5f);
+    var metrics = EntityVisualMetrics.building(building);
 
     ColorSpectrum spectrumCallback =
         (spectrum, baseColor) -> {
@@ -186,8 +187,8 @@ final class BuildingDamagedAccessory implements EmitterAccessory {
             new Vector3f(building.getPositionX(), building.getPositionY(), building.getPositionZ()),
             0f,
             0f,
-            building.getTemplate().getSmokeRadius(),
-            building.getTemplate().getSmokeHeight(),
+            metrics.smokeRadius(),
+            metrics.smokeHeight(),
             1f,
             1f,
             120,
@@ -216,12 +217,12 @@ final class BuildingDamagedAccessory implements EmitterAccessory {
               building.getOwner().getWorld(),
               new Vector3f(building.getPositionX(), building.getPositionY(), building.getPositionZ()),
               0f,
-              building.getTemplate().getSmokeRadius(),
-              building.getTemplate().getSmokeHeight(),
+              metrics.smokeRadius(),
+              metrics.smokeHeight(),
               0.5f,
               (float) Math.PI,
-              building.getTemplate().getNumFragments(),
-              building.getTemplate().getNumFragments(),
+              metrics.numFragments(),
+              metrics.numFragments(),
               new Vector3f(0f, 0f, 5f),
               new Vector3f(0f, 0f, -25f),
               Color.Linear.WHITE.alpha(energy * fade_speed),

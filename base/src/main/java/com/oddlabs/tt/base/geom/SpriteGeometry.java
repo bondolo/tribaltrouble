@@ -4,14 +4,13 @@ import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.geometry.SpriteInfo;
 import com.oddlabs.util.Utils;
 import java.net.URL;
-import java.util.Arrays;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 /// Pure CPU geometry representation loaded from binary sprite files.
-public record SpriteGeometry(BoundingBox[] bounds, AnimationInfo.AnimationType[] animTypes) implements BoundsProvider {
+public record SpriteGeometry(BoundingBox[] bounds) implements BoundsProvider {
   public static SpriteGeometry load(String location) {
     URL url =
         Objects.requireNonNull(
@@ -27,16 +26,13 @@ public record SpriteGeometry(BoundingBox[] bounds, AnimationInfo.AnimationType[]
 
     BoundingBox[] bounds = Stream.generate(BoundingBox::new).limit(animationInfos.length).toArray(BoundingBox[]::new);
 
-    AnimationInfo.AnimationType[] typeArray =
-        Arrays.stream(animationInfos).map(AnimationInfo::getType).toArray(AnimationInfo.AnimationType[]::new);
-
     calculateBounds(spriteInfo, animationInfos, bounds);
 
     for (BoundingBox bound : bounds) {
       bound.maximizeXYPlane();
     }
 
-    return new SpriteGeometry(bounds, typeArray);
+    return new SpriteGeometry(bounds);
   }
 
   private static void calculateBounds(SpriteInfo spriteInfo, AnimationInfo[] animations, BoundingBox[] boundingBoxes) {

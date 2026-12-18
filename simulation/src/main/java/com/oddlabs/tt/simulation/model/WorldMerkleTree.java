@@ -207,8 +207,6 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
       @Nullable String primaryController,
       @Nullable String currentController,
       @Nullable String currentBehaviour,
-      int animation,
-      float animTime,
       @Nullable SupplyType supplyType,
       int supplyCount,
       float magicProgress0,
@@ -522,8 +520,6 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
     String primaryController = dead ? null : stateName(unit.getStateMachine().getPrimaryOrderState());
     String currentController = stateName(unit.getCurrentState());
     String currentBehaviour = unit.isMoving() ? "WalkingPhase" : stateName(unit.getCurrentState());
-    int animation = unit.getAnimation();
-    float animTime = unit.getAnimationTicks();
 
     UnitSupplyContainer supplyContainer = unit.getSupplyContainer();
     SupplyType supplyType = supplyContainer != null ? supplyContainer.getSupplyType().orElse(null) : null;
@@ -560,8 +556,6 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
     hasher.putEnum(activity);
     hasher.putBoolean(shouldDecide);
     hasher.putString(lastBehaviourState);
-    hasher.putInt(animation);
-    hasher.putFloat(animTime);
     hasher.putEnum(supplyType);
     hasher.putInt(supplyCount);
     hasher.putFloat(magicProgress0);
@@ -590,8 +584,6 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
         primaryController,
         currentController,
         currentBehaviour,
-        animation,
-        animTime,
         supplyType,
         supplyCount,
         magicProgress0,
@@ -904,8 +896,6 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
     diffValue(diffs, prefix, "primaryController", eh, ah, exp.primaryController(), act.primaryController());
     diffValue(diffs, prefix, "currentController", eh, ah, exp.currentController(), act.currentController());
     diffValue(diffs, prefix, "currentBehaviour", eh, ah, exp.currentBehaviour(), act.currentBehaviour());
-    diffInt(diffs, prefix, "animation", eh, ah, exp.animation(), act.animation());
-    diffFloat(diffs, prefix, "animTime", eh, ah, exp.animTime(), act.animTime());
     diffValue(diffs, prefix, "supplyType", eh, ah, exp.supplyType(), act.supplyType());
     diffInt(diffs, prefix, "supplyCount", eh, ah, exp.supplyCount(), act.supplyCount());
     diffFloat(diffs, prefix, "magicProgress0", eh, ah, exp.magicProgress0(), act.magicProgress0());

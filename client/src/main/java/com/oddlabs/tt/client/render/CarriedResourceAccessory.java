@@ -34,11 +34,19 @@ final class CarriedResourceAccessory implements StaticAccessory {
 
   @Override
   public boolean isVisible(Model parent, CameraState camera) {
+    if (!unit.isRegistered()) {
+      return false;
+    }
     UnitSupplyContainer supply_container = unit.getSupplyContainer();
     return unit.hasAbility(BUILD)
         && supply_container != null
         && supply_container.getSupplyType().isPresent()
         && supply_container.getNumSupplies() > 0;
+  }
+
+  @Override
+  public boolean isExpired() {
+    return !unit.isRegistered();
   }
 
   @Override
@@ -48,7 +56,7 @@ final class CarriedResourceAccessory implements StaticAccessory {
   }
 
   @Override
-  public int getAnimation() {
-    return unit.getAnimation();
+  public int getAnimation(ModelState<?> parentState) {
+    return parentState.getAnimation();
   }
 }

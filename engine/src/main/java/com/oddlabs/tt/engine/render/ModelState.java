@@ -66,7 +66,13 @@ public interface ModelState<M extends Model> {
     return null;
   }
 
-  default float getInterpolationAlpha() {
-    return 1.0f;
+  default float getInterpolatedPositionX() {
+    M model = getModel();
+    return model != null ? model.getPositionX() : 0f;
+  }
+
+  default float getInterpolatedPositionY() {
+    M model = getModel();
+    return model != null ? model.getPositionY() : 0f;
   }
 }

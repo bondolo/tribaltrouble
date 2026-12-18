@@ -1,5 +1,7 @@
 package com.oddlabs.tt.simulation.state;
 
+import com.oddlabs.tt.simulation.model.Unit;
+
 /// Temporary incapacitation state that freezes the unit and resumes `fallbackState` upon expiry.
 public final class Stunned implements UnitState {
   private float time;
@@ -34,7 +36,7 @@ public final class Stunned implements UnitState {
 
   @Override
   public TickResult tick(float dt, UnitContext context) {
-    context.switchToIdleAnimation();
+    context.setPose(Unit.Pose.IDLE);
     return !shouldSleep(dt) ? TickResult.DONE : TickResult.UNINTERRUPTIBLE;
   }
 

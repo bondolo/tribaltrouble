@@ -7,7 +7,7 @@ import com.oddlabs.tt.simulation.landscape.TreeSupply;
 import com.oddlabs.tt.simulation.landscape.World;
 import java.util.List;
 import org.joml.FrustumIntersection;
-import org.joml.Matrix4fc;
+import org.joml.Matrix4f;
 
 /// Traverses the world tree spatial hierarchy to collect pickable trees inside a picking frustum.
 final class TreePicker {
@@ -18,6 +18,7 @@ final class TreePicker {
   static void pick(World world, CameraState camera, List<TreeSupply> results) {
     FrustumIntersection frustum = camera.getFrustum();
     LandscapeBoundsProvider boundsProvider = world.getLandscapeResources();
+    Matrix4f scratch = new Matrix4f();
     TreeTraversal.visit(
         world.getTreeRoot(),
         camera,
@@ -26,14 +27,14 @@ final class TreePicker {
             return;
           }
           BoundingBox modelBounds = boundsProvider.getTreeBounds(tree.getTreeType()).bounds()[0];
-          if (fullyInside || inFrustum(tree, modelBounds, frustum)) {
+          if (fullyInside || inFrustum(tree, modelBounds, frustum, scratch)) {
             results.add(tree);
           }
         });
   }
 
-  private static boolean inFrustum(TreeSupply tree, BoundingBox source, FrustumIntersection frustum) {
-    Matrix4fc matrix = tree.getMatrix();
+  private static boolean inFrustum(TreeSupply tree, BoundingBox source, FrustumIntersection frustum, Matrix4f matrix) {
+    TreeTransform.compute(tree, matrix);
     float minZ = matrix.m32();
     float maxZ = minZ;
     float m02 = matrix.m02();

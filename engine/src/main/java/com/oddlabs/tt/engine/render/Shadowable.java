@@ -1,4 +1,4 @@
-package com.oddlabs.tt.simulation.model;
+package com.oddlabs.tt.engine.render;
 
 import com.oddlabs.util.Color;
 
@@ -28,16 +28,4 @@ public interface Shadowable {
   float getPositionX();
 
   float getPositionY();
-
-  default float getInterpolatedPositionX(float alpha) {
-    return getPositionX();
-  }
-
-  default float getInterpolatedPositionY(float alpha) {
-    return getPositionY();
-  }
-
-  default boolean isDead() {
-    return false;
-  }
 }

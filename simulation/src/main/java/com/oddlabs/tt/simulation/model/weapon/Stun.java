@@ -82,7 +82,6 @@ public final class Stun extends Model implements Magic {
       owner.getWorld().getAnimationManagerGameTime().removeAnimation(legacyStunEmitter);
     }
     owner.getWorld().getAnimationManagerGameTime().removeAnimation(this);
-    owner.getWorld().getNotificationListener().onModelRemoved(this);
   }
 
   @Override

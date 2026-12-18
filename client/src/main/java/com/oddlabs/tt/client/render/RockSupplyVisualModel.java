@@ -78,23 +78,6 @@ final class RockSupplyVisualModel extends AbstractSupplyVisualModel<RockSupply> 
   }
 
   @Override
-  public ShadowProperties getShadowProperties() {
-    float ratio = rockSupply.getSupplyRatio();
-    float diameter = 7.0f * ratio;
-    float opacity = 0.5f * ratio;
-    if (isSpawning()) {
-      float progress = getSpawnProgress();
-      if (progress < 0.7f) {
-        opacity = 0.0f;
-      } else {
-        float coolProgress = (progress - 0.7f) / 0.3f;
-        opacity = 0.5f * ratio * coolProgress;
-      }
-    }
-    return new ShadowProperties(diameter, opacity, 0.3f);
-  }
-
-  @Override
   public DecalProperties getDecalProperties() {
     if (!isSpawning()) {
       return DecalProperties.NONE;

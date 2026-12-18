@@ -1,8 +1,10 @@
 package com.oddlabs.tt.scenery;
 
+import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.Texture;
 import com.oddlabs.tt.engine.render.state.SceneLighting;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup;
+import com.oddlabs.tt.simulation.landscape.PlantLocation;
 import com.oddlabs.tt.simulation.landscape.TreeGroup;
 import com.oddlabs.tt.simulation.landscape.TreeLeaf;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
@@ -12,9 +14,10 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.ElementNode;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.Plants;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.SceneryModel;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
@@ -38,11 +41,13 @@ final class PersistentShadowMap implements AutoCloseable {
   private final float[] pixels = new float[RESOLUTION * RESOLUTION * CHANNELS];
   private final Texture texture;
   private final World world;
+  private final PlantLocation[] plants;
   private final float metersToTexels;
   private final float texelsToMeters;
 
-  PersistentShadowMap(World world) {
+  PersistentShadowMap(World world, List<PlantLocation>[] plants) {
     this.world = world;
+    this.plants = Arrays.stream(plants).flatMap(List::stream).toArray(PlantLocation[]::new);
     float metersPerWorld = (float) world.getHeightMap().getMetersPerWorld();
     this.metersToTexels = RESOLUTION / metersPerWorld;
     this.texelsToMeters = metersPerWorld / RESOLUTION;
@@ -78,6 +83,9 @@ final class PersistentShadowMap implements AutoCloseable {
           }
         });
     forEachElement(world.getElementRoot(), this::stampStaticModel);
+    for (PlantLocation plant : plants) {
+      stampPlant(plant, 0, RESOLUTION - 1, 0, RESOLUTION - 1);
+    }
   }
 
   void onTreeFelled(TreeSupply tree) {
@@ -241,8 +249,28 @@ final class PersistentShadowMap implements AutoCloseable {
             stampStaticModel(neighbor, minPx, maxPx, minPy, maxPy);
           }
         });
+    for (PlantLocation plant : plants) {
+      float px = plant.x();
+      float py = plant.y();
+      if (px >= searchMinX && px <= searchMaxX && py >= searchMinY && py <= searchMaxY) {
+        stampPlant(plant, minPx, maxPx, minPy, maxPy);
+      }
+    }
 
     uploadRegion(new PixelBounds(minPx, maxPx, minPy, maxPy));
+  }
+
+  private void stampPlant(PlantLocation plant, int clipMinPx, int clipMaxPx, int clipMinPy, int clipMaxPy) {
+    stampStaticShadow(
+        plant.x(),
+        plant.y(),
+        PLANT_SHADOW_DIAMETER,
+        PLANT_SHADOW_OPACITY,
+        0.0f,
+        clipMinPx,
+        clipMaxPx,
+        clipMinPy,
+        clipMaxPy);
   }
 
   private @Nullable PixelBounds stampStaticModel(Model model) {
@@ -284,33 +312,22 @@ final class PersistentShadowMap implements AutoCloseable {
             clipMaxPy);
       }
     } else if (model instanceof Building building) {
-      float opacity = building.getShadowOpacity();
-      float diameter = building.getShadowDiameter();
+      float opacity = EntityVisualMetrics.shadowOpacity(building);
+      float diameter = EntityVisualMetrics.shadowDiameter(building);
       if (opacity > 0.001f && diameter > 0.001f) {
         return stampStaticShadow(
             building.getPositionX(),
             building.getPositionY(),
             diameter,
             opacity,
-            building.getShadowVerticalCenter(),
+            EntityVisualMetrics.shadowVerticalCenter(building),
             clipMinPx,
             clipMaxPx,
             clipMinPy,
             clipMaxPy);
       }
-    } else if (model instanceof Plants plants) {
-      return stampStaticShadow(
-          plants.getPositionX(),
-          plants.getPositionY(),
-          PLANT_SHADOW_DIAMETER,
-          PLANT_SHADOW_OPACITY,
-          0.0f,
-          clipMinPx,
-          clipMaxPx,
-          clipMinPy,
-          clipMaxPy);
     } else if (model instanceof SceneryModel scenery) {
-      float diameter = scenery.getShadowDiameter();
+      float diameter = EntityVisualMetrics.shadowDiameter(scenery);
       if (diameter > 0.001f) {
         return stampStaticShadow(
             scenery.getPositionX(),
@@ -398,10 +415,10 @@ final class PersistentShadowMap implements AutoCloseable {
   }
 
   private TreeShadowInfo getShadowInfo(TreeSupply tree, float margin) {
-    AbstractTreeGroup.TreeType type = tree.getTreeType();
-    float diameter = getShadowDiameter(type);
-    float opacity = getShadowOpacity(type);
-    float verticalCenter = getShadowVerticalCenter(type);
+    EntityVisualMetrics.TreeMetrics metrics = EntityVisualMetrics.tree(tree.getTreeType());
+    float diameter = metrics.shadowDiameter();
+    float opacity = metrics.shadowOpacity();
+    float verticalCenter = metrics.shadowVerticalCenter();
     float radius = 0.5f * diameter;
 
     float offsetScale = 0.5625f * verticalCenter * diameter;
@@ -471,33 +488,6 @@ final class PersistentShadowMap implements AutoCloseable {
     }
   }
 
-  private static float getShadowDiameter(AbstractTreeGroup.TreeType type) {
-    return switch (type) {
-      case JUNGLE -> 16.0f;
-      case PALM -> 20.0f;
-      case OAK -> 20.0f;
-      case PINE -> 12.0f;
-    };
-  }
-
-  private static float getShadowOpacity(AbstractTreeGroup.TreeType type) {
-    return switch (type) {
-      case JUNGLE -> 0.50f;
-      case PALM -> 0.30f;
-      case OAK -> 0.50f;
-      case PINE -> 0.60f;
-    };
-  }
-
-  private static float getShadowVerticalCenter(AbstractTreeGroup.TreeType type) {
-    return switch (type) {
-      case JUNGLE -> 0.6f;
-      case PALM -> 1.0f;
-      case OAK -> 0.6f;
-      case PINE -> 0.3f;
-    };
-  }
-
   private void forEachElement(AbstractElementNode<Model> node, Consumer<Model> consumer) {
     for (Model element = node.getModels().getFirst(); element != null; element = element.getNext()) {
       consumer.accept(element);
@@ -525,25 +515,20 @@ final class PersistentShadowMap implements AutoCloseable {
   }
 
   private static float getStaticModelDiameter(Model model) {
-    if (model instanceof RockSupply rock) {
-      return 7.0f * rock.getSupplyRatio();
-    } else if (model instanceof IronSupply iron) {
-      return 7.0f * iron.getSupplyRatio();
-    } else if (model instanceof Building building) {
-      return building.getShadowDiameter();
-    } else if (model instanceof Plants) {
-      return PLANT_SHADOW_DIAMETER;
-    } else if (model instanceof SceneryModel scenery) {
-      return scenery.getShadowDiameter();
-    }
-    return 0.0f;
+    return switch (model) {
+      case RockSupply rock -> 7.0f * rock.getSupplyRatio();
+      case IronSupply iron -> 7.0f * iron.getSupplyRatio();
+      case Building building -> EntityVisualMetrics.shadowDiameter(building);
+      case SceneryModel scenery -> EntityVisualMetrics.shadowDiameter(scenery);
+      default -> 0.0f;
+    };
   }
 
   private static float getStaticModelVerticalCenter(Model model) {
     if (model instanceof IronSupply) {
       return 0.3f;
     } else if (model instanceof Building building) {
-      return building.getShadowVerticalCenter();
+      return EntityVisualMetrics.shadowVerticalCenter(building);
     }
     return 0.0f;
   }

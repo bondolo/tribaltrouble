@@ -135,7 +135,7 @@ final class VikingIsland14 extends Island {
     float dir = (float) Math.sin(Math.PI / 4);
     placeStatues(
         i18n("statue"),
-        StatuePlacement.atGrid(163, 126, 0, 1, 0, StatuePlacement.LARGE_SHADOW_DIAMETER),
+        StatuePlacement.atGrid(163, 126, 0, 1, 0),
         StatuePlacement.atGrid(130, 124, -dir, -dir, 3),
         StatuePlacement.atGrid(152, 138, dir, dir, 1),
         StatuePlacement.atGrid(152, 144, 0, 1, 3),

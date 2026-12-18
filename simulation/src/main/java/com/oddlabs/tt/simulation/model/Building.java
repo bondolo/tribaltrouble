@@ -45,7 +45,6 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
     float x = UnitGrid.coordinateFromGrid(grid_x);
     float y = UnitGrid.coordinateFromGrid(grid_y);
     setPosition(x, y);
-    capturePreviousTransform();
     if (AppConfig.LEGACY_DETERMINISTIC) {
       damaged_emitter = new LegacyDamagedSmokeEmitter(owner.getWorld());
       owner.getWorld().getAnimationManagerRealTime().registerAnimation(damaged_emitter);
@@ -81,7 +80,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
       if (remove_delay <= 0) {
         remove();
         if (AppConfig.LEGACY_DETERMINISTIC) {
-          int numFragments = getTemplate().getNumFragments();
+          int numFragments = getTemplate().getBuildingType() == BuildingType.TOWER ? 20 : 30;
           getWorld()
               .getAnimationManagerRealTime()
               .registerAnimation(
@@ -105,7 +104,6 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
     if (damaged_emitter != null) {
       getOwner().getWorld().getAnimationManagerRealTime().removeAnimation(damaged_emitter);
     }
-    getWorld().getNotificationListener().onModelRemoved(this);
   }
 
   public @Nullable UnitContainer getRawUnitContainer() {
@@ -171,16 +169,6 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   @Override
   public boolean isEnabled() {
     return !isDead();
-  }
-
-  @Override
-  public float getSelectionRadius() {
-    return getTemplate().getSelectionRadius(getBuildStage());
-  }
-
-  @Override
-  public float getSelectionHeight() {
-    return getTemplate().getSelectionHeight(getBuildStage());
   }
 
   public int getUnitCount() {
@@ -452,7 +440,6 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
     assert (result == 1) : "Too many buildings";
     build_points = 1;
     reinsert();
-    capturePreviousTransform();
   }
 
   @Override
@@ -495,14 +482,6 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
 
   public void setRallyPoint(Target target) {
     role.getDeployment().ifPresent(d -> d.setRallyPoint(target));
-  }
-
-  @Override
-  public float getShadowOpacity() {
-    return switch (getBuildStage()) {
-      case UNPLACED, START -> 0.0f;
-      case HALFBUILT, BUILT -> super.getShadowOpacity();
-    };
   }
 
   @Override
