@@ -18,13 +18,9 @@ import com.oddlabs.tt.simulation.pathfinder.RegionBuilder;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.util.Color;
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
-import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
@@ -190,7 +186,6 @@ public final class World implements SimulationClock {
       List<SpawnLocation> locations = startingLocations.size() > i ? startingLocations.get(i) : List.of();
       players.get(i).initializeStartingEntities(locations, gamespeed);
     }
-    activeWorlds.add(new WeakReference<>(this));
   }
 
   public AbstractElementNode<Model> getElementRoot() {
@@ -264,25 +259,6 @@ public final class World implements SimulationClock {
   /// Returns an immutable snapshot of the simulation PRNG state for Merkle tree capture.
   public RandomState getRandomState() {
     return random.captureState();
-  }
-
-  public void updatePlayerColors(Color.Linear[] playerColors) {
-    for (int i = 0; i < players.size(); i++) {
-      players.get(i).setColor(playerColors[i % playerColors.length]);
-    }
-  }
-
-  private static final Set<WeakReference<World>> activeWorlds = new CopyOnWriteArraySet<>();
-
-  public static void updateAllPlayerColors(Color.Linear[] playerColors) {
-    for (var ref : activeWorlds) {
-      World w = ref.get();
-      if (w != null) {
-        w.updatePlayerColors(playerColors);
-      } else {
-        activeWorlds.remove(ref);
-      }
-    }
   }
 
   public DistributableTable getDistributableTable() {

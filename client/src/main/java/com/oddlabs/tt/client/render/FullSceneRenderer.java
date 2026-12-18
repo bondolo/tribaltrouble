@@ -76,6 +76,7 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
   private final @Nullable Cheat cheat;
   private final AmbientAudio ambient;
   private final AssetRegistry assets;
+  private final PlayerColors playerColors;
 
   private final GlobalUniforms globalUniforms = new GlobalUniforms();
 
@@ -105,13 +106,22 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
     this.cheat = cheat;
     this.ambient = new AmbientAudio(audioManager);
     this.assets = assets;
+    this.playerColors = PlayerColors.fromSettings(world, settings);
     this.render_queues = render_queues;
     this.picker = picker;
     this.selection = selection;
     var visualModelFactory = new VisualModelFactory(audioManager, assets);
     this.renderState =
         new RenderState(
-            local_player, render_queues, picker, selection, assets, visualModelFactory, transformInterpolator, paused);
+            local_player,
+            render_queues,
+            picker,
+            selection,
+            assets,
+            playerColors,
+            visualModelFactory,
+            transformInterpolator,
+            paused);
     this.tree_renderer =
         new TreeRenderer(
             cheat,
@@ -161,6 +171,10 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
     return renderState;
   }
 
+  public PlayerColors getPlayerColors() {
+    return playerColors;
+  }
+
   public void setSelectedBuilding(@Nullable Building building) {
     this.selected_building = building;
   }
@@ -172,7 +186,7 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
           camera_state,
           selected_building.getRallyPoint(),
           assets.getRallyPoint(selected_building.getOwner().getTribeInfo().getTribe()),
-          SelectableVisitor.getTeamColor(selected_building));
+          playerColors.getColor(selected_building.getOwner()));
   }
 
   private void doRenderRallyPoint(

@@ -13,10 +13,8 @@ import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.TextureKey;
-import com.oddlabs.tt.simulation.landscape.FlatLandscape;
-import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.CaptiveScenery;
@@ -38,9 +36,6 @@ import com.oddlabs.tt.simulation.model.weapon.SonicBlast;
 import com.oddlabs.tt.simulation.model.weapon.Stun;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
-import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.util.Color;
 import java.lang.reflect.Proxy;
 import java.util.EnumMap;
 import java.util.List;
@@ -62,12 +57,7 @@ final class VisualModelFactoryTest {
 
   @BeforeEach
   void setUp() {
-    int gridSize = 32;
-    Landscape landscape = FlatLandscape.create(gridSize);
-    WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
-    Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
-    this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
+    this.world = TestWorlds.flatSinglePlayer(32);
     this.rockSprite = new SpriteKey(1, new BoundingBox[0]);
     this.ironSprite = new SpriteKey(2, new BoundingBox[0]);
     this.chickenSprite = new SpriteKey(3, new BoundingBox[0]);

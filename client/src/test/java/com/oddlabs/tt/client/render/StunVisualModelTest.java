@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.audio.AudioImplementation;
-import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.effects.particle.Emitter;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.ElementSceneContext;
@@ -13,21 +12,15 @@ import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.SceneContext;
 import com.oddlabs.tt.engine.render.TextureKey;
 import com.oddlabs.tt.engine.render.WhiteModelVisitor;
-import com.oddlabs.tt.simulation.landscape.FlatLandscape;
-import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.weapon.Stun;
 import com.oddlabs.tt.simulation.player.Player;
-import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.util.Color;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
-import java.util.List;
 import java.util.Queue;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.NullMarked;
@@ -45,12 +38,7 @@ final class StunVisualModelTest {
 
   @BeforeEach
   void setUp() {
-    int gridSize = 32;
-    Landscape landscape = FlatLandscape.create(gridSize);
-    WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
-    Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
-    this.world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
+    this.world = TestWorlds.flatSinglePlayer(32);
     this.player = world.getPlayers().getFirst();
     this.chieftain = new Unit(player, 16f, 16f, null, player.getTribeInfo().getUnitTemplate(UnitType.CHIEFTAIN));
 

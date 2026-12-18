@@ -10,6 +10,7 @@ import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Building;
@@ -17,7 +18,6 @@ import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.util.Color;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,18 +30,7 @@ class PlayerStartingEntitiesTest {
 
   @BeforeEach
   void setUp() {
-    int gridSize = 128;
-    Landscape landscape = FlatLandscape.create(gridSize);
-    WorldParameters worldParams = new WorldParameters("1", 5, 20);
-
-    List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
-
-    Color.Linear[] playerColors =
-        new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
-
-    world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
-
+    world = TestWorlds.flatTwoPlayer(128);
     player = world.getPlayers().getFirst();
   }
 
@@ -113,7 +102,7 @@ class PlayerStartingEntitiesTest {
     player =
         new Player(
             world,
-            new PlayerConfig(player.getPlayerInfo(), player.getColor(), PlayerControllerType.AI_STANDARD, unitInfo),
+            new PlayerConfig(player.getPlayerInfo(), PlayerControllerType.AI_STANDARD, unitInfo),
             new SpawnLocation(10f, 10f));
     player.initializeStartingEntities(List.of(), GameSpeed.NORMAL);
 
@@ -128,8 +117,7 @@ class PlayerStartingEntitiesTest {
     player =
         new Player(
             world,
-            new PlayerConfig(
-                player.getPlayerInfo(), player.getColor(), PlayerControllerType.AI_TOWER_TUTORIAL, unitInfo),
+            new PlayerConfig(player.getPlayerInfo(), PlayerControllerType.AI_TOWER_TUTORIAL, unitInfo),
             new SpawnLocation(10f, 10f));
     player.initializeStartingEntities(List.of(), GameSpeed.NORMAL);
 
@@ -144,8 +132,7 @@ class PlayerStartingEntitiesTest {
     player =
         new Player(
             world,
-            new PlayerConfig(
-                player.getPlayerInfo(), player.getColor(), PlayerControllerType.AI_CHIEFTAIN_TUTORIAL, unitInfo),
+            new PlayerConfig(player.getPlayerInfo(), PlayerControllerType.AI_CHIEFTAIN_TUTORIAL, unitInfo),
             new SpawnLocation(10f, 10f));
     player.initializeStartingEntities(List.of(), GameSpeed.NORMAL);
 
@@ -164,7 +151,7 @@ class PlayerStartingEntitiesTest {
     player =
         new Player(
             world,
-            new PlayerConfig(player.getPlayerInfo(), player.getColor(), PlayerControllerType.HUMAN, unitInfo),
+            new PlayerConfig(player.getPlayerInfo(), PlayerControllerType.HUMAN, unitInfo),
             new SpawnLocation(10f, 10f));
     player.initializeStartingEntities(locations, GameSpeed.NORMAL);
 
@@ -193,7 +180,6 @@ class PlayerStartingEntitiesTest {
         List.of(
             new PlayerConfig(
                 new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"),
-                new Color.Linear(1f, 0f, 0f, 1f),
                 null,
                 PlayerControllerType.AI_STANDARD,
                 unitInfo,

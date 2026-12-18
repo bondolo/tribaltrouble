@@ -7,24 +7,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.geom.BoundingBox;
-import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.TreePlacement;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.AbstractElementNode;
 import com.oddlabs.tt.simulation.model.ElementNode;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.RubberGroup;
 import com.oddlabs.tt.simulation.model.RubberSupply;
-import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.util.Color;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -69,10 +65,7 @@ final class RubberSupplyVisualModelTest {
             return base.startingLocations();
           }
         };
-    WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
-    Color.Linear[] playerColors = {new Color.Linear(1f, 0f, 0f, 1f)};
-    return new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
+    return TestWorlds.singlePlayer(landscape);
   }
 
   private static @Nullable RubberSupply findFirstRubberSupply(AbstractElementNode<Model> node) {

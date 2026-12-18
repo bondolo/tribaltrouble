@@ -28,7 +28,6 @@ import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.Texture;
 import com.oddlabs.tt.engine.render.TransformInterpolator;
 import com.oddlabs.tt.engine.resource.WorldInfo;
-import com.oddlabs.tt.engine.settings.AccessibilitySettings;
 import com.oddlabs.tt.gui.FocusDirection;
 import com.oddlabs.tt.gui.Form;
 import com.oddlabs.tt.gui.GUIImage;
@@ -337,11 +336,7 @@ public abstract class Menu extends CameraDelegate<Camera> {
     RenderQueues render_queues = new RenderQueues();
     var landscapeAssets = ProgressListener.subTask(0.15f, () -> LandscapeAssetsLoader.load(render_queues));
     var assets = AssetRegistry.forLandscape(landscapeAssets);
-    World world =
-        new World(
-            world_params,
-            world_info.landscape(),
-            PlayerConfig.from(players, AccessibilitySettings.from(peer.getSettings()).linear_player_colours));
+    World world = new World(world_params, world_info.landscape(), PlayerConfig.from(players));
     ProgressListener.progress(0.15f);
     AnimationManager menuAnimationManager = new AnimationManager();
     LandscapeRenderer landscape_renderer = new LandscapeRenderer(world, world_info, menuAnimationManager);

@@ -12,8 +12,6 @@ import com.oddlabs.tt.simulation.player.PlayerControllerType;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.UnitInfo;
-import com.oddlabs.util.Color;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -21,19 +19,6 @@ import org.jspecify.annotations.Nullable;
 
 /// Isolated headless simulation instance managing a local world and peer network endpoint.
 public final class HeadlessSimulationInstance implements AutoCloseable {
-  public static final Color.Linear[] DEFAULT_PLAYER_COLORS =
-      Arrays.stream(
-              new Color.Standard[] {
-                new Color.Standard(0xFFFFBF00), /* Orange */
-                new Color.Standard(0xFF007FFF), /* Royal Blue */
-                new Color.Standard(0xFFFF0040), /* Red */
-                new Color.Standard(0xFF00FFBF), /* Teal */
-                new Color.Standard(0xFFBF00FF), /* Purple */
-                new Color.Standard(0xFFBFFF00) /* Lime */
-              })
-          .map(Color.Linear::new)
-          .toArray(Color.Linear[]::new);
-
   private final int playerIndex;
   private final World world;
   private final Player localPlayer;
@@ -101,12 +86,7 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
     for (int i = 0; i < playerInfos.size(); i++) {
       playerConfigs.add(
           new PlayerConfig(
-              playerInfos.get(i),
-              DEFAULT_PLAYER_COLORS[i % DEFAULT_PLAYER_COLORS.length],
-              null,
-              PlayerControllerType.fromSlot(playerSlots.get(i)),
-              unitInfos.get(i),
-              null));
+              playerInfos.get(i), null, PlayerControllerType.fromSlot(playerSlots.get(i)), unitInfos.get(i), null));
     }
 
     World world = new World(worldParams, landscape, playerConfigs);

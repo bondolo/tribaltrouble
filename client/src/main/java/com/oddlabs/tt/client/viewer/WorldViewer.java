@@ -17,6 +17,7 @@ import com.oddlabs.tt.client.gui.GUIIcons;
 import com.oddlabs.tt.client.landscape.LandscapeBaker;
 import com.oddlabs.tt.client.render.FullSceneRenderer;
 import com.oddlabs.tt.client.render.Picker;
+import com.oddlabs.tt.client.render.PlayerColors;
 import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.client.resource.EmojiType;
 import com.oddlabs.tt.client.resource.LandscapeAssetsLoader;
@@ -29,7 +30,6 @@ import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.Texture;
 import com.oddlabs.tt.engine.render.TransformInterpolator;
 import com.oddlabs.tt.engine.resource.WorldInfo;
-import com.oddlabs.tt.engine.settings.AccessibilitySettings;
 import com.oddlabs.tt.gui.GUIRoot;
 import com.oddlabs.tt.gui.Group;
 import com.oddlabs.tt.input.InputManager;
@@ -127,7 +127,6 @@ public final class WorldViewer implements Animated, AutoCloseable {
                     player_infos.size(), world_params.initialUnitCount(), ingame_info.getRandomStartPosition()));
     WorldInfo<Texture> world_info = ProgressListener.subTask(0.15f, () -> LandscapeBaker.bakeWorld(landscape));
     camera_state.setFog(world_info.fog_info());
-    Color.Linear[] playerColours = AccessibilitySettings.from(peer.getSettings()).linear_player_colours;
     ResourceBundle bundle = ResourceBundle.getBundle("com.oddlabs.tt.content.Player");
     List<PlayerConfig> playerConfigs = new java.util.ArrayList<>(player_infos.size());
     for (int i = 0; i < player_infos.size(); i++) {
@@ -144,13 +143,7 @@ public final class WorldViewer implements Animated, AutoCloseable {
                 });
       }
       playerConfigs.add(
-          new PlayerConfig(
-              player_infos.get(i),
-              playerColours[i % playerColours.length],
-              null,
-              PlayerControllerType.fromSlot(slot),
-              unitInfo,
-              chieftainName));
+          new PlayerConfig(player_infos.get(i), null, PlayerControllerType.fromSlot(slot), unitInfo, chieftainName));
     }
     this.world = new World(world_params, world_info.landscape(), playerConfigs, ingame_info.getInitialGameSpeed());
     ProgressListener.progress(0.10f);
@@ -320,6 +313,10 @@ public final class WorldViewer implements Animated, AutoCloseable {
 
   public FullSceneRenderer getRenderer() {
     return renderer;
+  }
+
+  public PlayerColors getPlayerColors() {
+    return renderer.getPlayerColors();
   }
 
   public World getWorld() {

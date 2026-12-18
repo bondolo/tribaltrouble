@@ -28,7 +28,6 @@ import com.oddlabs.tt.simulation.player.PlayerCommand;
 import com.oddlabs.tt.simulation.player.PlayerCommandExecutor;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,14 +59,9 @@ final class AIDecouplingTest {
     List<PlayerInfo> playerInfos =
         List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingAI"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
 
-    Color.Linear[] playerColors =
-        new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
-
     recordingExecutor = new RecordingCommandExecutor();
     List<PlayerConfig> playerConfigs =
-        List.of(
-            new PlayerConfig(playerInfos.get(0), playerColors[0], recordingExecutor),
-            new PlayerConfig(playerInfos.get(1), playerColors[1]));
+        List.of(new PlayerConfig(playerInfos.get(0), recordingExecutor), new PlayerConfig(playerInfos.get(1)));
     world = new World(worldParams, landscape, playerConfigs);
 
     player = world.getPlayers().getFirst();
@@ -211,8 +205,7 @@ final class AIDecouplingTest {
     assertThrows(IllegalStateException.class, () -> defaultPlayer.bindCommandExecutor(new RecordingCommandExecutor()));
 
     RecordingCommandExecutor custom = new RecordingCommandExecutor();
-    Player customPlayer =
-        new Player(world, new PlayerConfig(defaultPlayer.getPlayerInfo(), defaultPlayer.getColor(), custom));
+    Player customPlayer = new Player(world, new PlayerConfig(defaultPlayer.getPlayerInfo(), custom));
     customPlayer.setPreferredGamespeed(GameSpeed.FAST);
     assertTrue(custom.commands.contains(new PlayerCommand.SetPreferredGamespeed(GameSpeed.FAST)));
     assertThrows(IllegalStateException.class, () -> customPlayer.bindCommandExecutor(new RecordingCommandExecutor()));

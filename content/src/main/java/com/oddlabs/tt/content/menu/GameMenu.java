@@ -472,7 +472,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
       ratings[index].place(ready_mark, RIGHT_MID);
     }
     String player_str = i18n("player", Integer.toString(index + 1));
-    var color = AccessibilitySettings.from(peer.getSettings()).linear_player_colours[index];
+    var color = AccessibilitySettings.from(peer.getSettings()).getLinearPlayerColour(index);
     Label label = new Label(player_str, font).setColor(color);
     group.addChild(label);
     label.place(pulldown_button, LEFT_MID);

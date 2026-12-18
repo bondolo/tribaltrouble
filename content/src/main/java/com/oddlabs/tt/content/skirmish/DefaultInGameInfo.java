@@ -110,7 +110,7 @@ public class DefaultInGameInfo implements InGameInfo, InGameMenuHook {
     GUIObject last_team = null;
     for (Player player : players) {
       PlayerInfo player_info = player.getPlayerInfo();
-      var player_color = player.getColor();
+      var player_color = viewer.getPlayerColors().getColor(player);
       var display_color =
           viewer.getPeerHub().isAlive(player) ? player_color : player_color.desaturate(0.3f).alpha(0.8f);
       var headlineFont = viewer.getGUIRoot().getSkin().getHeadlineFont();

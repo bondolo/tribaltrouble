@@ -25,7 +25,6 @@ import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerControllerType;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.UnitInfo;
-import com.oddlabs.util.Color;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -348,14 +347,12 @@ final class WorldMerkleTreeTest {
         List.of(
             new PlayerConfig(
                 new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"),
-                new Color.Linear(1f, 0f, 0f, 1f),
                 null,
                 PlayerControllerType.AI_STANDARD,
                 unitInfo,
                 null),
             new PlayerConfig(
                 new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"),
-                new Color.Linear(0f, 0f, 1f, 1f),
                 null,
                 PlayerControllerType.AI_STANDARD,
                 unitInfo,

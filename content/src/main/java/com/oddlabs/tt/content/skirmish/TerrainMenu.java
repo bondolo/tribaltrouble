@@ -285,6 +285,7 @@ public final class TerrainMenu extends Group {
     PulldownButton<AIDifficulty>[] difficulty_pulldown_buttons = new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
     race_pulldown_buttons = new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
     team_pulldown_buttons = new PulldownButton[MatchmakingConstants.MAX_PLAYERS];
+    AccessibilitySettings accessibility = AccessibilitySettings.from(peer.getSettings());
     for (int i = 0; i < MatchmakingConstants.MAX_PLAYERS; i++) {
       difficulty_pulldown_menus[i] = new PulldownMenu<>(gui_root);
       tribe_pulldown_menus[i] = new PulldownMenu<>(gui_root);
@@ -315,40 +316,25 @@ public final class TerrainMenu extends Group {
       }
       team_pulldown_buttons[i] = new PulldownButton<>(gui_root, team_pulldown_menus[i], i, 115);
       group_race_team.addChild(team_pulldown_buttons[i]);
+      String player_str = i18n("player", Integer.toString(i + 1));
+      labels_players[i] = new Label(player_str, font).setColor(accessibility.getLinearPlayerColour(i));
+      group_race_team.addChild(labels_players[i]);
       if (i == 0) {
-        String player_str = i18n("player", Integer.toString(1));
-        labels_players[0] =
-            new Label(player_str, font)
-                .setColor(AccessibilitySettings.from(peer.getSettings()).linear_player_colours[0]);
-        group_race_team.addChild(labels_players[0]);
         labels_players[0].place();
-        difficulty_pulldown_buttons[0].place(labels_players[0], RIGHT_MID);
-        race_pulldown_buttons[0].place(difficulty_pulldown_buttons[0], RIGHT_MID);
-        team_pulldown_buttons[0].place(race_pulldown_buttons[0], RIGHT_MID);
       } else {
-        String player_str = i18n("player", Integer.toString(i + 1));
-        labels_players[i] =
-            new Label(player_str, font)
-                .setColor(AccessibilitySettings.from(peer.getSettings()).linear_player_colours[i]);
-        group_race_team.addChild(labels_players[i]);
         labels_players[i].place(labels_players[i - 1], BOTTOM_RIGHT);
-        difficulty_pulldown_buttons[i].place(labels_players[i], RIGHT_MID);
-        race_pulldown_buttons[i].place(difficulty_pulldown_buttons[i], RIGHT_MID);
-        team_pulldown_buttons[i].place(race_pulldown_buttons[i], RIGHT_MID);
         final int idx = i;
         difficulty_pulldown_menus[i].addItemChosenListener((menu, _) -> {
           AIDifficulty difficulty = menu.getChosenItem().map(PulldownItem::getAttachment).orElse(AIDifficulty.NONE);
-          if (difficulty == AIDifficulty.NONE) {
-            labels_players[idx].setDisabled(true);
-            race_pulldown_buttons[idx].setDisabled(true);
-            team_pulldown_buttons[idx].setDisabled(true);
-          } else {
-            labels_players[idx].setDisabled(false);
-            race_pulldown_buttons[idx].setDisabled(false);
-            team_pulldown_buttons[idx].setDisabled(false);
-          }
+          boolean disabled = difficulty == AIDifficulty.NONE;
+          labels_players[idx].setDisabled(disabled);
+          race_pulldown_buttons[idx].setDisabled(disabled);
+          team_pulldown_buttons[idx].setDisabled(disabled);
         });
       }
+      difficulty_pulldown_buttons[i].place(labels_players[i], RIGHT_MID);
+      race_pulldown_buttons[i].place(difficulty_pulldown_buttons[i], RIGHT_MID);
+      team_pulldown_buttons[i].place(race_pulldown_buttons[i], RIGHT_MID);
       difficulty_pulldown_menus[i].addItemChosenListener((_, _) -> setMapcode());
       tribe_pulldown_menus[i].addItemChosenListener((_, _) -> setMapcode());
       team_pulldown_menus[i].addItemChosenListener((_, _) -> setMapcode());

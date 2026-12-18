@@ -7,19 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.model.Tribe;
-import com.oddlabs.tt.simulation.landscape.FlatLandscape;
-import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.UnitType;
-import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.util.Color;
-import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -27,12 +21,7 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 final class SceneryVisualModelTest {
   private static World createWorld() {
-    Landscape landscape = FlatLandscape.create(64);
-    WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"), new PlayerInfo(1, Tribe.NATIVES, "Other"));
-    Color.Linear[] playerColors = {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
-    return new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
+    return TestWorlds.flatTwoPlayer(64);
   }
 
   private static BoundingBox[] createUnitBounds() {

@@ -2,6 +2,7 @@ package com.oddlabs.tt.engine.render;
 
 import com.oddlabs.tt.engine.render.shader.ShaderProgram;
 import com.oddlabs.tt.engine.settings.AccessibilitySettings;
+import org.jspecify.annotations.Nullable;
 
 /// Renders full-screen post-processing effects for Color Vision Deficiency (CVD) correction and High Contrast Mode.
 final class PostProcessShader extends ShaderProgram {
@@ -245,7 +246,7 @@ final class PostProcessShader extends ShaderProgram {
   private final int locTeamStencil;
   private final int locTexelSize;
 
-  private int lastCvdMode = -1;
+  private AccessibilitySettings.@Nullable CVDMode lastCvdMode = null;
   private float lastCvdIntensity = -1.0f;
   private boolean lastHighContrast = false;
   private float lastContrastIntensity = -1.0f;
@@ -286,7 +287,7 @@ final class PostProcessShader extends ShaderProgram {
 
   void updateAccessibility(AccessibilitySettings settings, boolean allowTeamStencil) {
     if (!initialized || lastCvdMode != settings.cvd_mode) {
-      setUniform(locCvdMode, settings.cvd_mode);
+      setUniform(locCvdMode, settings.cvd_mode.getValue());
       lastCvdMode = settings.cvd_mode;
     }
     if (!initialized || lastCvdIntensity != settings.cvd_intensity) {

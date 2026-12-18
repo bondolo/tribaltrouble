@@ -19,9 +19,11 @@ import org.jspecify.annotations.Nullable;
 /// (units/buildings).
 final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
   private final AssetRegistry assets;
+  private final PlayerColors playerColors;
 
-  SelectableVisitor(AssetRegistry assets) {
+  SelectableVisitor(AssetRegistry assets, PlayerColors playerColors) {
     this.assets = assets;
+    this.playerColors = playerColors;
   }
 
   @Override
@@ -69,27 +71,27 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
         : 0f;
   }
 
-  public static Color.Linear getTeamColor(Selectable<?> model) {
-    return model.getOwner().getColor();
+  static Color.Linear getTeamColor(Selectable<?> model, PlayerColors playerColors) {
+    return playerColors.getColor(model.getOwner());
   }
 
-  static Color.Linear resolveMaskColor(Selectable<?> model) {
+  static Color.Linear resolveMaskColor(Selectable<?> model, PlayerColors playerColors) {
     return model instanceof Unit && model.getOwner().getPlayerInfo().team() == PlayerInfo.TEAM_NEUTRAL
         ? Color.Linear.WHITE
-        : getTeamColor(model);
+        : getTeamColor(model, playerColors);
   }
 
   @Override
   public Color.Linear getTeamColor(ElementSceneContext<S> render_state) {
-    return getTeamColor(render_state.getModel());
+    return getTeamColor(render_state.getModel(), playerColors);
   }
 
   @Override
   public Color.Linear getMaskColor(ElementSceneContext<S> render_state) {
-    return resolveMaskColor(render_state.getModel());
+    return resolveMaskColor(render_state.getModel(), playerColors);
   }
 
-  public static VisualPattern resolvePattern(Selectable<?> selectable, Player localPlayer) {
+  static VisualPattern resolvePattern(Selectable<?> selectable, Player localPlayer) {
     boolean isBuilding = selectable instanceof Building;
     Player owner = selectable.getOwner();
     return owner == localPlayer
@@ -99,10 +101,12 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
             : isBuilding ? VisualPattern.NEUTRAL_BUILDING : VisualPattern.NEUTRAL;
   }
 
-  public static Color.Linear resolveSelectionColor(
-      Selectable<?> selectable, Player localPlayer, boolean selected, boolean hovered) {
+  static Color.Linear resolveSelectionColor(
+      Selectable<?> selectable, Player localPlayer, PlayerColors playerColors, boolean selected, boolean hovered) {
     VisualPattern pattern = resolvePattern(selectable, localPlayer);
-    return selected ? pattern.selectedColor : hovered ? pattern.hoveredColor : selectable.getOwner().getColor();
+    return selected
+        ? pattern.selectedColor
+        : hovered ? pattern.hoveredColor : playerColors.getColor(selectable.getOwner());
   }
 
   @Override
@@ -110,7 +114,8 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
     RenderState renderState = (RenderState) render_state.sceneContext;
     Player local_player = renderState.getLocalPlayer();
     S model = render_state.getModel();
-    return resolveSelectionColor(model, local_player, renderState.isSelected(model), renderState.isHovered(model));
+    return resolveSelectionColor(
+        model, local_player, playerColors, renderState.isSelected(model), renderState.isHovered(model));
   }
 
   @Override

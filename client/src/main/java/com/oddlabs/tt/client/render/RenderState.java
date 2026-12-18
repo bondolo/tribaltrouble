@@ -73,6 +73,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
   private final Player local_player;
   private final Matrix4f emitterTransform = new Matrix4f();
   private final AssetRegistry assets;
+  private final PlayerColors playerColors;
   private final VisualModelRegistry visualModels;
   private final TransformInterpolator transformInterpolator;
   private final BooleanSupplier paused;
@@ -88,6 +89,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
       Picker picker,
       @Nullable Selection selection,
       AssetRegistry assets,
+      PlayerColors playerColors,
       VisualModelFactory visualModelFactory,
       TransformInterpolator transformInterpolator,
       BooleanSupplier paused) {
@@ -96,10 +98,11 @@ public final class RenderState implements SceneContext, AutoCloseable {
     this.picker = picker;
     this.render_queues = render_queues;
     this.assets = assets;
+    this.playerColors = playerColors;
     this.visualModels = new VisualModelRegistry(visualModelFactory::create);
     this.transformInterpolator = transformInterpolator;
     this.paused = paused;
-    this.selectable_visitor = new SelectableVisitor<>(assets);
+    this.selectable_visitor = new SelectableVisitor<>(assets, playerColors);
     var respondKey =
         render_queues.registerShadowRenderer(
             RESPOND_DESC, TargetRespondRenderer.class, () -> new TargetRespondRenderer(RESPOND_DESC));
@@ -558,7 +561,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
 
         @Override
         public Color getTeamColor(ElementSceneContext<ThrowingWeapon> render_state) {
-          return render_state.getModel().getSrc().getOwner().getColor();
+          return playerColors.getColor(render_state.getModel().getSrc().getOwner());
         }
       };
 

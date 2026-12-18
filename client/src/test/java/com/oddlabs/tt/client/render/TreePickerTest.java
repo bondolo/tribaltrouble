@@ -4,18 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
-import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup.TreeType;
-import com.oddlabs.tt.simulation.landscape.FlatLandscape;
-import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
-import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4f;
@@ -31,12 +25,7 @@ final class TreePickerTest {
   private final World world = createWorld();
 
   private static World createWorld() {
-    int gridSize = 64;
-    Landscape landscape = FlatLandscape.create(gridSize);
-    WorldParameters worldParams = new WorldParameters("1", 5, 20);
-    List<PlayerInfo> playerInfos = List.of(new PlayerInfo(0, Tribe.VIKINGS, "Player"));
-    Color.Linear[] playerColors = new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f)};
-    return new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
+    return TestWorlds.flatSinglePlayer(64);
   }
 
   private static CameraState createDownwardOrthoCamera(float centerX, float centerY, float halfExtent) {

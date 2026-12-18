@@ -5,6 +5,7 @@ import static com.oddlabs.tt.gui.Placement.RIGHT_MID;
 
 import com.oddlabs.tt.engine.render.GUIRenderer;
 import com.oddlabs.tt.engine.settings.AccessibilitySettings;
+import com.oddlabs.tt.engine.settings.AccessibilitySettings.CVDMode;
 import com.oddlabs.tt.gui.CheckBox;
 import com.oddlabs.tt.gui.GUIObject;
 import com.oddlabs.tt.gui.GUIRoot;
@@ -16,45 +17,14 @@ import com.oddlabs.tt.gui.PulldownItem;
 import com.oddlabs.tt.gui.PulldownMenu;
 import com.oddlabs.tt.gui.Slider;
 import com.oddlabs.tt.gui.TitledBorderGroup;
-import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.util.Color;
-import java.util.EnumSet;
-import java.util.Set;
+import java.util.function.Consumer;
 
 /// Settings panel for accessibility features including UI scaling, cursor sizing, high contrast modes, color vision
 /// deficiency (CVD) filters, and custom player colors.
 public final class AccessibilityPanel extends Panel {
   private static final int MAX_VALUE = 20;
   private static final int GROUP_WIDTH = 450;
-
-  /// Colour vision deficiency (CVD) correction modes.
-  public enum CVDMode {
-    NONE(0),
-    PROTANOPIA(1),
-    DEUTERANOPIA(2),
-    TRITANOPIA(3);
-
-    private final int value;
-
-    private static final Set<CVDMode> VALUES = EnumSet.allOf(CVDMode.class);
-
-    CVDMode(int value) {
-      this.value = value;
-    }
-
-    public int getValue() {
-      return value;
-    }
-
-    public static CVDMode fromValue(int value) {
-      for (CVDMode mode : VALUES) {
-        if (mode.value == value) {
-          return mode;
-        }
-      }
-      throw new IllegalArgumentException("Unknown CVD mode value: " + value);
-    }
-  }
 
   public AccessibilityPanel(GUIRoot gui_root) {
     super(gui_root, AbstractOptionsMenu.i18n("accessibility_caption"));
@@ -185,16 +155,19 @@ public final class AccessibilityPanel extends Panel {
     // Support up to 2.0 intensity (40 steps)
     Slider slider_cvd =
         new Slider(gui_root, contrast_slider_width, 0, 2 * MAX_VALUE, (int) (accessibility.cvd_intensity * MAX_VALUE));
+    boolean cvdDisabled = accessibility.cvd_mode == CVDMode.NONE;
+    slider_cvd.setDisabled(cvdDisabled);
+    label_cvd_intensity.setDisabled(cvdDisabled);
     group_cvd.addChild(slider_cvd);
 
     pm_cvd.addItemChosenListener((_, _) -> {
       CVDMode mode = pm_cvd.getChosenItem().map(PulldownItem::getAttachment).orElse(CVDMode.NONE);
-      accessibility.cvd_mode = mode.getValue();
+      accessibility.cvd_mode = mode;
       slider_cvd.setDisabled(mode == CVDMode.NONE);
       label_cvd_intensity.setDisabled(mode == CVDMode.NONE);
     });
 
-    int initial_cvd_mode = Math.clamp(accessibility.cvd_mode, 0, pm_cvd.getSize() - 1);
+    int initial_cvd_mode = accessibility.cvd_mode.ordinal();
     PulldownButton<CVDMode> pb_cvd = new PulldownButton<>(gui_root, pm_cvd, initial_cvd_mode, contrast_slider_width);
     group_cvd.addChild(pb_cvd);
 
@@ -212,10 +185,10 @@ public final class AccessibilityPanel extends Panel {
     addChild(group_player_colours);
 
     PulldownMenu<Integer> pm_player = new PulldownMenu<>(gui_root);
-    for (int i = 0; i < accessibility.player_colours.length; i++) {
+    for (int i = 0; i < accessibility.getPlayerColourCount(); i++) {
       String player_str = AbstractOptionsMenu.i18n("player", Integer.toString(i + 1));
       PulldownItem<Integer> item = new PulldownItem<>(gui_root, player_str, i);
-      item.setLabelColor(accessibility.linear_player_colours[i]);
+      item.setLabelColor(accessibility.getLinearPlayerColour(i));
       pm_player.addItem(item);
     }
     PulldownButton<Integer> pb_player = new PulldownButton<>(gui_root, pm_player, 0, 150);
@@ -234,8 +207,8 @@ public final class AccessibilityPanel extends Panel {
         renderer.drawColoredQuad(0, 0, getWidth(), getHeight(), colour);
       }
 
-      void setColour(Color c) {
-        this.colour = c instanceof Color.Linear linear ? linear : new Color.Linear(c);
+      void setColour(Color.Linear colour) {
+        this.colour = colour;
       }
     }
     ColourBox colourBox = new ColourBox();
@@ -250,6 +223,11 @@ public final class AccessibilityPanel extends Panel {
     group_player_colours.addChild(button_reset);
 
     final boolean[] isRefreshing = new boolean[] {false};
+    Consumer<Color.Linear> updateSelectedPlayerLabelColor =
+        linearColour -> {
+          pm_player.getChosenItem().ifPresent(pi -> pi.setLabelColor(linearColour));
+          pb_player.setLabelColor(linearColour);
+        };
 
     // Update logic
     Runnable updateColour =
@@ -261,12 +239,9 @@ public final class AccessibilityPanel extends Panel {
           float hue = slider_hue.getValue();
           var newColour = Color.Standard.hsbToRgb(hue / 360f, 1f, 1f);
           accessibility.setPlayerColour(playerIndex, newColour);
-          World.updateAllPlayerColors(accessibility.linear_player_colours);
-          colourBox.setColour(newColour);
-
-          // Update the pulldown item colour
-          pm_player.getChosenItem().ifPresent(pi -> pi.setLabelColor(newColour));
-          pb_player.setLabelColor(newColour);
+          Color.Linear linearColour = accessibility.getLinearPlayerColour(playerIndex);
+          colourBox.setColour(linearColour);
+          updateSelectedPlayerLabelColor.accept(linearColour);
         };
 
     Runnable refreshUI =
@@ -274,10 +249,9 @@ public final class AccessibilityPanel extends Panel {
           isRefreshing[0] = true;
           try {
             int index = pm_player.getChosenItem().map(PulldownItem::getAttachment).orElse(0);
-            var currentColour = accessibility.player_colours[index];
-            float[] hsb = Color.Standard.rgbToHsb(currentColour);
+            float[] hsb = Color.Standard.rgbToHsb(accessibility.getPlayerColour(index));
             slider_hue.setValue((int) (hsb[0] * 360f));
-            colourBox.setColour(currentColour);
+            colourBox.setColour(accessibility.getLinearPlayerColour(index));
           } finally {
             isRefreshing[0] = false;
           }
@@ -290,12 +264,9 @@ public final class AccessibilityPanel extends Panel {
 
     button_reset.addMouseClickListener((_, _, _, _) -> {
       int index = pm_player.getChosenItem().map(PulldownItem::getAttachment).orElse(0);
-      var resetColour = new Color.Standard(AccessibilitySettings.DEFAULT_PLAYER_COLOURS.get(index));
-      accessibility.setPlayerColour(index, resetColour);
-      World.updateAllPlayerColors(accessibility.linear_player_colours);
+      accessibility.resetPlayerColour(index);
       refreshUI.run();
-      pm_player.getChosenItem().ifPresent(pi -> pi.setLabelColor(accessibility.linear_player_colours[index]));
-      pb_player.setLabelColor(accessibility.linear_player_colours[index]);
+      updateSelectedPlayerLabelColor.accept(accessibility.getLinearPlayerColour(index));
     });
 
     CheckBox cb_team_stencil =

@@ -6,17 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.model.Tribe;
-import com.oddlabs.tt.simulation.landscape.FlatLandscape;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
-import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.state.Idling;
 import com.oddlabs.tt.simulation.state.UnitState;
-import com.oddlabs.util.Color;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -236,21 +231,6 @@ final class UnitCapabilitiesTest {
   }
 
   private static World createCleanWorld() {
-    LandscapeConfigHelper helper = new LandscapeConfigHelper();
-    return helper.world;
-  }
-
-  private static final class LandscapeConfigHelper {
-    final World world;
-
-    LandscapeConfigHelper() {
-      int gridSize = 64;
-      WorldParameters worldParams = new WorldParameters("1", 5, 20);
-      List<PlayerInfo> playerInfos =
-          List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
-      Color.Linear[] playerColors =
-          new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
-      this.world = new World(worldParams, FlatLandscape.create(gridSize), PlayerConfig.from(playerInfos, playerColors));
-    }
+    return TestWorlds.flatTwoPlayer(64);
   }
 }

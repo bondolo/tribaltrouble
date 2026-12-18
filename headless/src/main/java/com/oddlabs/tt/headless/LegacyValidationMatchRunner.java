@@ -2,7 +2,6 @@ package com.oddlabs.tt.headless;
 
 import com.oddlabs.tt.ai.AI;
 import com.oddlabs.tt.base.model.GameSpeed;
-import com.oddlabs.tt.net.HeadlessSimulationInstance;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -41,10 +40,7 @@ public final class LegacyValidationMatchRunner {
     for (int i = 0; i < numMatchPlayers; i++) {
       var p = config.players().get(i);
       var info = new PlayerInfo(p.team(), p.tribe(), p.name());
-      var color =
-          HeadlessSimulationInstance.DEFAULT_PLAYER_COLORS[
-              p.team() % HeadlessSimulationInstance.DEFAULT_PLAYER_COLORS.length];
-      playerConfigs.add(new PlayerConfig(info, color));
+      playerConfigs.add(new PlayerConfig(info));
     }
 
     World world = new World(config.worldParameters(), landscape, playerConfigs);

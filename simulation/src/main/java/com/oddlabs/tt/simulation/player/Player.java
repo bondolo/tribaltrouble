@@ -18,7 +18,6 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.BuildingSiteScanFilter;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
-import com.oddlabs.util.Color;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -27,7 +26,7 @@ import java.util.Random;
 import java.util.random.RandomGenerator;
 import org.jspecify.annotations.Nullable;
 
-/// Simulation player managing units, buildings, colour, metrics, and command execution.
+/// Simulation player managing units, buildings, metrics, and command execution.
 public final class Player implements PlayerInterface {
   public static final int INITIAL_UNIT_COUNT = 20;
   public static final int MAX_BUILDING_COUNT = 20;
@@ -42,8 +41,6 @@ public final class Player implements PlayerInterface {
   private final Army units = new Army();
   private final SupplyContainer unit_count;
   private final SupplyContainer building_count = new SupplyContainer(MAX_BUILDING_COUNT);
-
-  private Color.Linear color;
 
   private @Nullable Unit chieftain = null;
   private boolean training_chieftain = false;
@@ -86,7 +83,6 @@ public final class Player implements PlayerInterface {
   public Player(World world, PlayerConfig config, SpawnLocation startLocation) {
     this.world = world;
     this.config = config;
-    this.color = config.color();
     this.player_info = config.info();
     this.unit_count = new SupplyContainer(world.getMaxUnitCount());
     this.commandExecutor = config.commandExecutor();
@@ -570,19 +566,6 @@ public final class Player implements PlayerInterface {
 
   public boolean isTrainingChieftain() {
     return training_chieftain;
-  }
-
-  public Color.Linear getColor() {
-    return color;
-  }
-
-  /**
-   * Sets the team color for this player.
-   *
-   * @param color the new team color
-   */
-  public void setColor(Color color) {
-    this.color = color instanceof Color.Linear linear ? linear : new Color.Linear(color);
   }
 
   boolean isGridInside(int gridX, int gridY) {

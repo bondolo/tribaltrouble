@@ -10,15 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.model.Tribe;
-import com.oddlabs.tt.simulation.landscape.FlatLandscape;
-import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.player.Player;
-import com.oddlabs.tt.simulation.player.PlayerConfig;
-import com.oddlabs.tt.simulation.player.PlayerInfo;
-import com.oddlabs.util.Color;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,18 +25,7 @@ class ArmyTest {
 
   @BeforeEach
   void setUp() {
-    int gridSize = 32;
-    Landscape landscape = FlatLandscape.create(gridSize);
-    WorldParameters worldParams = new WorldParameters("1", 5, 20);
-
-    List<PlayerInfo> playerInfos =
-        List.of(new PlayerInfo(0, Tribe.VIKINGS, "VikingPlayer"), new PlayerInfo(1, Tribe.NATIVES, "NativePlayer"));
-
-    Color.Linear[] playerColors =
-        new Color.Linear[] {new Color.Linear(1f, 0f, 0f, 1f), new Color.Linear(0f, 0f, 1f, 1f)};
-
-    World world = new World(worldParams, landscape, PlayerConfig.from(playerInfos, playerColors));
-
+    World world = TestWorlds.flatTwoPlayer(32);
     player = world.getPlayers().getFirst();
   }
 
