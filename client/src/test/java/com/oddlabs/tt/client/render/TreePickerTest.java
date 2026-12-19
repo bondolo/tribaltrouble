@@ -88,9 +88,21 @@ final class TreePickerTest {
   }
 
   @Test
+  void modelBoundsDefinedForAllTreeTypes() {
+    for (TreeType type : TreeType.values()) {
+      BoundingBox bounds = TreePicker.modelBounds(type);
+      assertTrue(bounds.isValid());
+      assertEquals(-bounds.bmin_x, bounds.bmax_x, 1e-6f);
+      assertEquals(-bounds.bmin_y, bounds.bmax_y, 1e-6f);
+      assertTrue(bounds.bmin_z <= 0f);
+      assertTrue(bounds.bmax_z > 0f);
+    }
+  }
+
+  @Test
   void heightScaleLimitsUpperCrownPicking() {
     TreeSupply pine = spawnTree(TreeType.PINE, 24, 24);
-    BoundingBox modelBounds = world.getLandscapeResources().getTreeBounds(TreeType.PINE).bounds()[0];
+    BoundingBox modelBounds = TreePicker.modelBounds(TreeType.PINE);
     BoundingBox worldBounds = new BoundingBox();
     worldBounds.setTransformedBounds(modelBounds, TreeTransform.create(pine));
 

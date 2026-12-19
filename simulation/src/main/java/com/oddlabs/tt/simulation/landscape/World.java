@@ -43,7 +43,6 @@ public final class World implements SimulationClock {
   private final AbstractElementNode<Model> element_root;
   private final WorldParameters worldParameters;
   private final TribeData tribe_resources = new TribeData();
-  private final LandscapeBoundsProvider landscape_resources = new LandscapeGeometry();
   private final Terrain terrain;
   private final DistributableTable distributable_table = new DistributableTable();
   private final List<TickListener> tickListeners = new ArrayList<>();
@@ -53,10 +52,6 @@ public final class World implements SimulationClock {
 
   public Terrain getTerrainType() {
     return terrain;
-  }
-
-  public LandscapeBoundsProvider getLandscapeResources() {
-    return landscape_resources;
   }
 
   public TribeData getTribeData() {

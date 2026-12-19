@@ -1,8 +1,9 @@
 package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.SpriteBounds;
 import com.oddlabs.tt.engine.render.CameraState;
-import com.oddlabs.tt.simulation.landscape.LandscapeBoundsProvider;
+import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup.TreeType;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
 import com.oddlabs.tt.simulation.landscape.World;
 import java.util.List;
@@ -12,12 +13,29 @@ import org.joml.Matrix4f;
 /// Traverses the world tree spatial hierarchy to collect pickable trees inside a picking frustum.
 final class TreePicker {
   private static final float SELECTION_RADIUS = 1.5f;
+  private static final BoundingBox[] TREE_BOUNDS = loadTreeBounds();
 
   private TreePicker() {}
 
+  private static BoundingBox[] loadTreeBounds() {
+    TreeType[] types = TreeType.values();
+    BoundingBox[] loaded = new BoundingBox[types.length];
+    for (TreeType type : types) {
+      BoundingBox combined = new BoundingBox();
+      combined.setBounds(SpriteBounds.load(TreeRenderer.trunkPath(type))[0]);
+      combined.expandBounds(SpriteBounds.load(TreeRenderer.crownPath(type))[0]);
+      combined.expandBoundsZ(0f);
+      loaded[type.ordinal()] = combined;
+    }
+    return loaded;
+  }
+
+  static BoundingBox modelBounds(TreeType type) {
+    return TREE_BOUNDS[type.ordinal()];
+  }
+
   static void pick(World world, CameraState camera, List<TreeSupply> results) {
     FrustumIntersection frustum = camera.getFrustum();
-    LandscapeBoundsProvider boundsProvider = world.getLandscapeResources();
     Matrix4f scratch = new Matrix4f();
     TreeTraversal.visit(
         world.getTreeRoot(),
@@ -26,7 +44,7 @@ final class TreePicker {
           if (tree.isDead()) {
             return;
           }
-          BoundingBox modelBounds = boundsProvider.getTreeBounds(tree.getTreeType()).bounds()[0];
+          BoundingBox modelBounds = modelBounds(tree.getTreeType());
           if (fullyInside || inFrustum(tree, modelBounds, frustum, scratch)) {
             results.add(tree);
           }

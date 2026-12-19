@@ -1,7 +1,7 @@
 package com.oddlabs.tt.engine.render;
 
 import com.oddlabs.geometry.AnimationInfo;
-import com.oddlabs.geometry.BoundsData;
+import com.oddlabs.tt.base.geom.SpriteBounds;
 import com.oddlabs.geometry.SkeletonData;
 import com.oddlabs.geometry.SpriteInfo;
 import com.oddlabs.tt.base.geom.BoundingBox;
@@ -111,14 +111,7 @@ public final class SpriteList implements AutoCloseable {
     } else {
       this.initial_pose_matrices = null;
     }
-    BoundsData[] bounds_data = (BoundsData[]) sprites_and_animations[3];
-    this.bounds = new BoundingBox[bounds_data.length];
-    for (int i = 0; i < bounds_data.length; i++) {
-      BoundsData bd = bounds_data[i];
-      BoundingBox b = new BoundingBox(bd.minX(), bd.maxX(), bd.minY(), bd.maxY(), bd.minZ(), bd.maxZ());
-      b.maximizeXYPlane();
-      this.bounds[i] = b;
-    }
+    this.bounds = SpriteBounds.extract(sprites_and_animations, sprite_file.getLocation());
 
     int total_indices = info.getIndices().length;
     int total_vertices = info.getTexCoords().length / 2;

@@ -7,7 +7,7 @@ public final class IronSupply extends SupplyModel {
   private static final int INITIAL_SUPPLIES = 10;
 
   public IronSupply(World world, int grid_x, int grid_y, float x, float y, boolean increase) {
-    super(world, grid_x, grid_y, x, y, INITIAL_SUPPLIES, increase, world.getLandscapeResources().getIronBounds());
+    super(world, grid_x, grid_y, x, y, INITIAL_SUPPLIES, increase, SupplyGeometry.IRON_BOUNDS);
   }
 
   @Override

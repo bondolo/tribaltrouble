@@ -24,7 +24,6 @@ import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.tt.scenery.LandscapeRenderer;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup;
-import com.oddlabs.tt.simulation.landscape.LandscapeGeometry;
 import com.oddlabs.tt.simulation.landscape.TreeGroup;
 import com.oddlabs.tt.simulation.landscape.TreeLeaf;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
@@ -93,13 +92,29 @@ final class TreeRenderer implements SubSceneRenderer, AutoCloseable, Animated {
     return map;
   }
 
+  static String trunkPath(TreeType type) {
+    return switch (type) {
+      case JUNGLE -> "/geometry/misc/jungle_tree_trunk.binsprite";
+      case PALM -> "/geometry/misc/palm_trunk.binsprite";
+      case OAK -> "/geometry/misc/oak_tree_trunk.binsprite";
+      case PINE -> "/geometry/misc/pine_tree_trunk.binsprite";
+    };
+  }
+
+  static String crownPath(TreeType type) {
+    return switch (type) {
+      case JUNGLE -> "/geometry/misc/jungle_tree_crown.binsprite";
+      case PALM -> "/geometry/misc/palm_crown.binsprite";
+      case OAK -> "/geometry/misc/oak_tree_crown.binsprite";
+      case PINE -> "/geometry/misc/pine_tree_crown.binsprite";
+    };
+  }
+
   private static Tree loadTree(TreeType type) {
     SpriteList crown =
-        Resources.findResource(
-            new SpriteFile(LandscapeGeometry.crownPath(type), CROWN_MIPMAP_CUTOFF, false, false, true, false, true));
+        Resources.findResource(new SpriteFile(crownPath(type), CROWN_MIPMAP_CUTOFF, false, false, true, false, true));
     SpriteList trunk =
-        Resources.findResource(
-            new SpriteFile(LandscapeGeometry.trunkPath(type), CROWN_MIPMAP_CUTOFF, true, true, true, false));
+        Resources.findResource(new SpriteFile(trunkPath(type), CROWN_MIPMAP_CUTOFF, true, true, true, false));
     var shadow = EntityVisualMetrics.tree(type);
     return new Tree(trunk, crown, shadow.shadowDiameter(), shadow.shadowOpacity(), shadow.shadowVerticalCenter());
   }
