@@ -1,11 +1,13 @@
 package com.oddlabs.geometry;
 
+import io.micronaut.serde.annotation.Serdeable;
 import java.io.Serial;
 import java.io.Serializable;
 
 public final class AnimationInfo implements Serializable {
   @Serial private static final long serialVersionUID = 1;
 
+  @Serdeable
   public enum AnimationType {
     LOOP,
     PLAIN

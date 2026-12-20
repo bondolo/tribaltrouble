@@ -10,6 +10,7 @@ import com.oddlabs.router.SessionID;
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.model.WorldMerkleTree;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -127,6 +128,7 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
 
     int routerPort = router.getPort();
     SessionID sessionId = new SessionID(1);
+    SimulationData simulationData = SimulationData.load();
     List<HeadlessSimulationInstance> instanceList = new ArrayList<>();
 
     for (int i = 0; i < playerSlots.size(); i++) {
@@ -145,7 +147,8 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
               sessionId,
               Utils.getLoopbackAddress().getHostAddress(),
               routerPort,
-              ticksPerChecksum);
+              ticksPerChecksum,
+              simulationData);
       instanceList.add(instance);
     }
 

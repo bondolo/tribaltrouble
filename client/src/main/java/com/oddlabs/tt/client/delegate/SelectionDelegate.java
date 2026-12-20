@@ -131,166 +131,170 @@ public final class SelectionDelegate extends ControllableCameraDelegate<Camera> 
     super.handleInput(event);
     if (event.isConsumed()) return;
 
-    if (event.getPhase() == InputPhase.PRESSED) {
-      if (event.hasActions()) {
-        if (event.consumeAction(GameAction.CAMERA_MAP_MODE)) {
-          if (!map_mode) {
-            selection = false;
-            getViewer().getPicker().pickRotate((GameCamera) getCamera());
-            map_mode = true;
-            if (observer) observer_label.remove();
-            else getActionButtonPanel().remove();
-            getCamera().disable();
-            setCamera(new MapCamera(this, game_camera));
-            getCamera().enable();
-          }
-          event.consume();
-          return;
-        }
-
-        if (!observer && event.consumeAction(GameAction.NOTIFICATION_JUMP)) {
-          Notification n = getViewer().getNotificationManager().getLatestNotification();
-          if (n != null) {
-            if (getCamera() instanceof GameCamera)
-              getGUIRoot().pushDelegate(new JumpDelegate(getViewer(), (GameCamera) getCamera(), n.getX(), n.getY()));
-            else if (getCamera() instanceof MapCamera) ((MapCamera) getCamera()).mapGoto(n.getX(), n.getY(), true);
-          }
-          event.consume();
-          return;
-        }
-
-        // Army Shortcuts
-        for (int i = 0; i <= 9; i++) {
-          if (!map_mode && !observer && event.consumeAction(ARMY_SELECTS[i])) {
-            boolean selected = getViewer().getSelection().enableShortcutArmy(i);
-            if (selected && event.getClicks() > 1) {
-              var set = getViewer().getSelection().getCurrentSelection().getSet();
-              if (!set.isEmpty()) {
-                var s = set.iterator().next();
-                getGUIRoot()
-                    .pushDelegate(
-                        new JumpDelegate(getViewer(), (GameCamera) getCamera(), s.getPositionX(), s.getPositionY()));
-              }
+    switch (event.getPhase()) {
+      case PRESSED -> {
+        if (event.hasActions()) {
+          if (event.consumeAction(GameAction.CAMERA_MAP_MODE)) {
+            if (!map_mode) {
+              selection = false;
+              getViewer().getPicker().pickRotate((GameCamera) getCamera());
+              map_mode = true;
+              if (observer) observer_label.remove();
+              else getActionButtonPanel().remove();
+              getCamera().disable();
+              setCamera(new MapCamera(this, game_camera));
+              getCamera().enable();
             }
             event.consume();
             return;
           }
-          if (!map_mode && !observer && event.consumeAction(ARMY_CREATES[i])) {
-            getViewer().getSelection().setShortcutArmy(i);
+
+          if (!observer && event.consumeAction(GameAction.NOTIFICATION_JUMP)) {
+            Notification n = getViewer().getNotificationManager().getLatestNotification();
+            if (n != null) {
+              if (getCamera() instanceof GameCamera)
+                getGUIRoot().pushDelegate(new JumpDelegate(getViewer(), (GameCamera) getCamera(), n.getX(), n.getY()));
+              else if (getCamera() instanceof MapCamera) ((MapCamera) getCamera()).mapGoto(n.getX(), n.getY(), true);
+            }
+            event.consume();
+            return;
+          }
+
+          // Army Shortcuts
+          for (int i = 0; i <= 9; i++) {
+            if (!map_mode && !observer && event.consumeAction(ARMY_SELECTS[i])) {
+              boolean selected = getViewer().getSelection().enableShortcutArmy(i);
+              if (selected && event.getClicks() > 1) {
+                var set = getViewer().getSelection().getCurrentSelection().getSet();
+                if (!set.isEmpty()) {
+                  var s = set.iterator().next();
+                  getGUIRoot()
+                      .pushDelegate(
+                          new JumpDelegate(getViewer(), (GameCamera) getCamera(), s.getPositionX(), s.getPositionY()));
+                }
+              }
+              event.consume();
+              return;
+            }
+            if (!map_mode && !observer && event.consumeAction(ARMY_CREATES[i])) {
+              getViewer().getSelection().setShortcutArmy(i);
+              event.consume();
+              return;
+            }
+          }
+
+          if (event.consumeAction(GameAction.GLOBAL_CHAT)) {
+            if (!chat_visible) chat_form.setReceivers(true);
+            event.consume();
+            return;
+          }
+          if (event.consumeAction(GameAction.GLOBAL_CHAT_TEAM)) {
+            if (!chat_visible) chat_form.setReceivers(false);
+            event.consume();
+            return;
+          }
+          if (!map_mode && !observer && event.consumeAction(GameAction.UNIT_BEACON)) {
+            getGUIRoot().pushDelegate(new BeaconDelegate(getViewer(), (GameCamera) getCamera()));
+            event.consume();
+            return;
+          }
+
+          if (event.consumeAction(GameAction.UNIT_ADD_IDLE)) {
+            nextIdlePeon(false);
+            event.consume();
+            return;
+          }
+
+          if (event.consumeAction(GameAction.UNIT_NEXT_IDLE)) {
+            nextIdlePeon(true);
+            event.consume();
+            return;
+          }
+
+          if (event.consumeAction(GameAction.UNIT_ADD_ALL_IDLE)) {
+            allIdlePeons(false);
+            event.consume();
+            return;
+          }
+
+          if (event.consumeAction(GameAction.UNIT_ALL_IDLE)) {
+            allIdlePeons(true);
+            event.consume();
+            return;
+          }
+
+          if (event.consumeAction(GameAction.GAME_SPEED_UP)) {
+            changeGamespeed(1);
+            event.consume();
+            return;
+          }
+
+          if (event.consumeAction(GameAction.GAME_SPEED_DOWN)) {
+            changeGamespeed(-1);
+            event.consume();
+            return;
+          }
+
+          if (event.hasAction(GameAction.CAMERA_FIRST_PERSON) || event.hasAction(GameAction.CAMERA_ZOOM_MODE)) {
+            if (map_mode) {
+              event.consume(); // Consume in map mode
+              return;
+            }
+            // Otherwise bubble (to super)
+          }
+        }
+
+        if (map_mode || observer) {
+          // Bubble
+        } else {
+          getActionButtonPanel().handleInput(event);
+          if (event.isConsumed()) {
+            return;
+          }
+        }
+      }
+      case REPEAT -> {
+        if (event.hasActions()) {
+          if (event.consumeAction(GameAction.GAME_SPEED_UP)) {
+            changeGamespeed(1);
+            event.consume();
+            return;
+          }
+          if (event.consumeAction(GameAction.GAME_SPEED_DOWN)) {
+            changeGamespeed(-1);
             event.consume();
             return;
           }
         }
 
-        if (event.consumeAction(GameAction.GLOBAL_CHAT)) {
-          if (!chat_visible) chat_form.setReceivers(true);
-          event.consume();
-          return;
-        }
-        if (event.consumeAction(GameAction.GLOBAL_CHAT_TEAM)) {
-          if (!chat_visible) chat_form.setReceivers(false);
-          event.consume();
-          return;
-        }
-        if (!map_mode && !observer && event.consumeAction(GameAction.UNIT_BEACON)) {
-          getGUIRoot().pushDelegate(new BeaconDelegate(getViewer(), (GameCamera) getCamera()));
-          event.consume();
-          return;
-        }
-
-        if (event.consumeAction(GameAction.UNIT_ADD_IDLE)) {
-          nextIdlePeon(false);
-          event.consume();
-          return;
-        }
-
-        if (event.consumeAction(GameAction.UNIT_NEXT_IDLE)) {
-          nextIdlePeon(true);
-          event.consume();
-          return;
-        }
-
-        if (event.consumeAction(GameAction.UNIT_ADD_ALL_IDLE)) {
-          allIdlePeons(false);
-          event.consume();
-          return;
-        }
-
-        if (event.consumeAction(GameAction.UNIT_ALL_IDLE)) {
-          allIdlePeons(true);
-          event.consume();
-          return;
-        }
-
-        if (event.consumeAction(GameAction.GAME_SPEED_UP)) {
-          changeGamespeed(1);
-          event.consume();
-          return;
-        }
-
-        if (event.consumeAction(GameAction.GAME_SPEED_DOWN)) {
-          changeGamespeed(-1);
-          event.consume();
-          return;
-        }
-
-        if (event.hasAction(GameAction.CAMERA_FIRST_PERSON) || event.hasAction(GameAction.CAMERA_ZOOM_MODE)) {
-          if (map_mode) {
-            event.consume(); // Consume in map mode
+        if (!map_mode && !observer) {
+          getActionButtonPanel().handleInput(event);
+          if (event.isConsumed()) {
             return;
           }
-          // Otherwise bubble (to super)
         }
       }
-
-      if (map_mode || observer) {
-        // Bubble
-      } else {
-        getActionButtonPanel().handleInput(event);
-        if (event.isConsumed()) {
-          return;
-        }
-      }
-    } else if (event.getPhase() == InputPhase.REPEAT) {
-      if (event.hasActions()) {
-        if (event.consumeAction(GameAction.GAME_SPEED_UP)) {
-          changeGamespeed(1);
-          event.consume();
-          return;
-        }
-        if (event.consumeAction(GameAction.GAME_SPEED_DOWN)) {
-          changeGamespeed(-1);
-          event.consume();
-          return;
-        }
-      }
-
-      if (!map_mode && !observer) {
-        getActionButtonPanel().handleInput(event);
-        if (event.isConsumed()) {
-          return;
-        }
-      }
-    } else if (event.getPhase() == InputPhase.RELEASED) {
-      if (event.consumeAction(GameAction.GLOBAL_CHAT) || event.consumeAction(GameAction.GLOBAL_CHAT_TEAM)) {
-        if (!close_chat_override) {
-          if (!chat_visible) {
-            addChild(chat_form);
-            chat_form.setPos(GameCamera.SCROLL_BUFFER, GameCamera.SCROLL_BUFFER);
-            chat_form.setFocus();
-            chat_visible = true;
+      case RELEASED -> {
+        if (event.consumeAction(GameAction.GLOBAL_CHAT) || event.consumeAction(GameAction.GLOBAL_CHAT_TEAM)) {
+          if (!close_chat_override) {
+            if (!chat_visible) {
+              addChild(chat_form);
+              chat_form.setPos(GameCamera.SCROLL_BUFFER, GameCamera.SCROLL_BUFFER);
+              chat_form.setFocus();
+              chat_visible = true;
+            }
+          } else {
+            close_chat_override = false;
           }
-        } else {
-          close_chat_override = false;
-        }
-        event.consume();
-        return;
-      }
-
-      if (!map_mode && !observer) {
-        getActionButtonPanel().handleInput(event);
-        if (event.isConsumed()) {
+          event.consume();
           return;
+        }
+
+        if (!map_mode && !observer) {
+          getActionButtonPanel().handleInput(event);
+          if (event.isConsumed()) {
+            return;
+          }
         }
       }
     }

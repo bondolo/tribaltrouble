@@ -103,55 +103,55 @@
 				<texture name="viking_warrior_rubber" team="viking_warrior_rubber_team"/>
 			</model>
 		</sprite>
-		<sprite name="quarters">
+		<sprite name="quarters/built">
 			<model r="90" g="60" b="30">
 				vikings/quarters/viking_main_built.xml
 				<texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="quarters_halfbuilt">
+		<sprite name="quarters/halfbuilt">
 			<model r="90" g="60" b="30">
 				vikings/quarters/viking_main_build.xml
 				<texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="quarters_start">
+		<sprite name="quarters/start">
 			<model r="90" g="60" b="30">
 				vikings/quarters/viking_main_start.xml
 				<texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="armory">
+		<sprite name="armory/built">
 			<model r="90" g="60" b="30">
 				vikings/armory/viking_armoury_built.xml
 				<texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="armory_halfbuilt">
+		<sprite name="armory/halfbuilt">
 			<model r="90" g="60" b="30">
 				vikings/armory/viking_armoury_build.xml
 				<texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="armory_start">
+		<sprite name="armory/start">
 			<model r="90" g="60" b="30">
 				vikings/armory/viking_armoury_start.xml
 				<texture name="viking_buildings_hi" team="viking_buildings_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="tower">
+		<sprite name="tower/built">
 			<model r="90" g="60" b="30">
 				vikings/tower/viking_tower_built.xml
 				<texture name="viking_building_lookout" team="viking_building_lookout_team"/>
 			</model>
 		</sprite>
-		<sprite name="tower_halfbuilt">
+		<sprite name="tower/halfbuilt">
 			<model r="90" g="60" b="30">
 				vikings/tower/viking_tower_halfbuilt.xml
 				<texture name="viking_building_lookout" team="viking_building_lookout_team"/>
 			</model>
 		</sprite>
-		<sprite name="tower_start">
+		<sprite name="tower/start">
 			<model r="90" g="60" b="30">
 				vikings/tower/viking_tower_start.xml
 				<texture name="viking_building_lookout" team="viking_building_lookout_team"/>
@@ -235,55 +235,55 @@
 			<animation name="attack" wpc="1" type="plain">natives/peon/peon_attack.xml</animation>
 			<animation name="die" wpc="1" type="plain">natives/peon/peon_die.xml</animation>
 		</sprite>
-		<sprite name="quarters">
+		<sprite name="quarters/built">
 			<model r="90" g="60" b="30">
 				natives/quarters/native_built_hi.xml
 				<texture name="native_building_hi" team="native_building_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="quarters_halfbuilt">
+		<sprite name="quarters/halfbuilt">
 			<model r="90" g="60" b="30">
 				natives/quarters/native_build_hi.xml
 				<texture name="native_building_hi" team="native_building_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="quarters_start">
+		<sprite name="quarters/start">
 			<model r="90" g="60" b="30">
 				natives/quarters/native_start_hi.xml
 				<texture name="native_building_hi" team="native_building_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="armory">
+		<sprite name="armory/built">
 			<model r="90" g="60" b="30">
 				natives/armory/build_armoury_built_hi.xml
 				<texture name="native_building_hi" team="native_building_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="armory_halfbuilt">
+		<sprite name="armory/halfbuilt">
 			<model r="90" g="60" b="30">
 				natives/armory/build_armoury_build_hi.xml
 				<texture name="native_building_hi" team="native_building_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="armory_start">
+		<sprite name="armory/start">
 			<model r="90" g="60" b="30">
 				natives/armory/build_armoury_start_hi.xml
 				<texture name="native_building_hi" team="native_building_hi_team"/>
 			</model>
 		</sprite>
-		<sprite name="tower">
+		<sprite name="tower/built">
 			<model r="90" g="60" b="30">
 				natives/tower/native_tower_built_hi.xml
 				<texture name="native_tower" team="native_tower_team"/>
 			</model>
 		</sprite>
-		<sprite name="tower_halfbuilt">
+		<sprite name="tower/halfbuilt">
 			<model r="90" g="60" b="30">
 				natives/tower/native_tower_build_hi.xml
 				<texture name="native_tower" team="native_tower_team"/>
 			</model>
 		</sprite>
-		<sprite name="tower_start">
+		<sprite name="tower/start">
 			<model r="90" g="60" b="30">
 				natives/tower/native_tower_start_hi.xml
 				<texture name="native_tower" team="native_tower_team"/>

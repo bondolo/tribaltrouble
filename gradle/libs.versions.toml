@@ -20,6 +20,7 @@ flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 sqlite = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations" }
 joml = { module = "org.joml:joml", version.ref = "joml" }
+json-schema-validator = { module = "com.networknt:json-schema-validator" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

@@ -47,13 +47,14 @@ final class LegacyValidationSimulationTest {
   @ParameterizedTest(name = "{0}")
   @MethodSource("provideRandomLegacyScenarios")
   @Execution(ExecutionMode.CONCURRENT)
-  void testRandomLegacyScenarioFromCorpus(LegacyLibraryValidationSimulationTest.LegacyRunRecord record) {
+  void testRandomLegacyScenarioFromCorpus(LegacyLibraryValidationSimulationTest.LegacyRunRecord record)
+      throws IOException {
     LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
     LegacyLibraryValidationSimulationTest.runAndAssert(runner, record);
   }
 
   @Test
-  void testLegacySeed42Parity() {
+  void testLegacySeed42Parity() throws IOException {
     int seed = 42;
     IslandConfig islandConfig = new IslandConfig(Terrain.NATIVE, 256, 0.5f, 0.5f, 0.5f, seed);
 

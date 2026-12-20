@@ -2,7 +2,7 @@ package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.geom.FixedBounds;
-import com.oddlabs.tt.base.geom.SpriteBounds;
+import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup.TreeType;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
@@ -14,28 +14,31 @@ import org.joml.Matrix4f;
 /// Traverses the world tree spatial hierarchy to collect pickable trees inside a picking frustum.
 final class TreePicker {
   private static final float SELECTION_RADIUS = 1.5f;
-  private static final List<FixedBounds> TREE_BOUNDS = loadTreeBounds();
 
-  private TreePicker() {}
+  private final List<FixedBounds> treeBounds;
 
-  private static List<FixedBounds> loadTreeBounds() {
+  TreePicker(GeometryBounds geometry) {
+    this.treeBounds = loadTreeBounds(geometry);
+  }
+
+  private static List<FixedBounds> loadTreeBounds(GeometryBounds geometry) {
     TreeType[] types = TreeType.values();
     FixedBounds[] loaded = new FixedBounds[types.length];
     BoundingBox combined = new BoundingBox();
     for (TreeType type : types) {
-      combined.setBounds(SpriteBounds.load(TreeRenderer.trunkPath(type)).getFirst());
-      combined.expandBounds(SpriteBounds.load(TreeRenderer.crownPath(type)).getFirst());
+      combined.setBounds(geometry.firstBounds(TreeRenderer.trunkModelId(type)));
+      combined.expandBounds(geometry.firstBounds(TreeRenderer.crownModelId(type)));
       combined.expandBoundsZ(0f);
       loaded[type.ordinal()] = combined.toFixedBounds();
     }
     return List.of(loaded);
   }
 
-  static FixedBounds modelBounds(TreeType type) {
-    return TREE_BOUNDS.get(type.ordinal());
+  FixedBounds modelBounds(TreeType type) {
+    return treeBounds.get(type.ordinal());
   }
 
-  static void pick(World world, CameraState camera, List<TreeSupply> results) {
+  void pick(World world, CameraState camera, List<TreeSupply> results) {
     FrustumIntersection frustum = camera.getFrustum();
     Matrix4f scratch = new Matrix4f();
     TreeTraversal.visit(

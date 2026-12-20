@@ -24,6 +24,7 @@ final class TreePickerTest {
   private static final float DEFAULT_FAR = 100f;
 
   private final World world = createWorld();
+  private final TreePicker treePicker = new TreePicker(world.getGeometryBounds());
 
   private static World createWorld() {
     return TestWorlds.flatSinglePlayer(64);
@@ -44,7 +45,7 @@ final class TreePickerTest {
 
   private List<TreeSupply> pick(CameraState camera) {
     List<TreeSupply> results = new ArrayList<>();
-    TreePicker.pick(world, camera, results);
+    treePicker.pick(world, camera, results);
     return results;
   }
 
@@ -91,7 +92,7 @@ final class TreePickerTest {
   @Test
   void modelBoundsDefinedForAllTreeTypes() {
     for (TreeType type : TreeType.values()) {
-      FixedBounds bounds = TreePicker.modelBounds(type);
+      FixedBounds bounds = treePicker.modelBounds(type);
       assertTrue(bounds.isValid());
       assertEquals(-bounds.minX(), bounds.maxX(), 1e-6f);
       assertEquals(-bounds.minY(), bounds.maxY(), 1e-6f);
@@ -103,7 +104,7 @@ final class TreePickerTest {
   @Test
   void heightScaleLimitsUpperCrownPicking() {
     TreeSupply pine = spawnTree(TreeType.PINE, 24, 24);
-    FixedBounds modelBounds = TreePicker.modelBounds(TreeType.PINE);
+    FixedBounds modelBounds = treePicker.modelBounds(TreeType.PINE);
     BoundingBox worldBounds = new BoundingBox();
     worldBounds.setTransformedBounds(modelBounds, TreeTransform.create(pine));
 

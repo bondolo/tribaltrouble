@@ -1,7 +1,8 @@
 package com.oddlabs.converter;
 
 import com.oddlabs.geometry.AnimationInfo;
-import com.oddlabs.geometry.BoundsData;
+import com.oddlabs.geometry.GeometryBoundsCodec;
+import com.oddlabs.geometry.GeometryBoundsManifest;
 import com.oddlabs.geometry.SkeletonData;
 import com.oddlabs.geometry.SpriteInfo;
 import java.io.BufferedOutputStream;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.TreeMap;
 import java.util.stream.IntStream;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -25,24 +27,20 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
-/// CLI tool for parsing XML geometry definitions and converting them to binary sprite format.
+/// CLI tool for parsing XML geometry definitions, writing binary sprites, and emitting `geometry-bounds.json`.
 public final class ConvertToBinary {
   void main(String... args) {
-    if (args.length != 3)
-      throw new IllegalArgumentException("Invalid number of arguments : <xml_file> <src_dir> <build_dir>");
+    if (args.length != 4) {
+      throw new IllegalArgumentException(
+          "Invalid number of arguments : <xml_file> <src_dir> <build_dir> <bounds_json_file>");
+    }
     Path xml_file = Path.of(args[0]);
     Path src_dir = Path.of(args[1]);
     Path build_dir = Path.of(args[2]);
+    Path bounds_json_file = Path.of(args[3]);
 
-    Path full_xml_path = src_dir.resolve(xml_file);
-    try (var input_stream = Files.newInputStream(full_xml_path)) {
-      DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-      factory.setValidating(true);
-      DocumentBuilder builder = factory.newDocumentBuilder();
-      builder.setErrorHandler(new GeometryErrorHandler());
-      Document document = builder.parse(input_stream);
-      org.w3c.dom.Element root = document.getDocumentElement();
-      parseGeometry(root, src_dir, build_dir, full_xml_path);
+    try {
+      convert(xml_file, src_dir, build_dir, bounds_json_file);
     } catch (Exception e) {
       System.err.println("Error processing " + xml_file);
       e.printStackTrace(System.err);
@@ -50,36 +48,57 @@ public final class ConvertToBinary {
     }
   }
 
-  private static void parseGeometry(Node n, Path src_dir, Path build_dir, Path xml_file)
+  /// Converts all sprites defined in `srcDir.resolve(xmlFile)` into `.binsprite` files under `buildDir` and writes a
+  /// complete, deterministic geometry bounds manifest to `boundsJsonFile`.
+  public static void convert(Path xmlFile, Path srcDir, Path buildDir, Path boundsJsonFile)
       throws IOException, ParserConfigurationException, SAXException {
-    if (n.hasChildNodes()) {
-      NodeList nl = n.getChildNodes();
-      for (int i = 0; i < nl.getLength(); i++) {
-        if (nl.item(i).getNodeType() == Node.ELEMENT_NODE) parseGroup(nl.item(i), src_dir, build_dir, xml_file);
-      }
+    Path fullXmlPath = srcDir.resolve(xmlFile);
+    Map<String, GeometryBoundsManifest.ModelBoundsEntry> manifestModels = new TreeMap<>();
+    try (var inputStream = Files.newInputStream(fullXmlPath)) {
+      DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+      factory.setValidating(true);
+      DocumentBuilder builder = factory.newDocumentBuilder();
+      builder.setErrorHandler(new GeometryErrorHandler());
+      Document document = builder.parse(inputStream);
+      org.w3c.dom.Element root = document.getDocumentElement();
+      parseGeometry(root, srcDir, buildDir, manifestModels);
+    }
+    Path parent = boundsJsonFile.getParent();
+    if (parent != null) {
+      Files.createDirectories(parent);
+    }
+    var manifest = new GeometryBoundsManifest(GeometryBoundsManifest.FORMAT_VERSION, manifestModels);
+    try (var out = new BufferedOutputStream(Files.newOutputStream(boundsJsonFile))) {
+      GeometryBoundsCodec.write(out, manifest);
     }
   }
 
-  private static void parseGroup(Node n, Path src_dir, Path build_dir, Path xml_file)
+  private static void parseGeometry(
+      Node n, Path srcDir, Path buildDir, Map<String, GeometryBoundsManifest.ModelBoundsEntry> manifestModels)
       throws IOException, ParserConfigurationException, SAXException {
     if (n.hasChildNodes()) {
-      Path new_build_dir = build_dir.resolve(getName(n));
       NodeList nl = n.getChildNodes();
       for (int i = 0; i < nl.getLength(); i++) {
-        Node child = nl.item(i);
-        if (child.getNodeType() == Node.ELEMENT_NODE) {
-          String name = child.getNodeName();
-          if (name.equals("sprite")) parseSprite(child, src_dir, new_build_dir, xml_file);
+        if (nl.item(i).getNodeType() == Node.ELEMENT_NODE) {
+          parseGroup(nl.item(i), srcDir, buildDir, manifestModels);
         }
       }
     }
   }
 
-  private static boolean isModified(Path src, Path dest) {
-    try {
-      return !Files.exists(dest) || Files.getLastModifiedTime(dest).compareTo(Files.getLastModifiedTime(src)) <= 0;
-    } catch (IOException e) {
-      return true;
+  private static void parseGroup(
+      Node n, Path srcDir, Path buildDir, Map<String, GeometryBoundsManifest.ModelBoundsEntry> manifestModels)
+      throws IOException, ParserConfigurationException, SAXException {
+    if (n.hasChildNodes()) {
+      String groupName = getName(n);
+      Path newBuildDir = buildDir.resolve(groupName);
+      NodeList nl = n.getChildNodes();
+      for (int i = 0; i < nl.getLength(); i++) {
+        Node child = nl.item(i);
+        if (child.getNodeType() == Node.ELEMENT_NODE && child.getNodeName().equals("sprite")) {
+          parseSprite(child, groupName, srcDir, newBuildDir, manifestModels);
+        }
+      }
     }
   }
 
@@ -134,77 +153,77 @@ public final class ConvertToBinary {
     return object_infos.toArray(infos);
   }
 
-  private static void parseSprite(Node n, Path src_dir, Path build_dir, Path xml_file)
+  private static void parseSprite(
+      Node n,
+      String groupName,
+      Path srcDir,
+      Path buildDir,
+      Map<String, GeometryBoundsManifest.ModelBoundsEntry> manifestModels)
       throws IOException, ParserConfigurationException, SAXException {
     String name = getName(n);
-    AnimObjectInfo[] anim_object_infos = getAnimObjectInfos(n, src_dir);
-    ModelObjectInfo model_object_info = getModelObjectInfo(n, src_dir);
-    Path build_file = build_dir.resolve(name + ".binsprite");
+    String logicalId = groupName + "/" + name;
+    if (manifestModels.containsKey(logicalId)) {
+      throw new IllegalArgumentException("Duplicate logical model ID: " + logicalId);
+    }
+    AnimObjectInfo[] animObjectInfos = getAnimObjectInfos(n, srcDir);
+    ModelObjectInfo modelObjectInfo = getModelObjectInfo(n, srcDir);
+    Path buildFile = buildDir.resolve(name + ".binsprite");
 
-    ObjectInfo skeleton_info = getSkeletonObjectInfo(n, src_dir);
-    boolean modified =
-        isModified(xml_file, build_file)
-            || (skeleton_info != null && isModified(skeleton_info.getFile(), build_file))
-            || isModified(model_object_info.getFile(), build_file);
-    if (!modified) {
-      for (AnimObjectInfo anim_object_info : anim_object_infos) {
-        if (isModified(anim_object_info.getFile(), build_file)) {
-          modified = true;
-          break;
-        }
-      }
+    ObjectInfo skeletonInfo = getSkeletonObjectInfo(n, srcDir);
+    float scale;
+    Node scaleNode = n.getAttributes().getNamedItem("scale");
+    if (scaleNode != null) {
+      scale = Float.parseFloat(scaleNode.getNodeValue());
+    } else {
+      scale = 1f;
     }
-    if (modified) {
-      float scale;
-      Node scale_node = n.getAttributes().getNamedItem("scale");
-      if (scale_node != null) scale = Float.parseFloat(scale_node.getNodeValue());
-      else scale = 1f;
-      AnimationInfo[] animations;
-      Map<String, Bone> name_to_bone_map;
-      SkeletonData skeleton_data;
-      if (skeleton_info != null) {
-        Skeleton skeleton = SkeletonLoader.loadSkeleton(skeleton_info.getFile());
-        name_to_bone_map = skeleton.getNameToBoneMap();
-        animations = new AnimationInfo[anim_object_infos.length];
-        for (int i = 0; i < anim_object_infos.length; i++) {
-          AnimObjectInfo current = anim_object_infos[i];
-          Map<String, float[]>[] animation_map = AnimationLoader.loadAnimation(current.getFile());
-          assert animations[i] == null;
-          animations[i] =
-              Optimizer.convertToAnimation(
-                  skeleton.getBoneRoot(),
-                  skeleton.getInitialPose(),
-                  animation_map,
-                  current.getType(),
-                  current.getWPC(),
-                  current.getName());
-        }
-        String[] bone_names = new String[name_to_bone_map.size()];
-        for (Bone b : name_to_bone_map.values()) {
-          bone_names[b.index() & 0xFF] = b.name();
-        }
-        skeleton_data = new SkeletonData(bone_names, skeleton.getInitialPose());
-      } else {
-        float[][] identity_frame = {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}};
-        animations =
-            new AnimationInfo[] {new AnimationInfo(identity_frame, AnimationInfo.AnimationType.LOOP, 1f, "identity")};
-        name_to_bone_map = null;
-        skeleton_data = null;
+    AnimationInfo[] animations;
+    Map<String, Bone> nameToBoneMap;
+    SkeletonData skeletonData;
+    if (skeletonInfo != null) {
+      Skeleton skeleton = SkeletonLoader.loadSkeleton(skeletonInfo.getFile());
+      nameToBoneMap = skeleton.getNameToBoneMap();
+      animations = new AnimationInfo[animObjectInfos.length];
+      for (int i = 0; i < animObjectInfos.length; i++) {
+        AnimObjectInfo current = animObjectInfos[i];
+        Map<String, float[]>[] animationMap = AnimationLoader.loadAnimation(current.getFile());
+        assert animations[i] == null;
+        animations[i] =
+            Optimizer.convertToAnimation(
+                skeleton.getBoneRoot(),
+                skeleton.getInitialPose(),
+                animationMap,
+                current.getType(),
+                current.getWPC(),
+                current.getName());
       }
-      ModelInfo model_info = MeshLoader.loadMesh(model_object_info.getFile(), name_to_bone_map, scale);
-      SpriteInfo sprite_model =
-          Optimizer.convertToSprite(model_object_info.getTextures(), model_info, model_object_info.getClearColor());
-      BoundsData[] bounds_data = computeBounds(sprite_model, animations);
-      write(new Object[] {sprite_model, animations, skeleton_data, bounds_data}, build_file);
+      String[] boneNames = new String[nameToBoneMap.size()];
+      for (Bone b : nameToBoneMap.values()) {
+        boneNames[b.index() & 0xFF] = b.name();
+      }
+      skeletonData = new SkeletonData(boneNames, skeleton.getInitialPose());
+    } else {
+      float[][] identityFrame = {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}};
+      animations =
+          new AnimationInfo[] {new AnimationInfo(identityFrame, AnimationInfo.AnimationType.LOOP, 1f, "identity")};
+      nameToBoneMap = null;
+      skeletonData = null;
     }
+    ModelInfo modelInfo = MeshLoader.loadMesh(modelObjectInfo.getFile(), nameToBoneMap, scale);
+    SpriteInfo spriteModel =
+        Optimizer.convertToSprite(modelObjectInfo.getTextures(), modelInfo, modelObjectInfo.getClearColor());
+    List<GeometryBoundsManifest.AnimationBoundsEntry> animationBounds = computeAnimationBounds(spriteModel, animations);
+    manifestModels.put(logicalId, new GeometryBoundsManifest.ModelBoundsEntry(animationBounds));
+    write(new Object[] {spriteModel, animations, skeletonData}, buildFile);
   }
 
-  private static BoundsData[] computeBounds(SpriteInfo sprite, AnimationInfo[] animations) {
-    BoundsData[] bounds = new BoundsData[animations.length];
+  private static List<GeometryBoundsManifest.AnimationBoundsEntry> computeAnimationBounds(
+      SpriteInfo sprite, AnimationInfo[] animations) {
+    List<GeometryBoundsManifest.AnimationBoundsEntry> result = new ArrayList<>(animations.length);
     Vector4f v = new Vector4f();
     Vector4f temp = new Vector4f();
 
-    for (int anim = 0; anim < animations.length; anim++) {
+    for (AnimationInfo animation : animations) {
       float minX = Float.POSITIVE_INFINITY;
       float maxX = Float.NEGATIVE_INFINITY;
       float minY = Float.POSITIVE_INFINITY;
@@ -212,7 +231,7 @@ public final class ConvertToBinary {
       float minZ = Float.POSITIVE_INFINITY;
       float maxZ = Float.NEGATIVE_INFINITY;
 
-      float[][] frames = animations[anim].getFrames();
+      float[][] frames = animation.getFrames();
       for (float[] frame : frames) {
         int numBones = frame.length / 12;
         Matrix4f[] frameBones = new Matrix4f[numBones];
@@ -280,9 +299,19 @@ public final class ConvertToBinary {
           if (rz > maxZ) maxZ = rz;
         }
       }
-      bounds[anim] = new BoundsData(minX, maxX, minY, maxY, minZ, maxZ);
+      // Matches BoundingBox.maximizeXYPlane() so rotated world bounds enclose every orientation.
+      float longestX = Math.max(maxX, -minX);
+      float longestY = Math.max(maxY, -minY);
+      float xyRadius = (float) Math.sqrt(longestX * longestX + longestY * longestY);
+      result.add(
+          new GeometryBoundsManifest.AnimationBoundsEntry(
+              animation.getName(),
+              animation.getType(),
+              animation.getWPC(),
+              List.of(-xyRadius, -xyRadius, minZ),
+              List.of(xyRadius, xyRadius, maxZ)));
     }
-    return bounds;
+    return result;
   }
 
   private static @Nullable ObjectInfo getSkeletonObjectInfo(Node n, Path src_dir) {

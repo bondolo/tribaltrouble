@@ -6,6 +6,7 @@ import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerControllerType;
@@ -46,7 +47,8 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
       com.oddlabs.net.NetworkSelector network,
       SessionID sessionId,
       @Nullable String routerAddress,
-      int routerPort) {
+      int routerPort,
+      SimulationData simulationData) {
     return create(
         playerIndex,
         worldParams,
@@ -57,7 +59,8 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
         sessionId,
         routerAddress,
         routerPort,
-        PeerHub.DEFAULT_TICKS_PER_CHECKSUM);
+        PeerHub.DEFAULT_TICKS_PER_CHECKSUM,
+        simulationData);
   }
 
   /// Creates and initializes a headless simulation instance with an explicit checksum interval.
@@ -71,7 +74,8 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
       SessionID sessionId,
       @Nullable String routerAddress,
       int routerPort,
-      int ticksPerChecksum) {
+      int ticksPerChecksum,
+      SimulationData simulationData) {
     PlayerSlot localSlot = playerSlots.get(playerIndex);
     if (!localSlot.isNetworkPeer()) {
       throw new IllegalArgumentException(
@@ -89,7 +93,7 @@ public final class HeadlessSimulationInstance implements AutoCloseable {
               playerInfos.get(i), null, PlayerControllerType.fromSlot(playerSlots.get(i)), unitInfos.get(i), null));
     }
 
-    World world = new World(worldParams, landscape, playerConfigs);
+    World world = new World(worldParams, landscape, playerConfigs, simulationData);
 
     Player localPlayer = world.getPlayers().get(playerIndex);
     AnimationManager animManager = new AnimationManager();

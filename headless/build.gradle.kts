@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     `java-library`
     application
@@ -17,8 +19,14 @@ dependencies {
     implementation(project(":net"))
     compileOnlyApi(libs.jspecify)
 
-    runtimeOnly(project(":assets"))
-    testRuntimeOnly(project(":assets"))
+    runtimeOnly(project(":assets")) {
+        capabilities { requireCapability("com.oddlabs.tribaltrouble:assets-data") }
+    }
+    testImplementation(platform(libs.micronaut.platform))
+    testImplementation(libs.json.schema.validator)
+    testRuntimeOnly(project(":assets")) {
+        capabilities { requireCapability("com.oddlabs.tribaltrouble:assets-data") }
+    }
 }
 
 tasks.test {
@@ -44,6 +52,11 @@ tasks.register<Test>("integrationTest") {
     systemProperty("junit.jupiter.execution.parallel.mode.default", System.getProperty("junit.jupiter.execution.parallel.mode.default", "concurrent"))
     systemProperty("java.awt.headless", "true")
     systemProperty("apple.awt.UIElement", "true")
+    testLogging {
+        exceptionFormat = TestExceptionFormat.FULL
+        showStackTraces = true
+        showCauses = true
+    }
 }
 
 tasks.register<Test>("legacySmokeTest") {
@@ -64,6 +77,11 @@ tasks.register<Test>("legacySmokeTest") {
     systemProperty("java.awt.headless", "true")
     systemProperty("apple.awt.UIElement", "true")
     systemProperty("runs", System.getProperty("runs", "0,2,6,9,13,16,19,24,39,40,41,42,56"))
+    testLogging {
+        exceptionFormat = TestExceptionFormat.FULL
+        showStackTraces = true
+        showCauses = true
+    }
 }
 
 tasks.register<JavaExec>("regenerateLegacyLibrary") {

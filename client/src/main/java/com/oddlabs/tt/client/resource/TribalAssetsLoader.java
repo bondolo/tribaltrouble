@@ -10,7 +10,6 @@ import com.oddlabs.tt.engine.procedural.GeneratorPoison;
 import com.oddlabs.tt.engine.procedural.GeneratorSmoke;
 import com.oddlabs.tt.engine.render.DecalRenderer;
 import com.oddlabs.tt.engine.render.EntityVisualMetrics;
-import com.oddlabs.tt.engine.render.RenderConfig;
 import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
@@ -18,6 +17,7 @@ import com.oddlabs.tt.engine.render.SpriteList;
 import com.oddlabs.tt.engine.render.Texture;
 import com.oddlabs.tt.engine.render.TextureKey;
 import com.oddlabs.tt.engine.resource.SpriteFile;
+import com.oddlabs.tt.engine.resource.SpriteFileFactory;
 import com.oddlabs.tt.engine.resource.TextureFile;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.SupplyType;
@@ -61,13 +61,10 @@ public final class TribalAssetsLoader {
             building_shadow_desc,
             SelectableShadowRenderer.class,
             () -> new SelectableShadowRenderer(building_shadow_desc));
-    SpriteFile building = new SpriteFile(built_name, RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
-    SpriteFile building_halfbuilt =
-        new SpriteFile(halfbuilt_name, RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
-    SpriteFile building_start = new SpriteFile(start_name, RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
-    SpriteKey builtSprite = queues.register(building);
-    SpriteKey halfbuiltSprite = queues.register(building_halfbuilt);
-    SpriteKey startSprite = queues.register(building_start);
+    SpriteFileFactory sprites = queues.spriteFiles();
+    SpriteKey builtSprite = queues.register(sprites.standard(built_name));
+    SpriteKey halfbuiltSprite = queues.register(sprites.standard(halfbuilt_name));
+    SpriteKey startSprite = queues.register(sprites.standard(start_name));
 
     return new AssetRegistry.BuildingVisuals(
         startSprite, halfbuiltSprite, builtSprite, shadow_renderer, no_detail_size);
@@ -75,16 +72,11 @@ public final class TribalAssetsLoader {
 
   public static AssetRegistry.GameAssets load(RenderQueues queues, Map<EmojiType, SpriteKey> extraEmojis) {
     int num_progress = 23;
-    SpriteFile native_rock_sprite =
-        new SpriteFile(
-            "/geometry/natives/rock_resource.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFileFactory sprites = queues.spriteFiles();
+    SpriteFile native_rock_sprite = sprites.standard("natives/rock_resource");
     ProgressListener.progress(1f / num_progress);
-    SpriteFile native_wood_sprite =
-        new SpriteFile(
-            "/geometry/natives/wood_resource.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
-    SpriteFile native_rubber_sprite =
-        new SpriteFile(
-            "/geometry/natives/rubber_resource.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile native_wood_sprite = sprites.standard("natives/wood_resource");
+    SpriteFile native_rubber_sprite = sprites.standard("natives/rubber_resource");
     ProgressListener.progress(1f / num_progress);
 
     EnumMap<SupplyType, SpriteKey> nativeCarriedSupplies = new EnumMap<>(SupplyType.class);
@@ -93,16 +85,10 @@ public final class TribalAssetsLoader {
     nativeCarriedSupplies.put(SupplyType.IRON, queues.register(native_rock_sprite, 1));
     nativeCarriedSupplies.put(SupplyType.RUBBER, queues.register(native_rubber_sprite));
 
-    SpriteFile viking_wood_sprite =
-        new SpriteFile(
-            "/geometry/vikings/wood_resource.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
-    SpriteFile viking_rubber_sprite =
-        new SpriteFile(
-            "/geometry/vikings/rubber_resource.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile viking_wood_sprite = sprites.standard("vikings/wood_resource");
+    SpriteFile viking_rubber_sprite = sprites.standard("vikings/rubber_resource");
     ProgressListener.progress(1f / num_progress);
-    SpriteFile viking_rock_sprite =
-        new SpriteFile(
-            "/geometry/vikings/rock_resource.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile viking_rock_sprite = sprites.standard("vikings/rock_resource");
     ProgressListener.progress(1f / num_progress);
 
     EnumMap<SupplyType, SpriteKey> vikingCarriedSupplies = new EnumMap<>(SupplyType.class);
@@ -136,9 +122,9 @@ public final class TribalAssetsLoader {
         BuildingType.QUARTERS,
         registerBuildingVisuals(
             queues,
-            "/geometry/vikings/quarters.binsprite",
-            "/geometry/vikings/quarters_halfbuilt.binsprite",
-            "/geometry/vikings/quarters_start.binsprite",
+            "vikings/quarters/built",
+            "vikings/quarters/halfbuilt",
+            "vikings/quarters/start",
             EntityVisualMetrics.building(Tribe.VIKINGS, BuildingType.QUARTERS).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
@@ -147,9 +133,9 @@ public final class TribalAssetsLoader {
         BuildingType.ARMORY,
         registerBuildingVisuals(
             queues,
-            "/geometry/vikings/armory.binsprite",
-            "/geometry/vikings/armory_halfbuilt.binsprite",
-            "/geometry/vikings/armory_start.binsprite",
+            "vikings/armory/built",
+            "vikings/armory/halfbuilt",
+            "vikings/armory/start",
             EntityVisualMetrics.building(Tribe.VIKINGS, BuildingType.ARMORY).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
@@ -158,9 +144,9 @@ public final class TribalAssetsLoader {
         BuildingType.TOWER,
         registerBuildingVisuals(
             queues,
-            "/geometry/vikings/tower.binsprite",
-            "/geometry/vikings/tower_halfbuilt.binsprite",
-            "/geometry/vikings/tower_start.binsprite",
+            "vikings/tower/built",
+            "vikings/tower/halfbuilt",
+            "vikings/tower/start",
             EntityVisualMetrics.building(Tribe.VIKINGS, BuildingType.TOWER).shadowDiameter(),
             2.5f));
     ProgressListener.progress(1f / num_progress);
@@ -170,9 +156,9 @@ public final class TribalAssetsLoader {
         BuildingType.QUARTERS,
         registerBuildingVisuals(
             queues,
-            "/geometry/natives/quarters.binsprite",
-            "/geometry/natives/quarters_halfbuilt.binsprite",
-            "/geometry/natives/quarters_start.binsprite",
+            "natives/quarters/built",
+            "natives/quarters/halfbuilt",
+            "natives/quarters/start",
             EntityVisualMetrics.building(Tribe.NATIVES, BuildingType.QUARTERS).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
@@ -181,9 +167,9 @@ public final class TribalAssetsLoader {
         BuildingType.ARMORY,
         registerBuildingVisuals(
             queues,
-            "/geometry/natives/armory.binsprite",
-            "/geometry/natives/armory_halfbuilt.binsprite",
-            "/geometry/natives/armory_start.binsprite",
+            "natives/armory/built",
+            "natives/armory/halfbuilt",
+            "natives/armory/start",
             EntityVisualMetrics.building(Tribe.NATIVES, BuildingType.ARMORY).shadowDiameter(),
             6f));
     ProgressListener.progress(1f / num_progress);
@@ -192,41 +178,33 @@ public final class TribalAssetsLoader {
         BuildingType.TOWER,
         registerBuildingVisuals(
             queues,
-            "/geometry/natives/tower.binsprite",
-            "/geometry/natives/tower_halfbuilt.binsprite",
-            "/geometry/natives/tower_start.binsprite",
+            "natives/tower/built",
+            "natives/tower/halfbuilt",
+            "natives/tower/start",
             EntityVisualMetrics.building(Tribe.NATIVES, BuildingType.TOWER).shadowDiameter(),
             2.5f));
     ProgressListener.progress(1f / num_progress);
     ProgressListener.progress(1f / num_progress);
 
-    SpriteFile sprite_list_warrior =
-        new SpriteFile("/geometry/vikings/warrior.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile sprite_list_warrior = sprites.standard("vikings/warrior");
     ProgressListener.progress(1f / num_progress);
 
-    SpriteFile sprite_list_chieftain =
-        new SpriteFile("/geometry/vikings/chieftain.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
-    SpriteFile sprite_list_peon =
-        new SpriteFile("/geometry/vikings/peon.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile sprite_list_chieftain = sprites.standard("vikings/chieftain");
+    SpriteFile sprite_list_peon = sprites.standard("vikings/peon");
     ProgressListener.progress(1f / num_progress);
 
-    SpriteFile sprite_list_native_peon =
-        new SpriteFile("/geometry/natives/peon.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile sprite_list_native_peon = sprites.standard("natives/peon");
     ProgressListener.progress(1f / num_progress);
 
-    SpriteFile sprite_list_native_warrior =
-        new SpriteFile("/geometry/natives/warrior.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile sprite_list_native_warrior = sprites.standard("natives/warrior");
     ProgressListener.progress(1f / num_progress);
 
-    SpriteFile sprite_list_native_chieftain =
-        new SpriteFile("/geometry/natives/chieftain.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile sprite_list_native_chieftain = sprites.standard("natives/chieftain");
 
-    SpriteFile viking_warrior_axe =
-        new SpriteFile("/geometry/vikings/axe.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile viking_warrior_axe = sprites.standard("vikings/axe");
     ProgressListener.progress(1f / num_progress);
 
-    SpriteFile native_warrior_spear =
-        new SpriteFile("/geometry/natives/spear.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile native_warrior_spear = sprites.standard("natives/spear");
     ProgressListener.progress(1f / num_progress);
 
     EnumMap<WeaponTier, SpriteKey> vikingWeapons = new EnumMap<>(WeaponTier.class);
@@ -259,52 +237,24 @@ public final class TribalAssetsLoader {
     nativeUnits.put(UnitType.CHIEFTAIN, queues.register(sprite_list_native_chieftain));
 
     ProgressListener.progress(1f / num_progress);
-    SpriteKey nativeRallyPoint =
-        queues.register(
-            new SpriteFile(
-                "/geometry/natives/rally_point.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false));
-
-    SpriteKey vikingRallyPoint =
-        queues.register(
-            new SpriteFile(
-                "/geometry/vikings/rally_point.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false));
+    SpriteKey nativeRallyPoint = queues.register(sprites.standard("natives/rally_point"));
+    SpriteKey vikingRallyPoint = queues.register(sprites.standard("vikings/rally_point"));
 
     List<SpriteKey> woodFragments =
         List.of(
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/wood_2.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false),
-                0),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/wood_3.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/wood_4.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/wood_5.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)));
+            queues.register(sprites.standard("misc/wood_2"), 0),
+            queues.register(sprites.standard("misc/wood_3")),
+            queues.register(sprites.standard("misc/wood_4")),
+            queues.register(sprites.standard("misc/wood_5")));
 
     List<SpriteKey> treasures =
         List.of(
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/icon.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/treasure_1.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/treasure_2.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/treasure_3.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/treasure_4.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)),
-            queues.register(
-                new SpriteFile(
-                    "/geometry/misc/treasure_5.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false)));
+            queues.register(sprites.standard("misc/icon")),
+            queues.register(sprites.standard("misc/treasure_1")),
+            queues.register(sprites.standard("misc/treasure_2")),
+            queues.register(sprites.standard("misc/treasure_3")),
+            queues.register(sprites.standard("misc/treasure_4")),
+            queues.register(sprites.standard("misc/treasure_5")));
 
     logger.info("RaceData: beginning emoji sprite registration");
     SpriteKey gravestoneEmojiSprite =

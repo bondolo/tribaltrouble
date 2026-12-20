@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
+import java.io.IOException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -35,8 +36,8 @@ final class TribeDataTest {
   }
 
   @Test
-  void testHeadlessRaceData() {
-    TribeData tribeData = new TribeData();
+  void testHeadlessRaceData() throws IOException {
+    TribeData tribeData = SimulationData.load().tribeData();
     assertNotNull(tribeData);
 
     for (Tribe tribe : Tribe.values()) {

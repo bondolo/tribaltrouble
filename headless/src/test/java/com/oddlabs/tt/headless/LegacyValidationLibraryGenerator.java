@@ -9,6 +9,7 @@ import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.BufferedReader;
@@ -94,11 +95,12 @@ final class LegacyValidationLibraryGenerator {
     boolean allowBaselineChange = Boolean.getBoolean("legacy.allowBaselineChange");
 
     RunOutput[] outputs = new RunOutput[total];
+    SimulationData simulationData = SimulationData.load();
 
     inputs.parallelStream()
         .forEach(input -> {
           HeadlessMatchConfig config = toMatchConfig(input);
-          LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
+          LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner(simulationData);
           HeadlessMatchResult result = runner.run(config);
           verifyBaselineParity(input, result, allowBaselineChange);
           outputs[input.runId()] =

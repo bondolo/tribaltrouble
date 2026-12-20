@@ -185,7 +185,7 @@ class PlayerStartingEntitiesTest {
                 unitInfo,
                 null));
 
-    World world = new World(worldParams, landscape, configs);
+    World world = new World(worldParams, landscape, configs, TestWorlds.loadSimulationData());
 
     Player p = world.getPlayers().getFirst();
     assertTrue(p.getChieftain().isPresent(), "Chieftain should be initialized during world construction");

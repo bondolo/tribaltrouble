@@ -256,9 +256,12 @@ public final class FBO extends NativeResource<FBO.Buffer> {
 
   public void attachTexture(int attachmentPoint, Texture texture, int level) {
     GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, attachmentPoint, GL11.GL_TEXTURE_2D, texture.getHandle(), level);
-    if (attachmentPoint == GL30.GL_COLOR_ATTACHMENT0) colorTexture = texture;
-    else if (attachmentPoint == GL30.GL_COLOR_ATTACHMENT1) maskTexture = texture;
-    else if (attachmentPoint == GL30.GL_DEPTH_ATTACHMENT) depthTexture = texture;
+    switch (attachmentPoint) {
+      case GL30.GL_COLOR_ATTACHMENT0 -> colorTexture = texture;
+      case GL30.GL_COLOR_ATTACHMENT1 -> maskTexture = texture;
+      case GL30.GL_DEPTH_ATTACHMENT -> depthTexture = texture;
+      default -> {}
+    }
   }
 
   public void checkStatus() {

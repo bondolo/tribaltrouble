@@ -13,6 +13,7 @@ import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.Action;
@@ -62,7 +63,7 @@ final class AIDecouplingTest {
     recordingExecutor = new RecordingCommandExecutor();
     List<PlayerConfig> playerConfigs =
         List.of(new PlayerConfig(playerInfos.get(0), recordingExecutor), new PlayerConfig(playerInfos.get(1)));
-    world = new World(worldParams, landscape, playerConfigs);
+    world = new World(worldParams, landscape, playerConfigs, TestWorlds.loadSimulationData());
 
     player = world.getPlayers().getFirst();
   }

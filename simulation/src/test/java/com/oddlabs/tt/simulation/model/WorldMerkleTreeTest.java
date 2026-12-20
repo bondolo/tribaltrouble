@@ -13,6 +13,7 @@ import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.RandomState;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.WorldMerkleTree.BuildingNode;
@@ -357,6 +358,6 @@ final class WorldMerkleTreeTest {
                 PlayerControllerType.AI_STANDARD,
                 unitInfo,
                 null));
-    return new World(worldParams, landscape, configs);
+    return new World(worldParams, landscape, configs, TestWorlds.loadSimulationData());
   }
 }

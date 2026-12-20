@@ -5,10 +5,10 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /// Container and lifecycle manager for all simulation-side resource supply managers.
-public class SupplyManagers {
+public final class SupplyManagers {
   private final Map<SupplyType, SupplyManager> supply_managers;
 
-  public final void debugSpawn() {
+  public void debugSpawn() {
     supply_managers.values().forEach(SupplyManager::debugSpawnSupply);
   }
 
@@ -21,7 +21,7 @@ public class SupplyManagers {
     supply_managers = map;
   }
 
-  public final SupplyManager getSupplyManager(SupplyType type) {
+  public SupplyManager getSupplyManager(SupplyType type) {
     return supply_managers.get(type);
   }
 }

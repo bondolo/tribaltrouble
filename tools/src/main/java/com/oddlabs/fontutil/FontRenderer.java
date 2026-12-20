@@ -102,7 +102,7 @@ public final class FontRenderer {
     for (int end = iterator.next(); end != BreakIterator.DONE; start = end, end = iterator.next()) {
       result.add(combined.substring(start, end));
     }
-    return result;
+    return List.copyOf(result);
   }
 
   public FontRenderer(

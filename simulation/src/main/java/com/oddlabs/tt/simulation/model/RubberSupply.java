@@ -50,7 +50,15 @@ public final class RubberSupply extends SupplyModel implements Animated, Movable
 
   public RubberSupply(
       World world, int grid_x, int grid_y, float x, float y, RubberGroup group, float spawn_x, float spawn_y) {
-    super(world, grid_x, grid_y, x, y, INITIAL_SUPPLIES, false, SupplyGeometry.CHICKEN_BOUNDS);
+    super(
+        world,
+        grid_x,
+        grid_y,
+        x,
+        y,
+        INITIAL_SUPPLIES,
+        false,
+        world.getSimulationData().supplyGeometry().chickenBounds());
     this.path_tracker = new PathTracker(world.getUnitGrid(), this);
     this.group = group;
     start_grid_x = grid_x;

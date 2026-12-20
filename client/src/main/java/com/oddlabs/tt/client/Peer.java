@@ -22,6 +22,7 @@ import com.oddlabs.tt.engine.util.GLUtils;
 import com.oddlabs.tt.gui.GUI;
 import com.oddlabs.tt.gui.LocaleSettings;
 import com.oddlabs.tt.net.Network;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.window.DisplayMode;
 import com.oddlabs.tt.window.Window;
 import com.oddlabs.tt.window.WindowSettings;
@@ -63,6 +64,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
   private final FramePacer framePacer = new FramePacer();
   private final CameraState frustumState = new CameraState();
   private final RenderHost renderHost;
+  private final SimulationData simulationData;
   private @Nullable IntSupplier pathfindCountSupplier;
   private @Nullable Runnable renderFrameCallback;
 
@@ -98,7 +100,12 @@ public final class Peer implements AutoCloseable, DisplayModeController {
         .setSfxEnabled(audioSettings.play_sfx);
     window.setSettings(WindowSettings.from(settings));
     this.renderHost = new RenderHost(window, settings);
+    this.simulationData = SimulationData.load();
     this.frameTimeRecorder = new FrameTimeRecorder(gamePaths.logDir(), renderHost.getGpuTimer());
+  }
+
+  public SimulationData getSimulationData() {
+    return simulationData;
   }
 
   public void shutdown() {

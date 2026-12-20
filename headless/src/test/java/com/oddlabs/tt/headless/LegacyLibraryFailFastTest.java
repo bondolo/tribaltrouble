@@ -12,6 +12,7 @@ import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -167,7 +168,7 @@ final class LegacyLibraryFailFastTest {
   }
 
   @Test
-  void runCancellableStopsPromptlyWhenCancelled() {
+  void runCancellableStopsPromptlyWhenCancelled() throws IOException {
     IslandConfig island = new IslandConfig(Terrain.NATIVE, 256, 0.5f, 0.5f, 0.5f, 42);
     WorldParameters params = new WorldParameters("42", Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
     UnitInfo units = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);

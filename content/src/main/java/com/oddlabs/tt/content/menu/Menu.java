@@ -2,6 +2,7 @@ package com.oddlabs.tt.content.menu;
 
 import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.tt.base.animation.AnimationManager;
+import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.ProgressListener;
@@ -42,6 +43,7 @@ import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.scenery.LandscapeRenderer;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
@@ -333,10 +335,18 @@ public abstract class Menu extends CameraDelegate<Camera> {
     Landscape landscape =
         ProgressListener.subTask(0.40f, () -> generator.generate(players.size(), world_params.initialUnitCount(), 0f));
     WorldInfo<Texture> world_info = ProgressListener.subTask(0.30f, () -> LandscapeBaker.bakeWorld(landscape));
-    RenderQueues render_queues = new RenderQueues();
+    var simulationData = peer.getSimulationData();
+    RenderQueues render_queues = new RenderQueues(simulationData.geometryBounds());
     var landscapeAssets = ProgressListener.subTask(0.15f, () -> LandscapeAssetsLoader.load(render_queues));
     var assets = AssetRegistry.forLandscape(landscapeAssets);
-    World world = new World(world_params, world_info.landscape(), PlayerConfig.from(players));
+    World world =
+        new World(
+            world_params,
+            world_info.landscape(),
+            PlayerConfig.from(players),
+            NotificationListener.EMPTY,
+            GameSpeed.NORMAL,
+            simulationData);
     ProgressListener.progress(0.15f);
     AnimationManager menuAnimationManager = new AnimationManager();
     LandscapeRenderer landscape_renderer = new LandscapeRenderer(world, world_info, menuAnimationManager);

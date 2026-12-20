@@ -21,7 +21,7 @@ import com.oddlabs.tt.engine.render.Texture;
 import com.oddlabs.tt.engine.render.WaveAnimation;
 import com.oddlabs.tt.engine.render.state.ScenePassContext;
 import com.oddlabs.tt.engine.resource.Resources;
-import com.oddlabs.tt.engine.resource.SpriteFile;
+import com.oddlabs.tt.engine.resource.SpriteFileFactory;
 import com.oddlabs.tt.scenery.LandscapeRenderer;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup;
 import com.oddlabs.tt.simulation.landscape.TreeGroup;
@@ -48,7 +48,7 @@ final class TreeRenderer implements SubSceneRenderer, AutoCloseable, Animated {
 
   private final EnumMap<TreeType, List<TreeSupply>> render_lists = createTreeListMap();
   private final EnumMap<TreeType, List<TreeSupply>> respond_render_lists = createTreeListMap();
-  private final Map<TreeType, Tree> trees = loadTrees();
+  private final Map<TreeType, Tree> trees;
   private final IdentityHashMap<TreeSupply, TreeRenderState> render_states = new IdentityHashMap<>();
   private final RespondManager respond_manager;
   private final WaveAnimation wave_animation = new WaveAnimation(TREE_WAVE_SCALE);
@@ -75,11 +75,13 @@ final class TreeRenderer implements SubSceneRenderer, AutoCloseable, Animated {
       RespondManager respond_manager,
       InstancedSpriteRenderer instancedSpriteRenderer,
       AnimationManager animationManager,
-      @Nullable LandscapeRenderer landscapeRenderer) {
+      @Nullable LandscapeRenderer landscapeRenderer,
+      SpriteFileFactory spriteFiles) {
     this.cheat = cheat;
     this.respond_manager = respond_manager;
     this.animationManager = animationManager;
     this.landscapeRenderer = landscapeRenderer;
+    this.trees = loadTrees(spriteFiles);
     this.treeBatches = createTreeBatches(instancedSpriteRenderer);
     animationManager.registerAnimation(this);
   }
@@ -92,37 +94,38 @@ final class TreeRenderer implements SubSceneRenderer, AutoCloseable, Animated {
     return map;
   }
 
-  static String trunkPath(TreeType type) {
+  static String trunkModelId(TreeType type) {
     return switch (type) {
-      case JUNGLE -> "/geometry/misc/jungle_tree_trunk.binsprite";
-      case PALM -> "/geometry/misc/palm_trunk.binsprite";
-      case OAK -> "/geometry/misc/oak_tree_trunk.binsprite";
-      case PINE -> "/geometry/misc/pine_tree_trunk.binsprite";
+      case JUNGLE -> "misc/jungle_tree_trunk";
+      case PALM -> "misc/palm_trunk";
+      case OAK -> "misc/oak_tree_trunk";
+      case PINE -> "misc/pine_tree_trunk";
     };
   }
 
-  static String crownPath(TreeType type) {
+  static String crownModelId(TreeType type) {
     return switch (type) {
-      case JUNGLE -> "/geometry/misc/jungle_tree_crown.binsprite";
-      case PALM -> "/geometry/misc/palm_crown.binsprite";
-      case OAK -> "/geometry/misc/oak_tree_crown.binsprite";
-      case PINE -> "/geometry/misc/pine_tree_crown.binsprite";
+      case JUNGLE -> "misc/jungle_tree_crown";
+      case PALM -> "misc/palm_crown";
+      case OAK -> "misc/oak_tree_crown";
+      case PINE -> "misc/pine_tree_crown";
     };
   }
 
-  private static Tree loadTree(TreeType type) {
+  private static Tree loadTree(TreeType type, SpriteFileFactory spriteFiles) {
     SpriteList crown =
-        Resources.findResource(new SpriteFile(crownPath(type), CROWN_MIPMAP_CUTOFF, false, false, true, false, true));
+        Resources.findResource(
+            spriteFiles.create(crownModelId(type), CROWN_MIPMAP_CUTOFF, false, false, true, false, true));
     SpriteList trunk =
-        Resources.findResource(new SpriteFile(trunkPath(type), CROWN_MIPMAP_CUTOFF, true, true, true, false));
+        Resources.findResource(spriteFiles.create(trunkModelId(type), CROWN_MIPMAP_CUTOFF, true, true, true, false));
     var shadow = EntityVisualMetrics.tree(type);
     return new Tree(trunk, crown, shadow.shadowDiameter(), shadow.shadowOpacity(), shadow.shadowVerticalCenter());
   }
 
-  private static Map<TreeType, Tree> loadTrees() {
+  private static Map<TreeType, Tree> loadTrees(SpriteFileFactory spriteFiles) {
     var trees = new EnumMap<TreeType, Tree>(TreeType.class);
     for (TreeType type : TreeType.values()) {
-      trees.put(type, loadTree(type));
+      trees.put(type, loadTree(type, spriteFiles));
     }
     return Collections.unmodifiableMap(trees);
   }

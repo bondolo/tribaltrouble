@@ -17,5 +17,7 @@ dependencies {
     api(project(":engine"))
     compileOnlyApi(libs.jspecify)
 
-    testRuntimeOnly(project(":assets"))
+    testRuntimeOnly(project(":assets")) {
+        capabilities { requireCapability("com.oddlabs.tribaltrouble:assets-data") }
+    }
 }

@@ -15,5 +15,7 @@ dependencies {
     testImplementation(testFixtures(project(":common")))
     testImplementation(testFixtures(project(":simulation")))
     testImplementation(project(":server"))
-    testRuntimeOnly(project(":assets"))
+    testRuntimeOnly(project(":assets")) {
+        capabilities { requireCapability("com.oddlabs.tribaltrouble:assets-data") }
+    }
 }

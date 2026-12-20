@@ -1,11 +1,9 @@
 package com.oddlabs.net;
 
+import com.oddlabs.util.SerdeMappers;
 import io.micronaut.core.type.Argument;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.config.DeserializationConfiguration;
-import io.micronaut.serde.config.SerializationConfiguration;
-import io.micronaut.serde.config.annotation.SerdeConfig;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -13,41 +11,7 @@ import java.nio.ByteBuffer;
 
 /// Reflection-free [MessageCodec] backed by Micronaut Serde's compile-time [ObjectMapper].
 public final class SerdeMessageCodec<M> implements MessageCodec<M> {
-  private static final int DEFAULT_ARRAY_SIZE_THRESHOLD = 100;
-
-  private static final SerializationConfiguration NON_NULL_SERIALIZATION =
-      new SerializationConfiguration() {
-        @Override
-        public SerdeConfig.SerInclude getInclusion() {
-          return SerdeConfig.SerInclude.NON_NULL;
-        }
-
-        @Override
-        public boolean isAlwaysSerializeErrorsAsList() {
-          return true;
-        }
-      };
-
-  private static final DeserializationConfiguration STRICT_DESERIALIZATION =
-      new DeserializationConfiguration() {
-        @Override
-        public boolean isIgnoreUnknown() {
-          return true;
-        }
-
-        @Override
-        public int getArraySizeThreshold() {
-          return DEFAULT_ARRAY_SIZE_THRESHOLD;
-        }
-
-        @Override
-        public boolean isStrictNullable() {
-          return true;
-        }
-      };
-
-  private static final ObjectMapper MAPPER =
-      ObjectMapper.getDefault().cloneWithConfiguration(null, NON_NULL_SERIALIZATION, STRICT_DESERIALIZATION);
+  private static final ObjectMapper MAPPER = SerdeMappers.strictJsonMapper();
 
   private final Argument<M> messageType;
   private final WireFormat format;

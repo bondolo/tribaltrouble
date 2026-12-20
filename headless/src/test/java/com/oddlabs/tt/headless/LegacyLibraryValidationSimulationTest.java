@@ -8,6 +8,7 @@ import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.IntRangeFilter;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.BufferedReader;
@@ -45,8 +46,13 @@ final class LegacyLibraryValidationSimulationTest {
   static final int DEFAULT_MAX_FAILURES = 10;
 
   private final AtomicInteger failureCount = new AtomicInteger(0);
+  private final SimulationData simulationData;
   private final int maxFailures =
       parseMaxFailures(System.getProperty("maxFailures", System.getProperty("test.maxFailures")));
+
+  LegacyLibraryValidationSimulationTest() throws IOException {
+    this.simulationData = SimulationData.load();
+  }
 
   record LegacyRunRecord(
       int lineNumber,
@@ -88,7 +94,7 @@ final class LegacyLibraryValidationSimulationTest {
         failureCount,
         maxFailures,
         record,
-        cancelled -> new LegacyValidationMatchRunner().runCancellable(toMatchConfig(record), cancelled));
+        cancelled -> new LegacyValidationMatchRunner(simulationData).runCancellable(toMatchConfig(record), cancelled));
   }
 
   static int parseMaxFailures(@Nullable String raw) {

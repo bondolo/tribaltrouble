@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.landscape;
 
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.animation.SimulationClock;
+import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.simulation.TickListener;
@@ -9,6 +10,7 @@ import com.oddlabs.tt.simulation.model.AbstractElementNode;
 import com.oddlabs.tt.simulation.model.Distributable;
 import com.oddlabs.tt.simulation.model.DistributableTable;
 import com.oddlabs.tt.simulation.model.Model;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.model.SupplyManager;
 import com.oddlabs.tt.simulation.model.SupplyManagers;
 import com.oddlabs.tt.simulation.model.SupplyType;
@@ -42,7 +44,7 @@ public final class World implements SimulationClock {
   private final AbstractTreeGroup tree_root;
   private final AbstractElementNode<Model> element_root;
   private final WorldParameters worldParameters;
-  private final TribeData tribe_resources = new TribeData();
+  private final SimulationData simulationData;
   private final Terrain terrain;
   private final DistributableTable distributable_table = new DistributableTable();
   private final List<TickListener> tickListeners = new ArrayList<>();
@@ -54,8 +56,16 @@ public final class World implements SimulationClock {
     return terrain;
   }
 
+  public SimulationData getSimulationData() {
+    return simulationData;
+  }
+
+  public GeometryBounds getGeometryBounds() {
+    return simulationData.geometryBounds();
+  }
+
   public TribeData getTribeData() {
-    return tribe_resources;
+    return simulationData.tribeData();
   }
 
   public int getChecksum() {
@@ -117,21 +127,21 @@ public final class World implements SimulationClock {
     return getAnimationManagerRealTime().getTick();
   }
 
-  public World(WorldParameters worldParams, Landscape landscape, List<PlayerConfig> playerConfigs) {
-    this(worldParams, landscape, playerConfigs, NotificationListener.EMPTY, GameSpeed.NORMAL);
-  }
-
   public World(
-      WorldParameters worldParams, Landscape landscape, List<PlayerConfig> playerConfigs, GameSpeed initialGameSpeed) {
-    this(worldParams, landscape, playerConfigs, NotificationListener.EMPTY, initialGameSpeed);
-  }
-
-  public World(
-      WorldParameters world_params,
+      WorldParameters worldParams,
       Landscape landscape,
       List<PlayerConfig> playerConfigs,
-      NotificationListener notification_listener) {
-    this(world_params, landscape, playerConfigs, notification_listener, GameSpeed.NORMAL);
+      SimulationData simulationData) {
+    this(worldParams, landscape, playerConfigs, NotificationListener.EMPTY, GameSpeed.NORMAL, simulationData);
+  }
+
+  public World(
+      WorldParameters worldParams,
+      Landscape landscape,
+      List<PlayerConfig> playerConfigs,
+      GameSpeed initialGameSpeed,
+      SimulationData simulationData) {
+    this(worldParams, landscape, playerConfigs, NotificationListener.EMPTY, initialGameSpeed, simulationData);
   }
 
   public World(
@@ -139,13 +149,24 @@ public final class World implements SimulationClock {
       Landscape landscape,
       List<PlayerConfig> playerConfigs,
       NotificationListener notification_listener,
-      GameSpeed initialGameSpeed) {
+      SimulationData simulationData) {
+    this(world_params, landscape, playerConfigs, notification_listener, GameSpeed.NORMAL, simulationData);
+  }
+
+  public World(
+      WorldParameters world_params,
+      Landscape landscape,
+      List<PlayerConfig> playerConfigs,
+      NotificationListener notification_listener,
+      GameSpeed initialGameSpeed,
+      SimulationData simulationData) {
     IO.println("****************** Generating landscape ********************");
     this.terrain = landscape.terrain();
     this.max_unit_count = world_params.maxUnitCount();
     this.notification_listener = notification_listener;
     this.gamespeed = initialGameSpeed;
     this.worldParameters = world_params;
+    this.simulationData = simulationData;
     long time_start = System.currentTimeMillis();
 
     world = new HeightMap(this, landscape);

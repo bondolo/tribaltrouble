@@ -101,6 +101,7 @@ public final class Picker implements Updatable<TimerAnimation> {
   private final TimerAnimation tool_tip_timer;
   private final LandscapeRenderer landscape_renderer;
   private final TransformInterpolator transform_interpolator;
+  private final TreePicker tree_picker;
   private final @Nullable GUIIcons icons;
   private final RespondManager respond_manager;
   private final Player local_player;
@@ -159,6 +160,7 @@ public final class Picker implements Updatable<TimerAnimation> {
     this.respond_manager = new RespondManager(manager);
     this.landscape_renderer = landscape_renderer;
     this.transform_interpolator = transform_interpolator;
+    this.tree_picker = new TreePicker(local_player.getWorld().getGeometryBounds());
     this.icons = icons;
   }
 
@@ -590,7 +592,7 @@ public final class Picker implements Updatable<TimerAnimation> {
 
   private void pickResources() {
     tree_pick_list.clear();
-    TreePicker.pick(local_player.getWorld(), tmp_camera, tree_pick_list);
+    tree_picker.pick(local_player.getWorld(), tmp_camera, tree_pick_list);
   }
 
   public void debugRender() {

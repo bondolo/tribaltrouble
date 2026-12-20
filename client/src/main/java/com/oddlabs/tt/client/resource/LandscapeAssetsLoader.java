@@ -10,6 +10,7 @@ import com.oddlabs.tt.engine.render.RenderQueues;
 import com.oddlabs.tt.engine.render.ShadowListKey;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.resource.SpriteFile;
+import com.oddlabs.tt.engine.resource.SpriteFileFactory;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -30,11 +31,12 @@ public final class LandscapeAssetsLoader {
   public static AssetRegistry.LandscapeAssets load(RenderQueues queues) {
     int num_progress = 13;
     ProgressListener.progress(10f / num_progress);
+    SpriteFileFactory sprites = queues.spriteFiles();
 
     var fragments =
         IntStream.rangeClosed(1, SUPPLY_FRAGMENT_COUNT)
-            .mapToObj(i -> String.format("/geometry/misc/rock_%d.binsprite", i))
-            .map(rsrc -> new SpriteFile(rsrc, RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false))
+            .mapToObj(i -> String.format("misc/rock_%d", i))
+            .map(sprites::standard)
             .toArray(SpriteFile[]::new);
 
     List<SpriteKey> rockFragmentSprites = Arrays.stream(fragments).map(queues::register).toList();
@@ -47,21 +49,20 @@ public final class LandscapeAssetsLoader {
     plantSprites.put(
         Terrain.NATIVE,
         IntStream.rangeClosed(1, 4)
-            .mapToObj(i -> String.format("/geometry/misc/plant_%d.binsprite", i))
-            .map(rsrc -> new SpriteFile(rsrc, RenderConfig.NO_MIPMAP_CUTOFF, false, false, true, false, true))
+            .mapToObj(i -> String.format("misc/plant_%d", i))
+            .map(rsrc -> sprites.create(rsrc, RenderConfig.NO_MIPMAP_CUTOFF, false, false, true, false, true))
             .map(queues::register)
             .toList());
     plantSprites.put(
         Terrain.VIKING,
         IntStream.rangeClosed(1, 4)
-            .mapToObj(i -> String.format("/geometry/misc/viking_plant_%d.binsprite", i))
-            .map(rsrc -> new SpriteFile(rsrc, RenderConfig.NO_MIPMAP_CUTOFF, false, false, true, false, true))
+            .mapToObj(i -> String.format("misc/viking_plant_%d", i))
+            .map(rsrc -> sprites.create(rsrc, RenderConfig.NO_MIPMAP_CUTOFF, false, false, true, false, true))
             .map(queues::register)
             .toList());
     ProgressListener.progress(1f / num_progress);
 
-    SpriteFile sprite_list_chicken =
-        new SpriteFile("/geometry/misc/chicken.binsprite", RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    SpriteFile sprite_list_chicken = sprites.standard("misc/chicken");
     SpriteKey chicken = queues.register(sprite_list_chicken);
     ShadowListKey<SelectableShadowRenderer> defaultShadow =
         queues.registerShadowRenderer(

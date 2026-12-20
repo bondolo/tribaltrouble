@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.geom.FixedBounds;
+import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
+import java.io.IOException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -30,10 +32,11 @@ final class SupplyGeometryTest {
   }
 
   @Test
-  void staticSupplyBoundsHaveExpectedCountsAndDimensions() {
-    assertValidSymmetricBounds(SupplyGeometry.ROCK_BOUNDS, 1);
-    assertSame(SupplyGeometry.ROCK_BOUNDS, SupplyGeometry.IRON_BOUNDS);
-    assertValidSymmetricBounds(SupplyGeometry.CHICKEN_BOUNDS, 5);
+  void supplyBoundsHaveExpectedCountsAndDimensions() throws IOException {
+    SupplyGeometry geometry = new SupplyGeometry(GeometryBounds.load());
+    assertValidSymmetricBounds(geometry.rockBounds(), 1);
+    assertSame(geometry.rockBounds(), geometry.ironBounds());
+    assertValidSymmetricBounds(geometry.chickenBounds(), 5);
   }
 
   @Test
@@ -44,9 +47,10 @@ final class SupplyGeometryTest {
     RubberGroup group = new RubberGroup(world);
     RubberSupply chicken = new RubberSupply(world, 14, 14, 28f, 28f, group, 20f, 20f);
 
-    assertSame(SupplyGeometry.ROCK_BOUNDS, rock.getLocalBounds());
-    assertSame(SupplyGeometry.IRON_BOUNDS, iron.getLocalBounds());
-    assertSame(SupplyGeometry.CHICKEN_BOUNDS, chicken.getLocalBounds());
+    SupplyGeometry geometry = world.getSimulationData().supplyGeometry();
+    assertSame(geometry.rockBounds(), rock.getLocalBounds());
+    assertSame(geometry.ironBounds(), iron.getLocalBounds());
+    assertSame(geometry.chickenBounds(), chicken.getLocalBounds());
     assertTrue(rock.isValid());
     assertTrue(iron.isValid());
     assertTrue(chicken.isValid());

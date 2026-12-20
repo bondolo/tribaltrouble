@@ -7,6 +7,7 @@ import static com.oddlabs.tt.simulation.model.Ability.MAGIC;
 import static com.oddlabs.tt.simulation.model.Ability.TARGET;
 import static com.oddlabs.tt.simulation.model.Ability.THROW;
 
+import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
@@ -59,18 +60,18 @@ public final class TribeData {
     };
   }
 
-  public TribeData() {
-    this.tribeInfos = createDefaultTribeInfos();
+  public TribeData(GeometryBounds geometryBounds) {
+    this.tribeInfos = createDefaultTribeInfos(new TribeGeometry(geometryBounds));
   }
 
   public TribeInfo getTribeInfo(Tribe tribe) {
     return tribeInfos.get(tribe);
   }
 
-  private static EnumMap<Tribe, TribeInfo> createDefaultTribeInfos() {
+  private static EnumMap<Tribe, TribeInfo> createDefaultTribeInfos(TribeGeometry geometry) {
     EnumMap<Tribe, TribeInfo> tribeInfos = new EnumMap<>(Tribe.class);
-    tribeInfos.put(Tribe.NATIVES, createNativesTribeInfo());
-    tribeInfos.put(Tribe.VIKINGS, createVikingsTribeInfo());
+    tribeInfos.put(Tribe.NATIVES, createNativesTribeInfo(geometry));
+    tribeInfos.put(Tribe.VIKINGS, createVikingsTribeInfo(geometry));
     return tribeInfos;
   }
 
@@ -100,11 +101,11 @@ public final class TribeData {
         name);
   }
 
-  private static TribeInfo createVikingsTribeInfo() {
+  private static TribeInfo createVikingsTribeInfo(TribeGeometry geometry) {
     BuildingTemplate vikingQuarters =
         createBuildingTemplate(
             BuildingType.QUARTERS,
-            TribeGeometry.VIKING_QUARTERS,
+            geometry.vikingQuarters,
             QUARTERS_SIZE,
             QUARTERS_HIT_POINTS,
             QuartersRole::new,
@@ -116,7 +117,7 @@ public final class TribeData {
     BuildingTemplate vikingArmory =
         createBuildingTemplate(
             BuildingType.ARMORY,
-            TribeGeometry.VIKING_ARMORY,
+            geometry.vikingArmory,
             ARMORY_SIZE,
             ARMORY_HIT_POINTS,
             ArmoryRole::new,
@@ -128,7 +129,7 @@ public final class TribeData {
     BuildingTemplate vikingTower =
         createBuildingTemplate(
             BuildingType.TOWER,
-            TribeGeometry.VIKING_TOWER,
+            geometry.vikingTower,
             TOWER_SIZE,
             TOWER_HIT_POINTS,
             TowerRole::new,
@@ -137,9 +138,9 @@ public final class TribeData {
             9.55f,
             i18n("tower"));
 
-    TribeGeometry.UnitBounds warriorGeom = TribeGeometry.VIKING_WARRIOR;
-    TribeGeometry.UnitBounds peonGeom = TribeGeometry.VIKING_PEON;
-    TribeGeometry.UnitBounds chieftainGeom = TribeGeometry.VIKING_CHIEFTAIN;
+    TribeGeometry.UnitBounds warriorGeom = geometry.vikingWarrior;
+    TribeGeometry.UnitBounds peonGeom = geometry.vikingPeon;
+    TribeGeometry.UnitBounds chieftainGeom = geometry.vikingChieftain;
 
     WeaponFactory vikingWarriorRockWeapon =
         new ThrowingFactory<>(WeaponTier.ROCK, RockAxeWeapon::new, 0.5f, THROW_RANGE, 29f / 58f);
@@ -237,11 +238,11 @@ public final class TribeData {
         vikingMagic);
   }
 
-  private static TribeInfo createNativesTribeInfo() {
+  private static TribeInfo createNativesTribeInfo(TribeGeometry geometry) {
     BuildingTemplate nativeQuarters =
         createBuildingTemplate(
             BuildingType.QUARTERS,
-            TribeGeometry.NATIVE_QUARTERS,
+            geometry.nativeQuarters,
             QUARTERS_SIZE,
             QUARTERS_HIT_POINTS,
             QuartersRole::new,
@@ -253,7 +254,7 @@ public final class TribeData {
     BuildingTemplate nativeArmory =
         createBuildingTemplate(
             BuildingType.ARMORY,
-            TribeGeometry.NATIVE_ARMORY,
+            geometry.nativeArmory,
             ARMORY_SIZE,
             ARMORY_HIT_POINTS,
             ArmoryRole::new,
@@ -265,7 +266,7 @@ public final class TribeData {
     BuildingTemplate nativeTower =
         createBuildingTemplate(
             BuildingType.TOWER,
-            TribeGeometry.NATIVE_TOWER,
+            geometry.nativeTower,
             TOWER_SIZE,
             TOWER_HIT_POINTS,
             TowerRole::new,
@@ -274,9 +275,9 @@ public final class TribeData {
             13f,
             i18n("tower"));
 
-    TribeGeometry.UnitBounds warriorGeom = TribeGeometry.NATIVE_WARRIOR;
-    TribeGeometry.UnitBounds peonGeom = TribeGeometry.NATIVE_PEON;
-    TribeGeometry.UnitBounds chieftainGeom = TribeGeometry.NATIVE_CHIEFTAIN;
+    TribeGeometry.UnitBounds warriorGeom = geometry.nativeWarrior;
+    TribeGeometry.UnitBounds peonGeom = geometry.nativePeon;
+    TribeGeometry.UnitBounds chieftainGeom = geometry.nativeChieftain;
 
     float nativeSpearReleaseRatio = AppConfig.LEGACY_DETERMINISTIC ? 46f / 100f : 44f / 100f;
     WeaponFactory nativeWarriorRockWeapon =

@@ -2,25 +2,39 @@ package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.geom.FixedBounds;
-import com.oddlabs.tt.base.geom.SpriteBounds;
+import com.oddlabs.tt.base.geom.GeometryBounds;
 import java.util.List;
 
-/// Precomputed bounding boxes for supply models loaded from sprite asset headers.
+/// Asset-backed bounding boxes for supply models loaded from `geometry-bounds.json`.
 final class SupplyGeometry {
   private static final int SUPPLY_FRAGMENT_COUNT = 5;
 
-  static final List<FixedBounds> ROCK_BOUNDS = loadRockBounds();
+  private final List<FixedBounds> rockBounds;
+  private final List<FixedBounds> ironBounds;
+  private final List<FixedBounds> chickenBounds;
 
-  static final List<FixedBounds> IRON_BOUNDS = ROCK_BOUNDS;
+  SupplyGeometry(GeometryBounds geometry) {
+    this.rockBounds = loadRockBounds(geometry);
+    this.ironBounds = this.rockBounds;
+    this.chickenBounds = geometry.bounds("misc/chicken");
+  }
 
-  static final List<FixedBounds> CHICKEN_BOUNDS = SpriteBounds.load("/geometry/misc/chicken.binsprite");
+  List<FixedBounds> rockBounds() {
+    return rockBounds;
+  }
 
-  private SupplyGeometry() {}
+  List<FixedBounds> ironBounds() {
+    return ironBounds;
+  }
 
-  private static List<FixedBounds> loadRockBounds() {
+  List<FixedBounds> chickenBounds() {
+    return chickenBounds;
+  }
+
+  private static List<FixedBounds> loadRockBounds(GeometryBounds geometry) {
     BoundingBox unionRockBox = new BoundingBox();
     for (int i = 1; i <= SUPPLY_FRAGMENT_COUNT; i++) {
-      for (FixedBounds box : SpriteBounds.load(String.format("/geometry/misc/rock_%d.binsprite", i))) {
+      for (FixedBounds box : geometry.bounds("misc/rock_" + i)) {
         unionRockBox.expandBounds(box);
       }
     }

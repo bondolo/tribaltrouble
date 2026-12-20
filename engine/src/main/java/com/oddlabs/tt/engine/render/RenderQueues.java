@@ -1,9 +1,11 @@
 package com.oddlabs.tt.engine.render;
 
+import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.engine.image.GLImage;
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.resource.SpriteFile;
+import com.oddlabs.tt.engine.resource.SpriteFileFactory;
 import com.oddlabs.util.Utils;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,8 +36,15 @@ public final class RenderQueues implements AutoCloseable {
   private final InstancedSpriteRenderer spriteRenderer = new InstancedSpriteRenderer();
   private final DecalRenderer decalRenderer = new DecalRenderer();
   private final MapDotRenderer mapDotRenderer = new MapDotRenderer(spriteRenderer);
+  private final SpriteFileFactory spriteFiles;
 
-  public RenderQueues() {}
+  public RenderQueues(GeometryBounds geometryBounds) {
+    this.spriteFiles = new SpriteFileFactory(geometryBounds);
+  }
+
+  public SpriteFileFactory spriteFiles() {
+    return spriteFiles;
+  }
 
   public MapDotRenderer getMapDotRenderer() {
     return mapDotRenderer;

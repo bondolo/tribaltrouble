@@ -22,5 +22,7 @@ dependencies {
     implementation(libs.joml)
     compileOnlyApi(libs.jspecify)
     testImplementation(testFixtures(project(":simulation")))
-    testRuntimeOnly(project(":assets"))
+    testRuntimeOnly(project(":assets")) {
+        capabilities { requireCapability("com.oddlabs.tribaltrouble:assets-data") }
+    }
 }

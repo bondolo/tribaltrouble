@@ -5,11 +5,14 @@ import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.util.IntRangeFilter;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.World;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.model.WorldMerkleTree;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +28,16 @@ import org.jspecify.annotations.Nullable;
 public final class LegacyValidationMatchRunner {
   private static final Logger logger = Logger.getLogger(LegacyValidationMatchRunner.class.getSimpleName());
   private static final int CANCEL_CHECK_MASK = 0xFF;
+
+  private final SimulationData simulationData;
+
+  public LegacyValidationMatchRunner() throws IOException {
+    this(SimulationData.load());
+  }
+
+  public LegacyValidationMatchRunner(SimulationData simulationData) {
+    this.simulationData = simulationData;
+  }
 
   public HeadlessMatchResult run(HeadlessMatchConfig config) {
     return runCancellable(config, () -> false).orElseThrow();
@@ -45,7 +58,14 @@ public final class LegacyValidationMatchRunner {
       playerConfigs.add(new PlayerConfig(info));
     }
 
-    World world = new World(config.worldParameters(), landscape, playerConfigs);
+    World world =
+        new World(
+            config.worldParameters(),
+            landscape,
+            playerConfigs,
+            NotificationListener.EMPTY,
+            GameSpeed.NORMAL,
+            simulationData);
 
     for (int i = 0; i < numMatchPlayers; i++) {
       var pConfig = config.players().get(i);

@@ -112,7 +112,8 @@ public final class WorldViewer implements Animated, AutoCloseable {
     this.notification_manager =
         new NotificationManager(
             gui_root, audioManager, icons.getNotifyArrow(), icons.getNotifyArrowHeadX(), icons.getNotifyArrowHeadY());
-    RenderQueues render_queues = new RenderQueues();
+    var simulationData = peer.getSimulationData();
+    RenderQueues render_queues = new RenderQueues(simulationData.geometryBounds());
     var landscapeAssets = ProgressListener.subTask(0.15f, () -> LandscapeAssetsLoader.load(render_queues));
     var harvestEmojis = createHarvestEmojis(render_queues, icons);
     var gameAssets = ProgressListener.subTask(0.35f, () -> TribalAssetsLoader.load(render_queues, harvestEmojis));
@@ -144,7 +145,14 @@ public final class WorldViewer implements Animated, AutoCloseable {
       playerConfigs.add(
           new PlayerConfig(player_infos.get(i), null, PlayerControllerType.fromSlot(slot), unitInfo, chieftainName));
     }
-    this.world = new World(world_params, world_info.landscape(), playerConfigs, ingame_info.getInitialGameSpeed());
+    this.world =
+        new World(
+            world_params,
+            world_info.landscape(),
+            playerConfigs,
+            NotificationListener.EMPTY,
+            ingame_info.getInitialGameSpeed(),
+            simulationData);
     ProgressListener.progress(0.10f);
     this.local_player = world.getPlayers().get(player_slot);
     this.selection = new Selection(local_player);

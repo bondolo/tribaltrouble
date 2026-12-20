@@ -128,7 +128,8 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
             picker.getRespondManager(),
             render_queues.getInstancedRenderer(),
             picker.getAnimationManager(),
-            landscape_renderer);
+            landscape_renderer,
+            render_queues.spriteFiles());
     this.tree_renderer.initTreeBounds(world.getTreeRoot());
     this.plantRenderer =
         new PlantRenderer(

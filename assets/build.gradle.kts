@@ -8,6 +8,14 @@ plugins {
     alias(libs.plugins.lwjgl3)
 }
 
+val data = sourceSets.create("data")
+
+java {
+    registerFeature("data") {
+        usingSourceSet(data)
+    }
+}
+
 lwjgl {
     version = libs.versions.lwjgl.get()
     implementation(
@@ -237,16 +245,20 @@ val convertVikingTreesNormal = convertTexture("convertVikingTreesNormal",
 convertVikingTreesNormal.configure { dependsOn(generateTreeNormalMaps) }
 
 // 5. Geometry
+val boundsFile = layout.buildDirectory.file("data/geometry-bounds.json")
 val geometry = tasks.register<JavaExec>("geometry") {
     group = "build"
-    description = "Converts XML geometry definitions to binary format."
+    description = "Converts XML geometry definitions to binary format and emits geometry-bounds.json."
     mainClass.set("com.oddlabs.converter.ConvertToBinary")
     classpath = converter
     val outDir = layout.buildDirectory.dir("geometry_bin")
-    inputs.file("geometry/geometry.xml")
     inputs.dir("geometry")
     outputs.dir(outDir)
-    args = listOf("geometry.xml", "geometry", outDir.get().asFile.absolutePath)
+    outputs.file(boundsFile)
+    doFirst {
+        delete(outDir)
+    }
+    args = listOf("geometry.xml", "geometry", outDir.get().asFile.absolutePath, boundsFile.get().asFile.absolutePath)
     jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
 }
 
@@ -257,11 +269,21 @@ val textures = tasks.register("textures") {
               convertTreesNormal, convertVikingTreesNormal)
 }
 
+tasks.named<Copy>("processDataResources") {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn(geometry)
+    from(layout.buildDirectory.dir("data")) { into("data") }
+    from("data") { into("data") }
+    from("schemas") { into("schemas") }
+}
+
 tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     dependsOn(geometry, textures)
     
     from(layout.buildDirectory.dir("geometry_bin")) { into("geometry") }
+    from(layout.buildDirectory.dir("data")) { into("data") }
+    from("data") { into("data") }
     from(fontInfoDir) { into("font") }
     from(layout.buildDirectory.dir("textures/font")) { into("textures/font") }
     from(layout.buildDirectory.dir("textures/models")) { into("textures/models") }

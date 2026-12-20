@@ -361,18 +361,22 @@ final class NativeIsland0 extends Island {
           int x = 230 * 2;
           int y = 108 * 2;
           Camera camera = getViewer().getDelegate().getCamera();
-          if (camera instanceof GameCamera gameCamera) {
-            getViewer().getGUIRoot().pushDelegate(new JumpDelegate(getViewer(), gameCamera, x, y, 200f, 3f, dialog2));
-          } else if (camera instanceof MapCamera mapCamera) {
-            mapCamera.mapGoto(x, y, true);
-            dialog2.run();
-          } else if (camera instanceof JumpCamera || camera instanceof FirstPersonCamera) {
-            getViewer().getGUIRoot().removeDelegate(getViewer().getGUIRoot().getDelegate());
-            getViewer()
-                .getGUIRoot()
-                .pushDelegate(new JumpDelegate(getViewer(), getViewer().getCamera(), x, y, 200f, 3f, dialog2));
-          } else {
-            throw new RuntimeException("Camera = " + camera);
+          switch (camera) {
+            case GameCamera gameCamera ->
+                getViewer()
+                    .getGUIRoot()
+                    .pushDelegate(new JumpDelegate(getViewer(), gameCamera, x, y, 200f, 3f, dialog2));
+            case MapCamera mapCamera -> {
+              mapCamera.mapGoto(x, y, true);
+              dialog2.run();
+            }
+            case JumpCamera _, FirstPersonCamera _ -> {
+              getViewer().getGUIRoot().removeDelegate(getViewer().getGUIRoot().getDelegate());
+              getViewer()
+                  .getGUIRoot()
+                  .pushDelegate(new JumpDelegate(getViewer(), getViewer().getCamera(), x, y, 200f, 3f, dialog2));
+            }
+            case null, default -> throw new RuntimeException("Camera = " + camera);
           }
         });
   }
