@@ -17,7 +17,6 @@ import java.util.Comparator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
-import java.util.zip.GZIPInputStream;
 
 /// Provides shared network, serialization, power-of-two, resource, and image-buffer utilities.
 public final class Utils {
@@ -102,32 +101,14 @@ public final class Utils {
   }
 
   public static <T> T loadObject(Class<T> clazz, URL url) {
-    return loadObject(clazz, url, false);
-  }
-
-  public static <T> T loadObject(Class<T> clazz, URL url, boolean zipped) {
-    try {
-      return tryLoadObject(clazz, url, zipped);
+    try (InputStream urlStream = url.openStream();
+        InputStream input_stream = new BufferedInputStream(urlStream);
+        ObjectInputStream obj_stream = new ObjectInputStream(input_stream)) {
+      return clazz.cast(obj_stream.readObject());
     } catch (IOException ioe) {
       throw new UncheckedIOException(ioe);
     } catch (ClassNotFoundException e) {
       throw new RuntimeException(e);
-    }
-  }
-
-  public static <T> T tryLoadObject(Class<T> clazz, URL url) throws IOException, ClassNotFoundException {
-    return tryLoadObject(clazz, url, false);
-  }
-
-  public static <T> T tryLoadObject(Class<T> clazz, URL url, boolean zipped)
-      throws IOException, ClassNotFoundException {
-    try (InputStream urlStream = url.openStream()) {
-      try (InputStream input_stream = zipped ? new GZIPInputStream(urlStream) : new BufferedInputStream(urlStream)) {
-        try (ObjectInputStream obj_stream = new ObjectInputStream(input_stream)) {
-          T obj = clazz.cast(obj_stream.readObject());
-          return obj;
-        }
-      }
     }
   }
 

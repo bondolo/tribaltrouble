@@ -1,11 +1,10 @@
 package com.oddlabs.util;
 
-import java.io.Serializable;
 import java.nio.FloatBuffer;
 
 /// Immutable representations of OpenGL colors in standard (sRGB) and linear RGB spaces, along with a distinct type for
 /// linear color differences.
-public sealed interface Color extends Serializable permits Color.Linear, Color.Standard, Color.LinearDelta {
+public sealed interface Color permits Color.Linear, Color.Standard, Color.LinearDelta {
   // ARGB SRGB constants
   int TRANSPARENT_INT = 0x00_00_00_00;
   int BLACK_INT = 0xFF_00_00_00;

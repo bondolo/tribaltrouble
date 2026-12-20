@@ -1,8 +1,6 @@
 package com.oddlabs.tt.simulation.player;
 
-import java.io.Serializable;
-
-/// Serializable unit info descriptor.
+/// Starting unit and building configuration for a player.
 public record UnitInfo(
     boolean hasQuarters,
     boolean hasArmory,
@@ -11,5 +9,4 @@ public record UnitInfo(
     int numPeons,
     int numRockWarriors,
     int numIronWarriors,
-    int numRubberWarriors)
-    implements Serializable {}
+    int numRubberWarriors) {}

@@ -1,12 +1,9 @@
 package com.oddlabs.tt.window;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Comparator;
 
 /// A monitor display mode (resolution, bit depth, refresh rate)
-public final class SerializableDisplayMode implements Serializable, Comparable<SerializableDisplayMode> {
-  @Serial private static final long serialVersionUID = 1;
+public final class SerializableDisplayMode implements Comparable<SerializableDisplayMode> {
 
   public static final int MIN_WIDTH = 1024;
   public static final int MIN_HEIGHT = 720;

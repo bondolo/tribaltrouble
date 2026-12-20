@@ -1,6 +1,5 @@
 package com.oddlabs.tt.input;
 
-import java.io.Serializable;
 import java.util.EnumSet;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -8,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /// Binds a key, character, or extended mouse button (with modifiers) to a game action.
 public record InputBinding(
     Key key, int codepoint, @Nullable ExtendedMouseButton mouseButton, Set<Modifier> modifiers, GameAction action)
-    implements Comparable<InputBinding>, Serializable {
+    implements Comparable<InputBinding> {
   private static final boolean IS_MACOS = System.getProperty("os.name", "").toLowerCase().contains("mac");
 
   public InputBinding(Key key, Set<Modifier> modifiers, GameAction action) {
