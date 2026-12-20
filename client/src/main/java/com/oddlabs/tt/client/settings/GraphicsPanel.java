@@ -21,7 +21,7 @@ import com.oddlabs.tt.gui.Row;
 import com.oddlabs.tt.gui.Slider;
 import com.oddlabs.tt.gui.SortedLabel;
 import com.oddlabs.tt.gui.event.RowListener;
-import com.oddlabs.tt.window.SerializableDisplayMode;
+import com.oddlabs.tt.window.DisplayMode;
 import com.oddlabs.tt.window.Window;
 import com.oddlabs.tt.window.WindowSettings;
 import java.util.List;
@@ -50,7 +50,7 @@ public final class GraphicsPanel extends Panel {
     Label mode_label = new Label(AbstractOptionsMenu.i18n("display_mode"), labelFont);
     mode_group.addChild(mode_label);
 
-    MultiColumnComboBox<SerializableDisplayMode> mode_list_box =
+    MultiColumnComboBox<DisplayMode> mode_list_box =
         new MultiColumnComboBox<>(gui_root, 200, false, new ColumnInfo("", 150));
 
     WindowSettings windowSettings = WindowSettings.from(settings);
@@ -124,7 +124,7 @@ public final class GraphicsPanel extends Panel {
     mode_list_box.addRowListener(
         new RowListener<>() {
           @Override
-          public void rowDoubleClicked(SerializableDisplayMode mode) {
+          public void rowDoubleClicked(DisplayMode mode) {
             boolean currentIsExclusive = window.isExclusiveFullscreen();
             boolean targetFullscreen = windowSettings.fullscreen;
             boolean targetIsExclusive = targetFullscreen && window.isExclusiveFullscreenMode(mode);
@@ -154,13 +154,13 @@ public final class GraphicsPanel extends Panel {
     this(gui_root, options, peer.getWindow(), peer.getSettings(), peer);
   }
 
-  private void refreshResolutionList(boolean fullscreen, MultiColumnComboBox<SerializableDisplayMode> list_box) {
+  private void refreshResolutionList(boolean fullscreen, MultiColumnComboBox<DisplayMode> list_box) {
     var currentMode = window.getDisplayMode();
-    List<SerializableDisplayMode> modes =
+    List<DisplayMode> modes =
         fullscreen ? window.getFullscreenDisplayModes() : window.getWindowedDisplayModes();
 
     list_box.clear();
-    Row<SerializableDisplayMode, Label> currentRowToSelect = null;
+    Row<DisplayMode, Label> currentRowToSelect = null;
     for (int i = 0; i < modes.size(); i++) {
       var m = modes.get(i);
       String mode_string = AbstractOptionsMenu.i18n("mode", m.getWidth(), m.getHeight(), m.getFrequency());

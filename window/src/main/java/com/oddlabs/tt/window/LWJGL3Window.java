@@ -141,7 +141,7 @@ public final class LWJGL3Window implements Window {
     }
   }
 
-  static @Nullable List<SerializableDisplayMode> getMacNativeDisplayModes() {
+  static @Nullable List<DisplayMode> getMacNativeDisplayModes() {
     if (!isMac) return null;
     initMacFFI();
     if (!macInitialized) return null;
@@ -171,7 +171,7 @@ public final class LWJGL3Window implements Window {
         logger.info("Mac native display panel dimensions: " + nativeW + "x" + nativeH);
       }
 
-      List<SerializableDisplayMode> result = new ArrayList<>(count);
+      List<DisplayMode> result = new ArrayList<>(count);
       for (int i = 0; i < count; i++) {
         long mode = JNI.invokePPJ(modesArray, i, cfArrayGetValueAtIndex);
         if (mode == MemoryUtil.NULL) continue;
@@ -201,7 +201,7 @@ public final class LWJGL3Window implements Window {
           continue;
         }
 
-        if (w >= SerializableDisplayMode.MIN_WIDTH && h >= SerializableDisplayMode.MIN_HEIGHT) {
+        if (w >= DisplayMode.MIN_WIDTH && h >= DisplayMode.MIN_HEIGHT) {
           int freq = 60;
           if (cgDisplayModeGetRefreshRate != MemoryUtil.NULL) {
             double rate = JNI.invokePD(mode, cgDisplayModeGetRefreshRate);
@@ -209,7 +209,7 @@ public final class LWJGL3Window implements Window {
               freq = (int) Math.round(rate);
             }
           }
-          result.add(new SerializableDisplayMode(w, h, 32, freq));
+          result.add(new DisplayMode(w, h, 32, freq));
         }
       }
       JNI.invokePV(modesArray, cfRelease);
@@ -244,7 +244,7 @@ public final class LWJGL3Window implements Window {
   private boolean iconified;
   private @Nullable WindowEventListener eventListener;
   private boolean pendingFullscreenRestore;
-  private @Nullable SerializableDisplayMode lastCreatedMode;
+  private @Nullable DisplayMode lastCreatedMode;
 
   private static final int RESTORE_NONE = 0;
   private static final int RESTORE_LEAVING_FULLSCREEN = 1;
@@ -255,10 +255,10 @@ public final class LWJGL3Window implements Window {
 
   private WindowSettings settings;
 
-  private int cachedWidth = SerializableDisplayMode.MIN_WIDTH;
-  private int cachedHeight = SerializableDisplayMode.MIN_HEIGHT;
-  private int cachedLogicalWidth = SerializableDisplayMode.MIN_WIDTH;
-  private int cachedLogicalHeight = SerializableDisplayMode.MIN_HEIGHT;
+  private int cachedWidth = DisplayMode.MIN_WIDTH;
+  private int cachedHeight = DisplayMode.MIN_HEIGHT;
+  private int cachedLogicalWidth = DisplayMode.MIN_WIDTH;
+  private int cachedLogicalHeight = DisplayMode.MIN_HEIGHT;
   private long cachedWindowFlags;
 
   private void updateCachedWindowFlags() {
@@ -311,7 +311,7 @@ public final class LWJGL3Window implements Window {
   }
 
   private @Nullable SDL_DisplayMode findMatchingDisplayMode(
-      MemoryStack stack, int displayID, SerializableDisplayMode targetMode) {
+      MemoryStack stack, int displayID, DisplayMode targetMode) {
     PointerBuffer pb = SDL_GetFullscreenDisplayModes(displayID);
     if (pb == null) {
       return null;
@@ -374,7 +374,7 @@ public final class LWJGL3Window implements Window {
   }
 
   @Override
-  public void create(SerializableDisplayMode mode, boolean fullscreen) {
+  public void create(DisplayMode mode, boolean fullscreen) {
     logger.log(Level.INFO, "Creating window: " + mode + ", fullscreen: " + fullscreen);
     this.lastCreatedMode = mode;
 
@@ -419,7 +419,7 @@ public final class LWJGL3Window implements Window {
           String.format(
               "Requested mode %dx%d exceeds maximum display resolution %dx%d. Clamping.",
               mode.getWidth(), mode.getHeight(), maxW, maxH));
-      mode = new SerializableDisplayMode(maxW, maxH, mode.getBitsPerPixel(), mode.getFrequency());
+      mode = new DisplayMode(maxW, maxH, mode.getBitsPerPixel(), mode.getFrequency());
     }
 
     if (windowHandle == MemoryUtil.NULL) {
@@ -440,7 +440,7 @@ public final class LWJGL3Window implements Window {
     this.iconified = false;
   }
 
-  private void createWindow(SerializableDisplayMode mode, boolean fullscreen) {
+  private void createWindow(DisplayMode mode, boolean fullscreen) {
     long flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
@@ -908,7 +908,7 @@ public final class LWJGL3Window implements Window {
         int displayID = SDL_GetDisplayForWindow(windowHandle);
         if (displayID == 0) displayID = SDL_GetPrimaryDisplay();
 
-        SerializableDisplayMode targetMode = getDisplayMode();
+        DisplayMode targetMode = getDisplayMode();
         SDL_DisplayMode match = findMatchingDisplayMode(stack, displayID, targetMode);
 
         if (match != null) {
@@ -955,25 +955,25 @@ public final class LWJGL3Window implements Window {
   }
 
   @Override
-  public List<SerializableDisplayMode> getFullscreenDisplayModes() {
+  public List<DisplayMode> getFullscreenDisplayModes() {
     int displayID = windowHandle != MemoryUtil.NULL ? SDL_GetDisplayForWindow(windowHandle) : SDL_GetPrimaryDisplay();
     if (displayID == 0) displayID = SDL_GetPrimaryDisplay();
 
-    List<SerializableDisplayMode> modes = new ArrayList<>();
+    List<DisplayMode> modes = new ArrayList<>();
 
     // Option 1 in non-exclusive fullscreen: include desktop mode presented as screen resolution
     SDL_DisplayMode desktop = SDL_GetDesktopDisplayMode(displayID);
     if (desktop != null) {
       int deskW = desktop.w();
       int deskH = desktop.h();
-      if (deskW >= SerializableDisplayMode.MIN_WIDTH && deskH >= SerializableDisplayMode.MIN_HEIGHT) {
+      if (deskW >= DisplayMode.MIN_WIDTH && deskH >= DisplayMode.MIN_HEIGHT) {
         modes.add(
-            new SerializableDisplayMode(
+            new DisplayMode(
                 deskW, deskH, SDL_BITSPERPIXEL(desktop.format()), (int) desktop.refresh_rate()));
       }
     }
 
-    List<SerializableDisplayMode> macNativeModes = getMacNativeDisplayModes();
+    List<DisplayMode> macNativeModes = getMacNativeDisplayModes();
     if (macNativeModes != null && !macNativeModes.isEmpty()) {
       modes.addAll(macNativeModes);
       return filterAndSortModes(modes);
@@ -993,8 +993,8 @@ public final class LWJGL3Window implements Window {
         int physW = dm.w();
         int physH = dm.h();
 
-        if (physW >= SerializableDisplayMode.MIN_WIDTH && physH >= SerializableDisplayMode.MIN_HEIGHT) {
-          modes.add(new SerializableDisplayMode(physW, physH, bpp, (int) dm.refresh_rate()));
+        if (physW >= DisplayMode.MIN_WIDTH && physH >= DisplayMode.MIN_HEIGHT) {
+          modes.add(new DisplayMode(physW, physH, bpp, (int) dm.refresh_rate()));
         }
       }
       nSDL_free(pb.address());
@@ -1005,16 +1005,16 @@ public final class LWJGL3Window implements Window {
 
   private record Resolution(int width, int height) {}
 
-  private static int compareModePreference(SerializableDisplayMode m1, SerializableDisplayMode m2) {
+  private static int compareModePreference(DisplayMode m1, DisplayMode m2) {
     if (m1.getFrequency() != m2.getFrequency()) {
       return Integer.compare(m1.getFrequency(), m2.getFrequency());
     }
     return Integer.compare(m1.getBitsPerPixel(), m2.getBitsPerPixel());
   }
 
-  static List<SerializableDisplayMode> filterAndSortModes(List<SerializableDisplayMode> modes) {
-    Map<Resolution, SerializableDisplayMode> bestModes = new HashMap<>();
-    for (SerializableDisplayMode mode : modes) {
+  static List<DisplayMode> filterAndSortModes(List<DisplayMode> modes) {
+    Map<Resolution, DisplayMode> bestModes = new HashMap<>();
+    for (DisplayMode mode : modes) {
       Resolution key = new Resolution(mode.getWidth(), mode.getHeight());
       bestModes.merge(
           key,
@@ -1031,7 +1031,7 @@ public final class LWJGL3Window implements Window {
   }
 
   @Override
-  public List<SerializableDisplayMode> getWindowedDisplayModes() {
+  public List<DisplayMode> getWindowedDisplayModes() {
     int displayID = windowHandle != MemoryUtil.NULL ? SDL_GetDisplayForWindow(windowHandle) : SDL_GetPrimaryDisplay();
     if (displayID == 0) displayID = SDL_GetPrimaryDisplay();
 
@@ -1048,25 +1048,25 @@ public final class LWJGL3Window implements Window {
     final int limitW = maxW;
     final int limitH = maxH;
 
-    return Arrays.stream(SerializableDisplayMode.WINDOWED_PRESETS)
+    return Arrays.stream(DisplayMode.WINDOWED_PRESETS)
         .filter(mode -> mode.getWidth() <= limitW && mode.getHeight() <= limitH)
-        .sorted(Comparator.comparingInt(SerializableDisplayMode::getWidth).reversed())
+        .sorted(Comparator.comparingInt(DisplayMode::getWidth).reversed())
         .collect(Collectors.toList());
   }
 
   @Override
-  public SerializableDisplayMode getDisplayMode() {
+  public DisplayMode getDisplayMode() {
     if (lastCreatedMode != null) {
       return lastCreatedMode;
     }
     if (isExclusiveFullscreen()) {
-      return new SerializableDisplayMode(cachedWidth, cachedHeight, 32, 60);
+      return new DisplayMode(cachedWidth, cachedHeight, 32, 60);
     }
-    return new SerializableDisplayMode(cachedLogicalWidth, cachedLogicalHeight, 32, 60);
+    return new DisplayMode(cachedLogicalWidth, cachedLogicalHeight, 32, 60);
   }
 
   @Override
-  public void setDisplayMode(SerializableDisplayMode mode) throws Exception {
+  public void setDisplayMode(DisplayMode mode) throws Exception {
     this.lastCreatedMode = mode;
     if (windowHandle == MemoryUtil.NULL) return;
 
@@ -1224,7 +1224,7 @@ public final class LWJGL3Window implements Window {
   }
 
   @Override
-  public boolean isExclusiveFullscreenMode(SerializableDisplayMode mode) {
+  public boolean isExclusiveFullscreenMode(DisplayMode mode) {
     if (windowHandle == MemoryUtil.NULL) return false;
     try (MemoryStack stack = MemoryStack.stackPush()) {
       int displayID = SDL_GetDisplayForWindow(windowHandle);

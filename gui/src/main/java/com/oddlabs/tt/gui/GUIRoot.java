@@ -17,7 +17,7 @@ import com.oddlabs.tt.input.GameAction;
 import com.oddlabs.tt.input.InputEvent;
 import com.oddlabs.tt.input.InputManager;
 import com.oddlabs.tt.input.InputPhase;
-import com.oddlabs.tt.window.SerializableDisplayMode;
+import com.oddlabs.tt.window.DisplayMode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -351,7 +351,7 @@ public final class GUIRoot extends GUIObject {
 
   public static float calculateMinScale(int width, int height) {
     if (width <= 0 || height <= 0) return 1.0f;
-    float autoScale = Math.min(width / SerializableDisplayMode.MIN_WIDTH, height / SerializableDisplayMode.MIN_HEIGHT);
+    float autoScale = Math.min(width / DisplayMode.MIN_WIDTH, height / DisplayMode.MIN_HEIGHT);
     return Math.max(1.0f, autoScale);
   }
 

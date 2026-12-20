@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Main interface for window management, display mode handling, and fullscreen controls.
 public interface Window extends AutoCloseable {
-  void create(SerializableDisplayMode mode, boolean fullscreen);
+  void create(DisplayMode mode, boolean fullscreen);
 
   WindowSettings getSettings();
 
@@ -82,14 +82,14 @@ public interface Window extends AutoCloseable {
   void setFullscreen(boolean fullscreen) throws Exception;
 
   /// Returns available fullscreen display modes sorted from largest to smallest.
-  List<SerializableDisplayMode> getFullscreenDisplayModes();
+  List<DisplayMode> getFullscreenDisplayModes();
 
   /// Returns standard windowed resolutions filtered to fit within the current monitor's usable area.
-  List<SerializableDisplayMode> getWindowedDisplayModes();
+  List<DisplayMode> getWindowedDisplayModes();
 
-  SerializableDisplayMode getDisplayMode();
+  DisplayMode getDisplayMode();
 
-  void setDisplayMode(SerializableDisplayMode mode) throws Exception;
+  void setDisplayMode(DisplayMode mode) throws Exception;
 
   void setIcon(java.nio.file.Path imagePath);
 
@@ -115,7 +115,7 @@ public interface Window extends AutoCloseable {
   float getPixelDensity();
 
   /// Returns true if mode matches a native hardware exclusive fullscreen mode.
-  boolean isExclusiveFullscreenMode(SerializableDisplayMode mode);
+  boolean isExclusiveFullscreenMode(DisplayMode mode);
 
   boolean isExclusiveFullscreen();
 

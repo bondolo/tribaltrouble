@@ -8,7 +8,7 @@ import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.util.GLUtils;
 import com.oddlabs.tt.engine.vbo.VBO;
-import com.oddlabs.tt.window.SerializableDisplayMode;
+import com.oddlabs.tt.window.DisplayMode;
 import com.oddlabs.tt.window.Window;
 import com.oddlabs.tt.window.WindowSettings;
 import java.nio.file.Files;
@@ -145,27 +145,27 @@ public final class RenderHost implements AutoCloseable {
 
       window.setTitle("Tribal Trouble");
 
-      SerializableDisplayMode target_mode;
+      DisplayMode target_mode;
       int width = safeMode ? windowSettings.view_width : windowSettings.new_view_width;
       int height = safeMode ? windowSettings.view_height : windowSettings.new_view_height;
       int freq = safeMode ? windowSettings.view_freq : windowSettings.new_view_freq;
 
-      if (width < SerializableDisplayMode.MIN_WIDTH || height < SerializableDisplayMode.MIN_HEIGHT) {
+      if (width < DisplayMode.MIN_WIDTH || height < DisplayMode.MIN_HEIGHT) {
         try {
           var modes = window.getFullscreenDisplayModes();
           target_mode =
               modes.isEmpty()
-                  ? new SerializableDisplayMode(
-                      SerializableDisplayMode.MIN_WIDTH, SerializableDisplayMode.MIN_HEIGHT, 32, 60)
+                  ? new DisplayMode(
+                      DisplayMode.MIN_WIDTH, DisplayMode.MIN_HEIGHT, 32, 60)
                   : modes.getFirst();
         } catch (Exception e) {
           logger.log(Level.WARNING, "Failed to get available modes for default selection", e);
           target_mode =
-              new SerializableDisplayMode(
-                  SerializableDisplayMode.MIN_WIDTH, SerializableDisplayMode.MIN_HEIGHT, 32, 60);
+              new DisplayMode(
+                  DisplayMode.MIN_WIDTH, DisplayMode.MIN_HEIGHT, 32, 60);
         }
       } else {
-        target_mode = new SerializableDisplayMode(width, height, bpp, freq);
+        target_mode = new DisplayMode(width, height, bpp, freq);
       }
 
       boolean fs = windowSettings.fullscreen;

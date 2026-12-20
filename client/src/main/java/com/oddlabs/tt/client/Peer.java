@@ -22,7 +22,7 @@ import com.oddlabs.tt.engine.util.GLUtils;
 import com.oddlabs.tt.gui.GUI;
 import com.oddlabs.tt.gui.LocaleSettings;
 import com.oddlabs.tt.net.Network;
-import com.oddlabs.tt.window.SerializableDisplayMode;
+import com.oddlabs.tt.window.DisplayMode;
 import com.oddlabs.tt.window.Window;
 import com.oddlabs.tt.window.WindowSettings;
 import java.io.File;
@@ -225,7 +225,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     movie_recording_started = true;
   }
 
-  public SerializableDisplayMode getCurrentDisplayMode() {
+  public DisplayMode getCurrentDisplayMode() {
     return window.getDisplayMode();
   }
 
@@ -243,7 +243,7 @@ public final class Peer implements AutoCloseable, DisplayModeController {
   }
 
   @Override
-  public void switchMode(SerializableDisplayMode mode, boolean switch_now) {
+  public void switchMode(DisplayMode mode, boolean switch_now) {
     if (switch_now) {
       try {
         window.setDisplayMode(mode);
@@ -256,13 +256,13 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     }
   }
 
-  public void setModeToNearest(SerializableDisplayMode mode) {
+  public void setModeToNearest(DisplayMode mode) {
     boolean fs = WindowSettings.from(settings).fullscreen;
     window.create(mode, fs);
     modeSwitchedNow(mode);
   }
 
-  private void modeSwitchedLater(SerializableDisplayMode new_mode) {
+  private void modeSwitchedLater(DisplayMode new_mode) {
     WindowSettings windowSettings = WindowSettings.from(settings);
     windowSettings.fullscreen = window.isFullscreen();
     windowSettings.new_view_width = new_mode.getWidth();
@@ -270,13 +270,13 @@ public final class Peer implements AutoCloseable, DisplayModeController {
     windowSettings.new_view_freq = new_mode.getFrequency();
   }
 
-  private void modeSwitchedNow(SerializableDisplayMode new_mode) {
+  private void modeSwitchedNow(DisplayMode new_mode) {
     modeSwitchedLater(new_mode);
     modeSwitched();
   }
 
   private void modeSwitched() {
-    SerializableDisplayMode new_mode = getCurrentDisplayMode();
+    DisplayMode new_mode = getCurrentDisplayMode();
     logger.info("Mode switch detected. New mode: " + new_mode);
     WindowSettings windowSettings = WindowSettings.from(settings);
     windowSettings.view_width = new_mode.getWidth();

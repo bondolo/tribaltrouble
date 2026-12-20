@@ -10,7 +10,7 @@ import com.oddlabs.tt.input.InputProvider;
 import com.oddlabs.tt.input.Key;
 import com.oddlabs.tt.input.KeyboardEvent;
 import com.oddlabs.tt.input.Modifier;
-import com.oddlabs.tt.window.SerializableDisplayMode;
+import com.oddlabs.tt.window.DisplayMode;
 import com.oddlabs.tt.window.Window;
 import com.oddlabs.tt.window.WindowEventListener;
 import com.oddlabs.tt.window.WindowSettings;
@@ -32,7 +32,7 @@ final class LocalInputFocusTest {
     boolean active = true;
 
     @Override
-    public void create(SerializableDisplayMode mode, boolean fullscreen) {}
+    public void create(DisplayMode mode, boolean fullscreen) {}
 
     @Override
     public WindowSettings getSettings() {
@@ -125,22 +125,22 @@ final class LocalInputFocusTest {
     public void setFullscreen(boolean fullscreen) {}
 
     @Override
-    public List<SerializableDisplayMode> getFullscreenDisplayModes() {
+    public List<DisplayMode> getFullscreenDisplayModes() {
       return List.of();
     }
 
     @Override
-    public List<SerializableDisplayMode> getWindowedDisplayModes() {
+    public List<DisplayMode> getWindowedDisplayModes() {
       return List.of();
     }
 
     @Override
-    public SerializableDisplayMode getDisplayMode() {
-      return new SerializableDisplayMode(800, 600, 32, 60);
+    public DisplayMode getDisplayMode() {
+      return new DisplayMode(800, 600, 32, 60);
     }
 
     @Override
-    public void setDisplayMode(SerializableDisplayMode mode) {}
+    public void setDisplayMode(DisplayMode mode) {}
 
     @Override
     public void setIcon(Path imagePath) {}
@@ -186,7 +186,7 @@ final class LocalInputFocusTest {
     }
 
     @Override
-    public boolean isExclusiveFullscreenMode(SerializableDisplayMode mode) {
+    public boolean isExclusiveFullscreenMode(DisplayMode mode) {
       return false;
     }
 

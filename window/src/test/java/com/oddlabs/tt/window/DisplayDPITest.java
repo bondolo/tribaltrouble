@@ -65,30 +65,30 @@ final class DisplayDPITest {
     }
 
     @Override
-    public boolean isExclusiveFullscreenMode(SerializableDisplayMode mode) {
+    public boolean isExclusiveFullscreenMode(DisplayMode mode) {
       return false;
     }
 
     @Override
-    public List<SerializableDisplayMode> getFullscreenDisplayModes() {
+    public List<DisplayMode> getFullscreenDisplayModes() {
       return List.of();
     }
 
     @Override
-    public List<SerializableDisplayMode> getWindowedDisplayModes() {
+    public List<DisplayMode> getWindowedDisplayModes() {
       return List.of();
     }
 
     @Override
-    public SerializableDisplayMode getDisplayMode() {
-      return new SerializableDisplayMode(width, height, 32, 60);
+    public DisplayMode getDisplayMode() {
+      return new DisplayMode(width, height, 32, 60);
     }
 
     @Override
-    public void setDisplayMode(SerializableDisplayMode mode) {}
+    public void setDisplayMode(DisplayMode mode) {}
 
     @Override
-    public void create(SerializableDisplayMode mode, boolean fullscreen) {}
+    public void create(DisplayMode mode, boolean fullscreen) {}
 
     @Override
     public void update() {}

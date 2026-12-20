@@ -5,7 +5,7 @@ import static com.oddlabs.tt.engine.util.GLUtils.checkGLError;
 
 import com.oddlabs.tt.engine.render.GpuTimer;
 import com.oddlabs.tt.engine.render.Texture;
-import com.oddlabs.tt.window.SerializableDisplayMode;
+import com.oddlabs.tt.window.DisplayMode;
 import java.nio.IntBuffer;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -476,8 +476,8 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
 
   private int viewX = -1;
   private int viewY = -1;
-  private int viewW = SerializableDisplayMode.MIN_WIDTH;
-  private int viewH = SerializableDisplayMode.MIN_HEIGHT;
+  private int viewW = DisplayMode.MIN_WIDTH;
+  private int viewH = DisplayMode.MIN_HEIGHT;
 
   @Override
   public void setViewport(int x, int y, int w, int h) {
