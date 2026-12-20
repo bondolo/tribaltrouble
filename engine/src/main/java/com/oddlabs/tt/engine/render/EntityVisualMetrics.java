@@ -6,8 +6,10 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.GodScenery;
+import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
+import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.SceneryModel;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.StatueScenery;
@@ -26,6 +28,9 @@ public final class EntityVisualMetrics {
   public static final float DEFAULT_STATUE_SHADOW_DIAMETER = 2.6f;
   public static final float LARGE_STATUE_SHADOW_DIAMETER = 4.5f;
   public static final float GOD_SHADOW_DIAMETER = 4.5f;
+  public static final float SUPPLY_SHADOW_DIAMETER = 7.0f;
+  public static final float ROCK_SHADOW_VERTICAL_CENTER = 0.0f;
+  public static final float IRON_SHADOW_VERTICAL_CENTER = 0.3f;
   public static final int SUPPLY_FRAGMENT_COUNT = 5;
 
   /// Visual-only dimensions and emitter offsets for a building type.
@@ -178,6 +183,7 @@ public final class EntityVisualMetrics {
     return switch (model) {
       case Unit u -> unit(u).shadowDiameter();
       case Building b -> building(b).shadowDiameter();
+      case RockSupply _, IronSupply _ -> SUPPLY_SHADOW_DIAMETER;
       case SceneryModel s -> shadowDiameter(s);
       default -> 0f;
     };
@@ -187,15 +193,21 @@ public final class EntityVisualMetrics {
     return switch (model) {
       case Building b ->
           switch (b.getBuildStage()) {
-            case UNPLACED, START -> 0.0f;
-            case HALFBUILT, BUILT -> DEFAULT_SHADOW_OPACITY;
+            case UNPLACED, START, HALFBUILT -> 0.0f;
+            case BUILT -> DEFAULT_SHADOW_OPACITY;
           };
+      case RockSupply rock -> rock.isEmpty() ? 0.0f : DEFAULT_SHADOW_OPACITY;
+      case IronSupply iron -> iron.isEmpty() ? 0.0f : DEFAULT_SHADOW_OPACITY;
       default -> DEFAULT_SHADOW_OPACITY;
     };
   }
 
   public static float shadowVerticalCenter(Model model) {
-    return DEFAULT_SHADOW_VERTICAL_CENTER;
+    return switch (model) {
+      case RockSupply _ -> ROCK_SHADOW_VERTICAL_CENTER;
+      case IronSupply _ -> IRON_SHADOW_VERTICAL_CENTER;
+      default -> DEFAULT_SHADOW_VERTICAL_CENTER;
+    };
   }
 
   public static int supplyFragmentIndex(SupplyModel supply) {

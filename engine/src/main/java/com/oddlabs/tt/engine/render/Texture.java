@@ -142,6 +142,7 @@ public class Texture extends NativeResource<Texture.NativeTexture> {
     int type = GL11.GL_FLOAT;
 
     GL11.glTexImage2D(target, 0, internal_format, width, height, 0, format, type, buffer);
+    GL11.glTexParameteri(target, GL12.GL_TEXTURE_MAX_LEVEL, 0);
 
     int size = determineMipMapSize(0, internal_format, width, height);
     setSize(size);

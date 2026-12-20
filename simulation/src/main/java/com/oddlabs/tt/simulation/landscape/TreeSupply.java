@@ -74,8 +74,8 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
 
   @Override
   public TreeSupply respawn() {
-    occupyTree();
     num_supplies = INITIAL_SUPPLIES;
+    occupyTree();
     return this;
   }
 

@@ -15,7 +15,6 @@ import com.oddlabs.tt.simulation.model.ElementNode;
 import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.RockSupply;
-import com.oddlabs.tt.simulation.model.SceneryModel;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -27,19 +26,31 @@ import org.lwjgl.opengl.GL30;
 /// Caches static and semi-persistent island terrain shadows into a two-channel texture. Channel R stores dynamic
 /// swaying tree canopy shadows, and Channel G stores stationary structure, rock, and plant shadows.
 final class PersistentShadowMap implements AutoCloseable {
-  private static final int RESOLUTION = 1024;
+  static final int RESOLUTION = 1024;
   private static final int CHANNELS = 2;
-  private static final int CHAN_SWAY = 0; // Channel R: dynamic swaying tree canopies
-  private static final int CHAN_STATIC = 1; // Channel G: stationary structures, buildings, rocks, plants
+  static final int CHAN_SWAY = 0; // Channel R: dynamic swaying tree canopies
+  static final int CHAN_STATIC = 1; // Channel G: stationary structures, buildings, rocks, plants
+  private static final float SHADOW_STAMP_MARGIN = 1.0f;
   private static final float SHADOW_EXPAND_MARGIN = 2.0f;
   private static final float NEIGHBOR_SEARCH_MARGIN = 25.0f;
+  private static final float SHADOW_OFFSET_FACTOR = 0.5625f;
+  private static final float MIN_SHADOW_THRESHOLD = 0.001f;
+  private static final float CANOPY_FALLOFF_WEIGHT = 0.75f;
+  private static final float CONTACT_SHADOW_DECAY = 12.0f;
+  private static final float CONTACT_SHADOW_WEIGHT = 0.40f;
   private static final float PLANT_SHADOW_DIAMETER = 1.0f;
   private static final float PLANT_SHADOW_OPACITY = 0.35f;
   private static final float LIGHT_DIR_X = SceneLighting.CANONICAL.lightDirection().x();
   private static final float LIGHT_DIR_Y = SceneLighting.CANONICAL.lightDirection().y();
 
+  @FunctionalInterface
+  interface RegionUploader {
+    void upload(int x, int y, int width, int height, float[] subPixels);
+  }
+
   private final float[] pixels = new float[RESOLUTION * RESOLUTION * CHANNELS];
-  private final Texture texture;
+  private final @Nullable Texture texture;
+  private final RegionUploader regionUploader;
   private final World world;
   private final PlantLocation[] plants;
   private final float metersToTexels;
@@ -55,10 +66,34 @@ final class PersistentShadowMap implements AutoCloseable {
     bakeInitialMap();
     this.texture =
         new Texture(pixels, RESOLUTION, RESOLUTION, GL30.GL_RG8, GL11.GL_LINEAR, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
+    this.regionUploader = this.texture::update;
+  }
+
+  PersistentShadowMap(World world, List<PlantLocation>[] plants, RegionUploader regionUploader) {
+    this.world = world;
+    this.plants = Arrays.stream(plants).flatMap(List::stream).toArray(PlantLocation[]::new);
+    float metersPerWorld = (float) world.getHeightMap().getMetersPerWorld();
+    this.metersToTexels = RESOLUTION / metersPerWorld;
+    this.texelsToMeters = metersPerWorld / RESOLUTION;
+
+    bakeInitialMap();
+    this.texture = null;
+    this.regionUploader = regionUploader;
   }
 
   Texture getTexture() {
+    if (texture == null) {
+      throw new IllegalStateException("GPU texture unavailable in headless mode");
+    }
     return texture;
+  }
+
+  float getPixel(int px, int py, int channel) {
+    return pixels[(py * RESOLUTION + px) * CHANNELS + channel];
+  }
+
+  int worldToTexel(float meters) {
+    return Math.clamp((int) Math.floor(meters * metersToTexels), 0, RESOLUTION - 1);
   }
 
   private record PixelBounds(int minPx, int maxPx, int minPy, int maxPy) {
@@ -69,10 +104,20 @@ final class PersistentShadowMap implements AutoCloseable {
     int height() {
       return maxPy - minPy + 1;
     }
+
+    @Nullable PixelBounds intersect(int clipMinPx, int clipMaxPx, int clipMinPy, int clipMaxPy) {
+      int clippedMinPx = Math.max(minPx, clipMinPx);
+      int clippedMaxPx = Math.min(maxPx, clipMaxPx);
+      int clippedMinPy = Math.max(minPy, clipMinPy);
+      int clippedMaxPy = Math.min(maxPy, clipMaxPy);
+      if (clippedMinPx > clippedMaxPx || clippedMinPy > clippedMaxPy) {
+        return null;
+      }
+      return new PixelBounds(clippedMinPx, clippedMaxPx, clippedMinPy, clippedMaxPy);
+    }
   }
 
-  private record TreeShadowInfo(
-      float centerX, float centerY, float radius, float diameter, float opacity, PixelBounds bounds) {}
+  private record ShadowFootprint(float centerX, float centerY, float radius, PixelBounds bounds) {}
 
   private void bakeInitialMap() {
     forEachTree(
@@ -89,19 +134,21 @@ final class PersistentShadowMap implements AutoCloseable {
   }
 
   void onTreeFelled(TreeSupply tree) {
-    TreeShadowInfo info = getShadowInfo(tree, SHADOW_EXPAND_MARGIN);
-    PixelBounds bounds = info.bounds();
+    EntityVisualMetrics.TreeMetrics metrics = EntityVisualMetrics.tree(tree.getTreeType());
+    PixelBounds bounds =
+        computeFootprint(
+                tree.getPositionX(),
+                tree.getPositionY(),
+                metrics.shadowDiameter(),
+                metrics.shadowVerticalCenter(),
+                SHADOW_EXPAND_MARGIN)
+            .bounds();
     int minPx = bounds.minPx();
     int maxPx = bounds.maxPx();
     int minPy = bounds.minPy();
     int maxPy = bounds.maxPy();
 
-    for (int y = minPy; y <= maxPy; y++) {
-      int rowOffset = y * RESOLUTION;
-      for (int x = minPx; x <= maxPx; x++) {
-        pixels[(rowOffset + x) * CHANNELS + CHAN_SWAY] = 0.0f;
-      }
-    }
+    clearChannel(bounds, CHAN_SWAY);
 
     float searchMinX = minPx * texelsToMeters - NEIGHBOR_SEARCH_MARGIN;
     float searchMaxX = maxPx * texelsToMeters + NEIGHBOR_SEARCH_MARGIN;
@@ -135,60 +182,18 @@ final class PersistentShadowMap implements AutoCloseable {
   }
 
   private @Nullable PixelBounds stampTree(TreeSupply tree, int clipMinPx, int clipMaxPx, int clipMinPy, int clipMaxPy) {
-    TreeShadowInfo info = getShadowInfo(tree, 1.0f);
-    PixelBounds b = info.bounds();
-    int treeMinPx = Math.max(b.minPx(), clipMinPx);
-    int treeMaxPx = Math.min(b.maxPx(), clipMaxPx);
-    int treeMinPy = Math.max(b.minPy(), clipMinPy);
-    int treeMaxPy = Math.min(b.maxPy(), clipMaxPy);
-    if (treeMinPx > treeMaxPx || treeMinPy > treeMaxPy) {
-      return null;
-    }
-
-    float radiusSq = info.radius() * info.radius();
-    float invRadius = 1.0f / info.radius();
-    float invDiameter = 1.0f / info.diameter();
-    float treeX = tree.getPositionX();
-    float treeY = tree.getPositionY();
-    float centerX = info.centerX();
-    float centerY = info.centerY();
-    float opacity = info.opacity();
-
-    for (int py = treeMinPy; py <= treeMaxPy; py++) {
-      float wy = (py + 0.5f) * texelsToMeters;
-      float dy = wy - centerY;
-      float dySq = dy * dy;
-      float trunkDy = wy - treeY;
-      float trunkDySq = trunkDy * trunkDy;
-      int rowOffset = py * RESOLUTION;
-
-      for (int px = treeMinPx; px <= treeMaxPx; px++) {
-        float wx = (px + 0.5f) * texelsToMeters;
-        float dx = wx - centerX;
-        float distSq = dx * dx + dySq;
-
-        float falloff = 0.0f;
-        if (distSq < radiusSq) {
-          float dist = (float) Math.sqrt(distSq);
-          float u = dist * invRadius;
-          falloff = (1.0f - u) * (1.0f - u) * (1.0f + 2.0f * u) * 0.75f;
-        }
-
-        float trunkDx = wx - treeX;
-        float trunkDistSq = trunkDx * trunkDx + trunkDySq;
-        float contactDist = (float) Math.sqrt(trunkDistSq) * invDiameter;
-        float contactAlpha = (float) Math.exp(-contactDist * contactDist * 12.0f) * 0.40f;
-
-        float combined = Math.max(falloff, contactAlpha);
-        if (combined > 0.001f) {
-          float val = combined * opacity;
-          int index = (rowOffset + px) * CHANNELS + CHAN_SWAY;
-          float current = pixels[index];
-          pixels[index] = current + val * (1.0f - current);
-        }
-      }
-    }
-    return new PixelBounds(treeMinPx, treeMaxPx, treeMinPy, treeMaxPy);
+    EntityVisualMetrics.TreeMetrics metrics = EntityVisualMetrics.tree(tree.getTreeType());
+    return stampShadow(
+        tree.getPositionX(),
+        tree.getPositionY(),
+        metrics.shadowDiameter(),
+        metrics.shadowOpacity(),
+        metrics.shadowVerticalCenter(),
+        CHAN_SWAY,
+        clipMinPx,
+        clipMaxPx,
+        clipMinPy,
+        clipMaxPy);
   }
 
   void onStaticModelAdded(Model model) {
@@ -199,39 +204,27 @@ final class PersistentShadowMap implements AutoCloseable {
   }
 
   void onStaticModelRemoved(Model model) {
-    float diameter = getStaticModelDiameter(model);
-    float verticalCenter = getStaticModelVerticalCenter(model);
-    if (diameter <= 0.001f) {
+    if (!isStaticShadowCaster(model)) {
       return;
     }
-
-    float radius = 0.5f * diameter;
-    float offsetScale = 0.5625f * verticalCenter * diameter;
-    float posX = model.getPositionX();
-    float posY = model.getPositionY();
-    float centerX = posX + LIGHT_DIR_X * offsetScale;
-    float centerY = posY + LIGHT_DIR_Y * offsetScale;
-
-    float minX = Math.min(centerX - radius, posX) - SHADOW_EXPAND_MARGIN;
-    float maxX = Math.max(centerX + radius, posX) + SHADOW_EXPAND_MARGIN;
-    float minY = Math.min(centerY - radius, posY) - SHADOW_EXPAND_MARGIN;
-    float maxY = Math.max(centerY + radius, posY) + SHADOW_EXPAND_MARGIN;
-
-    int minPx = Math.clamp((int) Math.floor(minX * metersToTexels), 0, RESOLUTION - 1);
-    int maxPx = Math.clamp((int) Math.ceil(maxX * metersToTexels), 0, RESOLUTION - 1);
-    int minPy = Math.clamp((int) Math.floor(minY * metersToTexels), 0, RESOLUTION - 1);
-    int maxPy = Math.clamp((int) Math.ceil(maxY * metersToTexels), 0, RESOLUTION - 1);
-
-    if (minPx > maxPx || minPy > maxPy) {
+    float diameter = EntityVisualMetrics.shadowDiameter(model);
+    if (diameter <= MIN_SHADOW_THRESHOLD) {
       return;
     }
+    PixelBounds bounds =
+        computeFootprint(
+                model.getPositionX(),
+                model.getPositionY(),
+                diameter,
+                EntityVisualMetrics.shadowVerticalCenter(model),
+                SHADOW_EXPAND_MARGIN)
+            .bounds();
+    int minPx = bounds.minPx();
+    int maxPx = bounds.maxPx();
+    int minPy = bounds.minPy();
+    int maxPy = bounds.maxPy();
 
-    for (int y = minPy; y <= maxPy; y++) {
-      int rowOffset = y * RESOLUTION;
-      for (int x = minPx; x <= maxPx; x++) {
-        pixels[(rowOffset + x) * CHANNELS + CHAN_STATIC] = 0.0f;
-      }
-    }
+    clearChannel(bounds, CHAN_STATIC);
 
     float searchMinX = minPx * texelsToMeters - NEIGHBOR_SEARCH_MARGIN;
     float searchMaxX = maxPx * texelsToMeters + NEIGHBOR_SEARCH_MARGIN;
@@ -257,16 +250,17 @@ final class PersistentShadowMap implements AutoCloseable {
       }
     }
 
-    uploadRegion(new PixelBounds(minPx, maxPx, minPy, maxPy));
+    uploadRegion(bounds);
   }
 
   private void stampPlant(PlantLocation plant, int clipMinPx, int clipMaxPx, int clipMinPy, int clipMaxPy) {
-    stampStaticShadow(
+    stampShadow(
         plant.x(),
         plant.y(),
         PLANT_SHADOW_DIAMETER,
         PLANT_SHADOW_OPACITY,
         0.0f,
+        CHAN_STATIC,
         clipMinPx,
         clipMaxPx,
         clipMinPy,
@@ -279,105 +273,52 @@ final class PersistentShadowMap implements AutoCloseable {
 
   private @Nullable PixelBounds stampStaticModel(
       Model model, int clipMinPx, int clipMaxPx, int clipMinPy, int clipMaxPy) {
-    if (model instanceof RockSupply rock) {
-      float ratio = rock.getSupplyRatio();
-      float diameter = 7.0f * ratio;
-      float opacity = 0.5f * ratio;
-      if (opacity > 0.001f && diameter > 0.001f) {
-        return stampStaticShadow(
-            rock.getPositionX(),
-            rock.getPositionY(),
-            diameter,
-            opacity,
-            0.0f,
-            clipMinPx,
-            clipMaxPx,
-            clipMinPy,
-            clipMaxPy);
-      }
-    } else if (model instanceof IronSupply iron) {
-      float ratio = iron.getSupplyRatio();
-      float diameter = 7.0f * ratio;
-      float opacity = 0.5f * ratio;
-      if (opacity > 0.001f && diameter > 0.001f) {
-        return stampStaticShadow(
-            iron.getPositionX(),
-            iron.getPositionY(),
-            diameter,
-            opacity,
-            0.3f,
-            clipMinPx,
-            clipMaxPx,
-            clipMinPy,
-            clipMaxPy);
-      }
-    } else if (model instanceof Building building) {
-      float opacity = EntityVisualMetrics.shadowOpacity(building);
-      float diameter = EntityVisualMetrics.shadowDiameter(building);
-      if (opacity > 0.001f && diameter > 0.001f) {
-        return stampStaticShadow(
-            building.getPositionX(),
-            building.getPositionY(),
-            diameter,
-            opacity,
-            EntityVisualMetrics.shadowVerticalCenter(building),
-            clipMinPx,
-            clipMaxPx,
-            clipMinPy,
-            clipMaxPy);
-      }
-    } else if (model instanceof SceneryModel scenery) {
-      float diameter = EntityVisualMetrics.shadowDiameter(scenery);
-      if (diameter > 0.001f) {
-        return stampStaticShadow(
-            scenery.getPositionX(),
-            scenery.getPositionY(),
-            diameter,
-            0.5f,
-            0.0f,
-            clipMinPx,
-            clipMaxPx,
-            clipMinPy,
-            clipMaxPy);
-      }
+    if (!isStaticShadowCaster(model)) {
+      return null;
     }
-    return null;
+    float diameter = EntityVisualMetrics.shadowDiameter(model);
+    float opacity = EntityVisualMetrics.shadowOpacity(model);
+    if (diameter <= MIN_SHADOW_THRESHOLD || opacity <= MIN_SHADOW_THRESHOLD) {
+      return null;
+    }
+    return stampShadow(
+        model.getPositionX(),
+        model.getPositionY(),
+        diameter,
+        opacity,
+        EntityVisualMetrics.shadowVerticalCenter(model),
+        CHAN_STATIC,
+        clipMinPx,
+        clipMaxPx,
+        clipMinPy,
+        clipMaxPy);
   }
 
-  private @Nullable PixelBounds stampStaticShadow(
+  private @Nullable PixelBounds stampShadow(
       float posX,
       float posY,
       float diameter,
       float opacity,
       float verticalCenter,
+      int channel,
       int clipMinPx,
       int clipMaxPx,
       int clipMinPy,
       int clipMaxPy) {
-    float radius = 0.5f * diameter;
-    float offsetScale = 0.5625f * verticalCenter * diameter;
-    float centerX = posX + LIGHT_DIR_X * offsetScale;
-    float centerY = posY + LIGHT_DIR_Y * offsetScale;
-
-    float minX = Math.min(centerX - radius, posX) - 1.0f;
-    float maxX = Math.max(centerX + radius, posX) + 1.0f;
-    float minY = Math.min(centerY - radius, posY) - 1.0f;
-    float maxY = Math.max(centerY + radius, posY) + 1.0f;
-
-    int minPx = Math.max(Math.clamp((int) Math.floor(minX * metersToTexels), 0, RESOLUTION - 1), clipMinPx);
-    int maxPx = Math.min(Math.clamp((int) Math.ceil(maxX * metersToTexels), 0, RESOLUTION - 1), clipMaxPx);
-    int minPy = Math.max(Math.clamp((int) Math.floor(minY * metersToTexels), 0, RESOLUTION - 1), clipMinPy);
-    int maxPy = Math.min(Math.clamp((int) Math.ceil(maxY * metersToTexels), 0, RESOLUTION - 1), clipMaxPy);
-
-    if (minPx > maxPx || minPy > maxPy) {
+    ShadowFootprint footprint = computeFootprint(posX, posY, diameter, verticalCenter, SHADOW_STAMP_MARGIN);
+    PixelBounds clipped = footprint.bounds().intersect(clipMinPx, clipMaxPx, clipMinPy, clipMaxPy);
+    if (clipped == null) {
       return null;
     }
 
+    float radius = footprint.radius();
     float radiusSq = radius * radius;
     float invRadius = 1.0f / radius;
     float invDiameter = 1.0f / diameter;
+    float centerX = footprint.centerX();
+    float centerY = footprint.centerY();
 
-    for (int py = minPy; py <= maxPy; py++) {
+    for (int py = clipped.minPy(); py <= clipped.maxPy(); py++) {
       float wy = (py + 0.5f) * texelsToMeters;
       float dy = wy - centerY;
       float dySq = dy * dy;
@@ -385,7 +326,7 @@ final class PersistentShadowMap implements AutoCloseable {
       float trunkDySq = trunkDy * trunkDy;
       int rowOffset = py * RESOLUTION;
 
-      for (int px = minPx; px <= maxPx; px++) {
+      for (int px = clipped.minPx(); px <= clipped.maxPx(); px++) {
         float wx = (px + 0.5f) * texelsToMeters;
         float dx = wx - centerX;
         float distSq = dx * dx + dySq;
@@ -394,48 +335,53 @@ final class PersistentShadowMap implements AutoCloseable {
         if (distSq < radiusSq) {
           float dist = (float) Math.sqrt(distSq);
           float u = dist * invRadius;
-          falloff = (1.0f - u) * (1.0f - u) * (1.0f + 2.0f * u) * 0.75f;
+          falloff = (1.0f - u) * (1.0f - u) * (1.0f + 2.0f * u) * CANOPY_FALLOFF_WEIGHT;
         }
 
         float trunkDx = wx - posX;
         float trunkDistSq = trunkDx * trunkDx + trunkDySq;
         float contactDist = (float) Math.sqrt(trunkDistSq) * invDiameter;
-        float contactAlpha = (float) Math.exp(-contactDist * contactDist * 12.0f) * 0.40f;
+        float contactAlpha =
+            (float) Math.exp(-contactDist * contactDist * CONTACT_SHADOW_DECAY) * CONTACT_SHADOW_WEIGHT;
 
         float combined = Math.max(falloff, contactAlpha);
-        if (combined > 0.001f) {
+        if (combined > MIN_SHADOW_THRESHOLD) {
           float val = combined * opacity;
-          int index = (rowOffset + px) * CHANNELS + CHAN_STATIC;
+          int index = (rowOffset + px) * CHANNELS + channel;
           float current = pixels[index];
           pixels[index] = current + val * (1.0f - current);
         }
       }
     }
-    return new PixelBounds(minPx, maxPx, minPy, maxPy);
+    return clipped;
   }
 
-  private TreeShadowInfo getShadowInfo(TreeSupply tree, float margin) {
-    EntityVisualMetrics.TreeMetrics metrics = EntityVisualMetrics.tree(tree.getTreeType());
-    float diameter = metrics.shadowDiameter();
-    float opacity = metrics.shadowOpacity();
-    float verticalCenter = metrics.shadowVerticalCenter();
+  private void clearChannel(PixelBounds bounds, int channel) {
+    for (int y = bounds.minPy(); y <= bounds.maxPy(); y++) {
+      int rowOffset = y * RESOLUTION;
+      for (int x = bounds.minPx(); x <= bounds.maxPx(); x++) {
+        pixels[(rowOffset + x) * CHANNELS + channel] = 0.0f;
+      }
+    }
+  }
+
+  private ShadowFootprint computeFootprint(float posX, float posY, float diameter, float verticalCenter, float margin) {
     float radius = 0.5f * diameter;
+    float offsetScale = SHADOW_OFFSET_FACTOR * verticalCenter * diameter;
+    float centerX = posX + LIGHT_DIR_X * offsetScale;
+    float centerY = posY + LIGHT_DIR_Y * offsetScale;
 
-    float offsetScale = 0.5625f * verticalCenter * diameter;
-    float centerX = tree.getPositionX() + LIGHT_DIR_X * offsetScale;
-    float centerY = tree.getPositionY() + LIGHT_DIR_Y * offsetScale;
-
-    float minX = Math.min(centerX - radius, tree.getPositionX()) - margin;
-    float maxX = Math.max(centerX + radius, tree.getPositionX()) + margin;
-    float minY = Math.min(centerY - radius, tree.getPositionY()) - margin;
-    float maxY = Math.max(centerY + radius, tree.getPositionY()) + margin;
+    float minX = Math.min(centerX - radius, posX) - margin;
+    float maxX = Math.max(centerX + radius, posX) + margin;
+    float minY = Math.min(centerY - radius, posY) - margin;
+    float maxY = Math.max(centerY + radius, posY) + margin;
 
     int minPx = Math.clamp((int) Math.floor(minX * metersToTexels), 0, RESOLUTION - 1);
     int maxPx = Math.clamp((int) Math.ceil(maxX * metersToTexels), 0, RESOLUTION - 1);
     int minPy = Math.clamp((int) Math.floor(minY * metersToTexels), 0, RESOLUTION - 1);
     int maxPy = Math.clamp((int) Math.ceil(maxY * metersToTexels), 0, RESOLUTION - 1);
 
-    return new TreeShadowInfo(centerX, centerY, radius, diameter, opacity, new PixelBounds(minPx, maxPx, minPy, maxPy));
+    return new ShadowFootprint(centerX, centerY, radius, new PixelBounds(minPx, maxPx, minPy, maxPy));
   }
 
   private void uploadRegion(PixelBounds bounds) {
@@ -449,7 +395,7 @@ final class PersistentShadowMap implements AutoCloseable {
       System.arraycopy(
           pixels, ((minPy + y) * RESOLUTION + minPx) * CHANNELS, subPixels, y * width * CHANNELS, width * CHANNELS);
     }
-    texture.update(minPx, minPy, width, height, subPixels);
+    regionUploader.upload(minPx, minPy, width, height, subPixels);
   }
 
   private void forEachTree(AbstractTreeGroup node, Consumer<TreeSupply> consumer) {
@@ -514,27 +460,15 @@ final class PersistentShadowMap implements AutoCloseable {
     }
   }
 
-  private static float getStaticModelDiameter(Model model) {
-    return switch (model) {
-      case RockSupply rock -> 7.0f * rock.getSupplyRatio();
-      case IronSupply iron -> 7.0f * iron.getSupplyRatio();
-      case Building building -> EntityVisualMetrics.shadowDiameter(building);
-      case SceneryModel scenery -> EntityVisualMetrics.shadowDiameter(scenery);
-      default -> 0.0f;
-    };
-  }
-
-  private static float getStaticModelVerticalCenter(Model model) {
-    if (model instanceof IronSupply) {
-      return 0.3f;
-    } else if (model instanceof Building building) {
-      return EntityVisualMetrics.shadowVerticalCenter(building);
-    }
-    return 0.0f;
+  // SceneryModel shadows are rendered dynamically by RenderState.visitSceneryModel.
+  private static boolean isStaticShadowCaster(Model model) {
+    return model instanceof RockSupply || model instanceof IronSupply || model instanceof Building;
   }
 
   @Override
   public void close() {
-    texture.close();
+    if (texture != null) {
+      texture.close();
+    }
   }
 }

@@ -44,9 +44,14 @@ import com.oddlabs.tt.simulation.model.weapon.ThrowingWeapon;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.util.Color;
 import java.util.ArrayDeque;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.Queue;
 import java.util.SequencedCollection;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
@@ -61,6 +66,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
   private final Queue<Emitter<?>> emitter_queue = new ArrayDeque<>();
   private final Queue<Lightning> lightning_queue = new ArrayDeque<>();
   private final Queue<SonicBlastEffect> sonic_blast_queue = new ArrayDeque<>();
+  private final Set<SupplyVisualModel> spawningSupplies = new LinkedHashSet<>();
   private final RenderStateCache<ElementSceneContext<Model>> render_state_cache;
   private final RenderStateCache<AttachedRenderState> attached_state_cache;
   private final RenderStateCache<CrackDecalShadowable> crack_state_cache;
@@ -209,6 +215,75 @@ public final class RenderState implements SceneContext, AutoCloseable {
   private void prepareEffects() {
     collectEffects(visualModels.activeModels());
     collectEffects(visualModels.detachedModels());
+    prepareSupplySpawns();
+  }
+
+  private void prepareSupplySpawns() {
+    collectSpawningSupplyEffects(
+        spawningSupplies,
+        camera,
+        model -> getCachedState(supply_model_visitor, model).addToRenderList(),
+        (model, decal) -> {
+          CrackDecalShadowable crackState = crack_state_cache.get();
+          crackState.setup(model, decal);
+          crack_shadow_renderer.addToCrackList(crackState);
+        },
+        emitter_queue);
+  }
+
+  static void collectSpawningSupplyEffects(
+      Set<SupplyVisualModel> spawningSupplies,
+      @Nullable CameraState camera,
+      Consumer<SupplyModel> meshConsumer,
+      BiConsumer<SupplyModel, SupplyVisualModel.DecalProperties> crackConsumer,
+      Collection<Emitter<?>> emitterQueue) {
+    var it = spawningSupplies.iterator();
+    while (it.hasNext()) {
+      SupplyVisualModel svm = it.next();
+      SupplyModel model = svm.getModel();
+      if (!svm.isSpawning() || model.isDead() || !model.isRegistered()) {
+        it.remove();
+        continue;
+      }
+      if (!(model instanceof RubberSupply) && isSpawningMeshVisible(camera, model, svm.getOffsetZ())) {
+        meshConsumer.accept(model);
+      }
+      var decal = svm.getDecalProperties();
+      if (isCrackDecalVisible(camera, model, decal)) {
+        crackConsumer.accept(model, decal);
+      }
+      if (svm instanceof EmitterAccessory ea) {
+        ea.addEmitters(emitterQueue);
+      }
+    }
+  }
+
+  static boolean isSpawningMeshVisible(@Nullable CameraState camera, SupplyModel model, float offsetZ) {
+    if (camera == null || camera.inNoDetailMode()) {
+      return true;
+    }
+    return camera
+        .getFrustum()
+        .testAab(
+            model.bmin_x, model.bmin_y, model.bmin_z + offsetZ, model.bmax_x, model.bmax_y, model.bmax_z + offsetZ);
+  }
+
+  static boolean isCrackDecalVisible(
+      @Nullable CameraState camera, SupplyModel model, SupplyVisualModel.DecalProperties decal) {
+    if (decal.opacity() <= 0.0f || decal.diameter() <= 0.0f) {
+      return false;
+    }
+    if (camera == null || camera.inNoDetailMode()) {
+      return true;
+    }
+    float radius = decal.diameter() * 0.5f;
+    float x = model.getPositionX();
+    float y = model.getPositionY();
+    float z = model.getPositionZ();
+    var leaf = model.getWorld().getHeightMap().getLeafFromCoordinates(x, y);
+    float minZ = Math.min(z - radius, leaf.bmin_z);
+    float maxZ = Math.max(z + radius, leaf.bmax_z);
+    return camera.getFrustum().testAab(x - radius, y - radius, minZ, x + radius, y + radius, maxZ);
   }
 
   private void collectEffects(Iterable<VisualModel> models) {
@@ -332,6 +407,9 @@ public final class RenderState implements SceneContext, AutoCloseable {
 
     SequencedCollection<Accessory> accessories = visualModel.getAccessories();
     for (Accessory accessory : accessories) {
+      if (accessory == visualModel && visualModel instanceof SupplyVisualModel svm && spawningSupplies.contains(svm)) {
+        continue;
+      }
       if (accessory.isVisible(model, camera)) {
         visitAccessory(accessory, parentState);
       }
@@ -443,14 +521,8 @@ public final class RenderState implements SceneContext, AutoCloseable {
 
   void visitSupplyModel(final SupplyModel model) {
     ElementSceneContext<SupplyModel> state = getCachedState(supply_model_visitor, model);
-    state.addToRenderList();
-    if (getOrCreateVisualModel(model) instanceof SupplyVisualModel svm) {
-      var decal = svm.getDecalProperties();
-      if (decal.opacity() > 0.0f) {
-        CrackDecalShadowable crackState = crack_state_cache.get();
-        crackState.setup(model, decal);
-        crack_shadow_renderer.addToCrackList(crackState);
-      }
+    if (!(getOrCreateVisualModel(model) instanceof SupplyVisualModel svm && spawningSupplies.contains(svm))) {
+      state.addToRenderList();
     }
     visitAccessories(model, state);
   }
@@ -601,16 +673,19 @@ public final class RenderState implements SceneContext, AutoCloseable {
   public void onSupplySpawn(SupplyModel supplyModel) {
     if (getOrCreateVisualModel(supplyModel) instanceof SupplyVisualModel svm) {
       new SupplySpawnAnimation(svm);
+      spawningSupplies.add(svm);
     }
   }
 
   public void onModelRemoved(Model model) {
+    spawningSupplies.removeIf(svm -> svm.getModel() == model);
     visualModels.detachOrClose(model);
     transformInterpolator.remove(model);
   }
 
   @Override
   public void close() {
+    spawningSupplies.clear();
     visualModels.close();
     transformInterpolator.close();
   }

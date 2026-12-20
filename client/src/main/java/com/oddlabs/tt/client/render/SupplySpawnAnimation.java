@@ -22,10 +22,16 @@ final class SupplySpawnAnimation implements Animated {
 
   @Override
   public void animate(float dt) {
+    var model = visualModel.getModel();
+    if (model.isDead() || !model.isRegistered()) {
+      model.getWorld().getAnimationManagerGameTime().removeAnimation(this);
+      visualModel.completeSpawn();
+      return;
+    }
     time = Math.min(time + dt, limit);
     visualModel.setSpawnProgress(time / limit);
     if (time >= limit) {
-      visualModel.getModel().getWorld().getAnimationManagerGameTime().removeAnimation(this);
+      model.getWorld().getAnimationManagerGameTime().removeAnimation(this);
       visualModel.completeSpawn();
     }
   }

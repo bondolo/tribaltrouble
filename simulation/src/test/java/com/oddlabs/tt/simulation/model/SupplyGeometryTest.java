@@ -47,5 +47,16 @@ final class SupplyGeometryTest {
     assertTrue(rock.isValid());
     assertTrue(iron.isValid());
     assertTrue(chicken.isValid());
+    assertWorldXYMatchesLocal(rock);
+    assertWorldXYMatchesLocal(iron);
+    assertWorldXYMatchesLocal(chicken);
+  }
+
+  private static void assertWorldXYMatchesLocal(SupplyModel supply) {
+    BoundingBox local = supply.getLocalBounds()[0];
+    assertEquals(local.bmin_x + supply.getPositionX(), supply.bmin_x, 1e-6f);
+    assertEquals(local.bmax_x + supply.getPositionX(), supply.bmax_x, 1e-6f);
+    assertEquals(local.bmin_y + supply.getPositionY(), supply.bmin_y, 1e-6f);
+    assertEquals(local.bmax_y + supply.getPositionY(), supply.bmax_y, 1e-6f);
   }
 }

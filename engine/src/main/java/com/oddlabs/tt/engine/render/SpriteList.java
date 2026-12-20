@@ -1,10 +1,10 @@
 package com.oddlabs.tt.engine.render;
 
 import com.oddlabs.geometry.AnimationInfo;
-import com.oddlabs.tt.base.geom.SpriteBounds;
 import com.oddlabs.geometry.SkeletonData;
 import com.oddlabs.geometry.SpriteInfo;
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.SpriteBounds;
 import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.tt.engine.vbo.ByteVBO;
 import com.oddlabs.tt.engine.vbo.FloatVBO;

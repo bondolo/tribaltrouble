@@ -21,4 +21,6 @@ dependencies {
     api(project(":engine"))
     implementation(libs.joml)
     compileOnlyApi(libs.jspecify)
+    testImplementation(testFixtures(project(":simulation")))
+    testRuntimeOnly(project(":assets"))
 }

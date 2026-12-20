@@ -44,7 +44,6 @@ import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerControllerType;
@@ -182,10 +181,6 @@ public final class WorldViewer implements Animated, AutoCloseable {
             renderer,
             landscape_renderer);
     world.setNotificationListener(notificationHandler);
-    world.getDistributableTable().getDistributables().stream()
-        .filter(Model.class::isInstance)
-        .map(Model.class::cast)
-        .forEach(landscape_renderer::onStaticModelAdded);
     this.gui_root = gui_root;
     this.gui_root.setCheatIndicator(icons.getCheatIcon(), cheat::isEnabled);
     this.chat_listener =

@@ -14,7 +14,6 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
   private int grid_x;
   private int grid_y;
 
-  private final int max_supplies;
   private int num_supplies;
   private int hit_counter = 0;
 
@@ -32,7 +31,6 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
     this.grid_x = grid_x;
     this.grid_y = grid_y;
     this.num_supplies = num_supplies;
-    this.max_supplies = num_supplies;
     super.setPosition(x, y); // Set raw coordinates without triggering height lookup yet
     world.registerTarget(this);
     UnitGrid unit_grid = world.getUnitGrid();
@@ -77,21 +75,6 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
       remove();
       getWorld().getSupplyManager(getSupplyType()).emptySupply(this);
     }
-  }
-
-  @Override
-  protected void updateBounds() {
-    super.updateBounds();
-    float r = 3.5f * getSupplyRatio();
-    // Expand bounds by shadow radius to prevent culling of the shadow
-    bmin_x -= r;
-    bmin_y -= r;
-    bmax_x += r;
-    bmax_y += r;
-  }
-
-  public final float getSupplyRatio() {
-    return max_supplies > 0 ? (float) num_supplies / max_supplies : 0.0f;
   }
 
   @Override

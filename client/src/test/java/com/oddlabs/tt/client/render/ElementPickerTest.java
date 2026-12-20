@@ -82,12 +82,13 @@ final class ElementPickerTest {
     unit.reinsert();
     float unitRadius = EntityVisualMetrics.selectionRadius(unit);
 
-    float startRubberX = UnitGrid.coordinateFromGrid(30);
-    float rubberY = UnitGrid.coordinateFromGrid(30);
+    float startRubberX = UnitGrid.coordinateFromGrid(25);
+    float rubberY = UnitGrid.coordinateFromGrid(25);
+    float rubberDeltaX = 2f;
     RubberSupply rubber =
-        new RubberSupply(world, 30, 30, startRubberX, rubberY, new RubberGroup(world), startRubberX + 1f, rubberY + 1f);
+        new RubberSupply(world, 25, 25, startRubberX, rubberY, new RubberGroup(world), startRubberX + 1f, rubberY + 1f);
     interpolator.capture(rubber);
-    rubber.setPosition(startRubberX + deltaX, rubberY);
+    rubber.setPosition(startRubberX + rubberDeltaX, rubberY);
     rubber.reinsert();
     float rubberRadius = Math.max(1f, rubber.getSize());
 
@@ -103,8 +104,8 @@ final class ElementPickerTest {
     assertTrue(pick(unitPrevCam, 1f).isEmpty());
 
     CameraState rubberPrevCam = createDownwardOrthoCamera(startRubberX - rubberRadius, rubberY, 0.25f);
-    CameraState rubberMidCam = createDownwardOrthoCamera(startRubberX + deltaX * 0.5f, rubberY, 0.25f);
-    CameraState rubberCurrCam = createDownwardOrthoCamera(startRubberX + deltaX + rubberRadius, rubberY, 0.25f);
+    CameraState rubberMidCam = createDownwardOrthoCamera(startRubberX + rubberDeltaX * 0.5f, rubberY, 0.25f);
+    CameraState rubberCurrCam = createDownwardOrthoCamera(startRubberX + rubberDeltaX + rubberRadius, rubberY, 0.25f);
     assertEquals(List.of(rubber), pick(rubberPrevCam, 0f));
     assertTrue(pick(rubberCurrCam, 0f).isEmpty());
     assertEquals(List.of(rubber), pick(rubberMidCam, 0.5f));
@@ -237,5 +238,32 @@ final class ElementPickerTest {
 
     statue.remove();
     assertTrue(pick(camera).isEmpty());
+  }
+
+  @Test
+  void picksRubberHaloAndInterpolatedUnitAcrossQuadtreeSeam() {
+    float rubberX = 63.0f;
+    float rubberY = 51.0f;
+    RubberSupply rubber =
+        new RubberSupply(world, 31, 25, rubberX, rubberY, new RubberGroup(world), rubberX + 1f, rubberY + 1f);
+    assertTrue(rubber.bmax_x < 64.0f);
+
+    CameraState crossSeamHaloCam = createDownwardOrthoCamera(64.6f, rubberY, 0.25f);
+    assertEquals(List.of(rubber), pick(crossSeamHaloCam));
+
+    CameraState outsideHaloCam = createDownwardOrthoCamera(66.0f, rubberY, 0.25f);
+    assertTrue(pick(outsideHaloCam).isEmpty());
+
+    float unitY = 35.0f;
+    Unit unit = new Unit(player, 63.6f, unitY, null, player.getTribeInfo().getUnitTemplate(UnitType.PEON));
+    float unitLeftExtent = unit.getPositionX() - unit.bmin_x;
+    interpolator.capture(unit);
+    unit.setPosition(64.0f + unitLeftExtent + 0.1f, unitY);
+    unit.reinsert();
+    assertTrue(unit.bmin_x >= 64.0f);
+
+    CameraState crossSeamPrevCam = createDownwardOrthoCamera(63.5f, unitY, 0.25f);
+    assertEquals(List.of(unit), pick(crossSeamPrevCam, 0f));
+    assertTrue(pick(crossSeamPrevCam, 1f).isEmpty());
   }
 }

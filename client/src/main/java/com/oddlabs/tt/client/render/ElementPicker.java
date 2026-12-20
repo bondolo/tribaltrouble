@@ -19,6 +19,8 @@ import org.joml.FrustumIntersection;
 final class ElementPicker {
   private static final float SUPPLY_PICK_HEIGHT = 2.0f;
   private static final float MIN_SUPPLY_PICK_RADIUS = 1.0f;
+  // Covers pick-radius overshoot beyond mesh bounds (e.g., RubberSupply) and single-tick cross-seam interpolation.
+  private static final float PICK_BROADPHASE_PADDING = 2.0f;
 
   private ElementPicker() {}
 
@@ -45,7 +47,16 @@ final class ElementPicker {
       List<Target> results) {
     boolean childInside = fullyInside;
     if (!fullyInside) {
-      int res = node.intersectFrustum(camera.getFrustum());
+      int res =
+          camera
+              .getFrustum()
+              .intersectAab(
+                  node.bmin_x - PICK_BROADPHASE_PADDING,
+                  node.bmin_y - PICK_BROADPHASE_PADDING,
+                  node.bmin_z,
+                  node.bmax_x + PICK_BROADPHASE_PADDING,
+                  node.bmax_y + PICK_BROADPHASE_PADDING,
+                  node.bmax_z);
       if (res >= 0) {
         return;
       }

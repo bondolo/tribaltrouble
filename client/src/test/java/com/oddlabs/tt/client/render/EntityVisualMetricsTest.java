@@ -13,6 +13,7 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.CaptiveScenery;
 import com.oddlabs.tt.simulation.model.GodScenery;
+import com.oddlabs.tt.simulation.model.IronSupply;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.StatueScenery;
@@ -88,7 +89,7 @@ final class EntityVisualMetricsTest {
     quarters.place();
     assertEquals(0.0f, EntityVisualMetrics.shadowOpacity(quarters));
     quarters.repair((quarters.getTemplate().getMaxHitPoints() / 2) + 2);
-    assertEquals(EntityVisualMetrics.DEFAULT_SHADOW_OPACITY, EntityVisualMetrics.shadowOpacity(quarters));
+    assertEquals(0.0f, EntityVisualMetrics.shadowOpacity(quarters));
     quarters.repair(quarters.getTemplate().getMaxHitPoints());
     assertEquals(EntityVisualMetrics.DEFAULT_SHADOW_OPACITY, EntityVisualMetrics.shadowOpacity(quarters));
 
@@ -100,13 +101,30 @@ final class EntityVisualMetricsTest {
     StatueScenery defaultStatue = new StatueScenery(world, 14f, 14f, 1f, 0f, 3, bounds, false, "statue");
     RallyPointScenery rally = new RallyPointScenery(world, 16f, 16f, 1f, 0f, Tribe.NATIVES, bounds);
     RockSupply rock = new RockSupply(world, 5, 5, 10f, 10f, false);
+    IronSupply iron = new IronSupply(world, 6, 6, 12f, 12f, false);
 
     assertEquals(1.6f, EntityVisualMetrics.shadowDiameter(captive));
     assertEquals(EntityVisualMetrics.GOD_SHADOW_DIAMETER, EntityVisualMetrics.shadowDiameter(god));
     assertEquals(EntityVisualMetrics.LARGE_STATUE_SHADOW_DIAMETER, EntityVisualMetrics.shadowDiameter(largeStatue));
     assertEquals(EntityVisualMetrics.DEFAULT_STATUE_SHADOW_DIAMETER, EntityVisualMetrics.shadowDiameter(defaultStatue));
     assertEquals(0f, EntityVisualMetrics.shadowDiameter(rally));
-    assertEquals(0f, EntityVisualMetrics.shadowDiameter(rock));
+    assertEquals(EntityVisualMetrics.SUPPLY_SHADOW_DIAMETER, EntityVisualMetrics.shadowDiameter(rock));
+    assertEquals(EntityVisualMetrics.DEFAULT_SHADOW_OPACITY, EntityVisualMetrics.shadowOpacity(rock));
+    assertEquals(EntityVisualMetrics.ROCK_SHADOW_VERTICAL_CENTER, EntityVisualMetrics.shadowVerticalCenter(rock));
+    assertEquals(EntityVisualMetrics.SUPPLY_SHADOW_DIAMETER, EntityVisualMetrics.shadowDiameter(iron));
+    assertEquals(EntityVisualMetrics.DEFAULT_SHADOW_OPACITY, EntityVisualMetrics.shadowOpacity(iron));
+    assertEquals(EntityVisualMetrics.IRON_SHADOW_VERTICAL_CENTER, EntityVisualMetrics.shadowVerticalCenter(iron));
+
+    while (!rock.isEmpty()) {
+      rock.hit();
+    }
+    while (!iron.isEmpty()) {
+      iron.hit();
+    }
+    assertEquals(EntityVisualMetrics.SUPPLY_SHADOW_DIAMETER, EntityVisualMetrics.shadowDiameter(rock));
+    assertEquals(0.0f, EntityVisualMetrics.shadowOpacity(rock));
+    assertEquals(EntityVisualMetrics.SUPPLY_SHADOW_DIAMETER, EntityVisualMetrics.shadowDiameter(iron));
+    assertEquals(0.0f, EntityVisualMetrics.shadowOpacity(iron));
   }
 
   @Test
