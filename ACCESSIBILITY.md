@@ -17,19 +17,19 @@ Tribal Trouble runs across modern desktop operating systems (macOS, Linux, and W
 Open the **Options** menu and select the relevant panel:
 
 * **Accessibility**: Contrast, color filters, player colors, and team overlay.
-* **General**: Camera controls, map-mode and tooltip delays, and game speed.
+* **General**: Camera pitch inversion, aggressive units, map-mode and tooltip delays, and game speed.
 * **Graphics**: Interface scaling.
 * **Keyboard**: Key bindings.
 * **Language**: Available language choices.
-* **Sound**: Music, sound-effects, and visual sound-emoji settings.
+* **Sound**: Music, sound-effects, Speakers / Headphones (HRTF) output, and visual sound-emoji settings.
 
 ### Visual & Contrast Customization
-* **High-Contrast Mode**: Adjusts contrast in the rendered game scene. Menus and other screen-space interface elements may not receive the effect.
+* **High-Contrast Mode**: Adjusts contrast in the rendered 3D game scene. 2D menus and HUD elements render post-composite and are intentionally unaffected.
 * **Granular Contrast Controls**: Sliders allowing players to independently tune:
   * *Contrast Intensity* (up to 2.0x enhancement)
   * *Brightness Offset* (shadow and highlight compensation)
   * *Clarity* (mid-tone sharpening for element legibility)
-* **Color Inversion**: Optionally invert colors in the rendered game scene.
+* **Color Inversion**: Available when High-Contrast Mode is enabled. Optionally inverts colors in the rendered 3D game scene while using the render mask to protect team-colored units from inverting; 2D menus and HUD elements remain unaffected.
 
 ### Color Vision Deficiency (CVD) Support
 * **Real-Time CVD Correction Filters**: Dedicated shader-driven correction modes tailored for:
@@ -46,13 +46,15 @@ Open the **Options** menu and select the relevant panel:
 * **Fully Rebindable Keyboard Controls**: Comprehensive key-binding menu allowing reassignment of camera movement, unit commands, construction menus, selection shortcuts, and chat toggles.
 
 ### Other Options
-* **Camera Controls**: Invert camera controls from the General options.
+* **Camera Pitch Inversion**: Invert camera pitch from the General options.
+* **Aggressive Units**: Toggle default aggressive unit stance from General options or via `Ctrl+A`.
 * **Map Mode & Tooltip Delays**: Adjust how long it takes for map modes and tooltips to appear.
-* **Game Speed**: Choose a slower pace or pause during gameplay.
+* **Game Speed**: Choose a slower pace or pause during gameplay (also adjustable in-game with `+` / `-`).
 * **Language**: Select an available game language.
 
 ### Audio Accompaniments & Feedback
 * **Visual Sound Emojis**: Show visual indicators over some in-game sound sources. They are not chat alerts and do not replace in-game audio.
+* **Audio Output (`Speakers` / `Headphones` HRTF)**: Switch between speaker output and headphone HRTF spatialization in the Sound panel when supported by the system.
 * **Music & Sound Effects**: Toggle and adjust music and sound-effects volumes separately. There is no separate master-volume control.
 
 ---
@@ -67,6 +69,12 @@ As a classic 3D real-time strategy game modernized on a custom hardware-accelera
    * Fast-paced real-time tactical combat (unit pathfinding, projectile trajectories, landscape alterations) currently lacks automated text-to-speech or descriptive audio narration.
 3. **Screen Magnifier Cursor Tracking**:
    * Compatibility with full-screen magnifier software has not been verified. Hardware mouse capture during tactical edge-scrolling may interfere with magnifier cursor tracking.
+4. **Mouse Dependency in 3D Gameplay**:
+   * Menus support keyboard navigation and key bindings are rebindable, but selecting and commanding units on the 3D battlefield still requires a pointing device (no gamepad or keyboard-only cursor is available yet).
+5. **Dropdown Overflow at High UI Scales**:
+   * `PulldownMenu` does not yet cap height or scroll when enlarged interface scales exceed the viewport height.
+6. **Mono & Dynamic-Range Audio**:
+   * No mono downmix (for single-sided hearing) or dynamic range compression ("Night Mode" audio) is available yet.
 
 The feature list above was checked against the current game options and source. This page is an overview, not a complete accessibility audit; settings have not been tested on every screen or with every assistive technology.
 
@@ -74,7 +82,7 @@ The feature list above was checked against the current game options and source. 
 
 ## Code-Specific References
 
-For contributors changing these options, implementation entry points include [`AccessibilityPanel.java`](client/src/main/java/com/oddlabs/tt/client/settings/AccessibilityPanel.java) and [`AccessibilitySettings.java`](engine/src/main/java/com/oddlabs/tt/engine/settings/AccessibilitySettings.java).
+For contributors changing these options, implementation entry points include [`AccessibilityPanel.java`](client/src/main/java/com/oddlabs/tt/client/settings/AccessibilityPanel.java), [`AccessibilitySettings.java`](engine/src/main/java/com/oddlabs/tt/engine/settings/AccessibilitySettings.java), [`PostProcessShader.java`](engine/src/main/java/com/oddlabs/tt/engine/render/PostProcessShader.java), [`SoundPanel.java`](client/src/main/java/com/oddlabs/tt/client/settings/SoundPanel.java), [`GraphicsPanel.java`](client/src/main/java/com/oddlabs/tt/client/settings/GraphicsPanel.java), [`GeneralPanel.java`](client/src/main/java/com/oddlabs/tt/client/settings/GeneralPanel.java), and [`KeyBindingPanel.java`](client/src/main/java/com/oddlabs/tt/client/settings/KeyBindingPanel.java).
 
 ---
 
@@ -108,4 +116,4 @@ If you encounter an accessibility barrier or would like to request an accessibil
 
 ## Ownership & Maintenance
 
-This accessibility policy and roadmap are maintained by the Tribal Trouble open-source contributors and project maintainers. We embrace the principle of **"Nothing about us without us"** and strive to continually evolve the game's accessibility through direct community collaboration.
+This accessibility policy is maintained by the Tribal Trouble open-source contributors and project maintainers. We embrace the principle of **"Nothing about us without us"** and strive to continually evolve the game's accessibility through direct community collaboration. See [README.md](README.md) for project overview and build instructions.
