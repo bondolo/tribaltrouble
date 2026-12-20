@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,24 +33,25 @@ final class SpriteBoundsTest {
     };
     Path file = writeSerializedSprite(tempDir, "test.binsprite", new Object[] {"mesh", "anims", "skel", boundsData});
 
-    BoundingBox[] boxes = SpriteBounds.load(file.toUri().toURL(), "test.binsprite");
+    List<FixedBounds> boxes = SpriteBounds.load(file.toUri().toURL(), "test.binsprite");
 
     float firstRadius = (float) Math.hypot(2f, 3f);
-    assertEquals(2, boxes.length);
-    assertEquals(-firstRadius, boxes[0].bmin_x, 1e-6f);
-    assertEquals(firstRadius, boxes[0].bmax_x, 1e-6f);
-    assertEquals(-firstRadius, boxes[0].bmin_y, 1e-6f);
-    assertEquals(firstRadius, boxes[0].bmax_y, 1e-6f);
-    assertEquals(0.25f, boxes[0].bmin_z, 1e-6f);
-    assertEquals(4.5f, boxes[0].bmax_z, 1e-6f);
+    assertEquals(2, boxes.size());
+    assertThrows(UnsupportedOperationException.class, () -> boxes.add(FixedBounds.EMPTY));
+    assertEquals(-firstRadius, boxes.get(0).minX(), 1e-6f);
+    assertEquals(firstRadius, boxes.get(0).maxX(), 1e-6f);
+    assertEquals(-firstRadius, boxes.get(0).minY(), 1e-6f);
+    assertEquals(firstRadius, boxes.get(0).maxY(), 1e-6f);
+    assertEquals(0.25f, boxes.get(0).minZ(), 1e-6f);
+    assertEquals(4.5f, boxes.get(0).maxZ(), 1e-6f);
 
     float secondRadius = (float) Math.hypot(0.5f, 0.75f);
-    assertEquals(-secondRadius, boxes[1].bmin_x, 1e-6f);
-    assertEquals(secondRadius, boxes[1].bmax_x, 1e-6f);
-    assertEquals(-secondRadius, boxes[1].bmin_y, 1e-6f);
-    assertEquals(secondRadius, boxes[1].bmax_y, 1e-6f);
-    assertEquals(-1f, boxes[1].bmin_z, 1e-6f);
-    assertEquals(2f, boxes[1].bmax_z, 1e-6f);
+    assertEquals(-secondRadius, boxes.get(1).minX(), 1e-6f);
+    assertEquals(secondRadius, boxes.get(1).maxX(), 1e-6f);
+    assertEquals(-secondRadius, boxes.get(1).minY(), 1e-6f);
+    assertEquals(secondRadius, boxes.get(1).maxY(), 1e-6f);
+    assertEquals(-1f, boxes.get(1).minZ(), 1e-6f);
+    assertEquals(2f, boxes.get(1).maxZ(), 1e-6f);
   }
 
   @Test

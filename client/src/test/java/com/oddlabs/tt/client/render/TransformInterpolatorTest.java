@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.animation.AnimationManager;
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.engine.render.TransformInterpolator;
@@ -19,6 +19,8 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -31,12 +33,8 @@ final class TransformInterpolatorTest {
     return TestWorlds.flatSinglePlayer(64);
   }
 
-  private static BoundingBox[] createUnitBounds() {
-    BoundingBox[] bounds = new BoundingBox[UnitAnimation.values().length];
-    for (int i = 0; i < bounds.length; i++) {
-      bounds[i] = new BoundingBox();
-    }
-    return bounds;
+  private static List<FixedBounds> createUnitBounds() {
+    return Collections.nCopies(UnitAnimation.values().length, FixedBounds.EMPTY);
   }
 
   private static void assertSteadyTransform(
@@ -60,13 +58,12 @@ final class TransformInterpolatorTest {
     World world = createWorld();
     Player player = world.getPlayers().getFirst();
     try (TransformInterpolator interpolator = new TransformInterpolator(world)) {
-      BoundingBox[] unitBounds = createUnitBounds();
+      List<FixedBounds> unitBounds = createUnitBounds();
       CaptiveScenery westFacing =
           new CaptiveScenery(world, 16f, 24f, -1f, 0f, Tribe.NATIVES, UnitType.PEON, unitBounds, false, "captive");
       CaptiveScenery southFacing =
           new CaptiveScenery(world, 20f, 28f, 0f, -1f, Tribe.NATIVES, UnitType.PEON, unitBounds, false, "captive");
-      StatueScenery statue =
-          new StatueScenery(world, 32f, 40f, 0f, 1f, 0, new BoundingBox[] {new BoundingBox()}, false, "statue");
+      StatueScenery statue = new StatueScenery(world, 32f, 40f, 0f, 1f, 0, List.of(FixedBounds.EMPTY), false, "statue");
 
       float westAngle = (float) Math.atan2(0f, -1f);
       float southAngle = (float) Math.atan2(-1f, 0f);

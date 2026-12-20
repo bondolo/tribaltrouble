@@ -2,8 +2,9 @@ package com.oddlabs.tt.simulation.model;
 
 import static com.oddlabs.tt.simulation.model.Ability.MAGIC;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.simulation.model.weapon.WeaponFactory;
+import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -12,7 +13,7 @@ public final class UnitTemplate extends Template {
   private final float meters_per_second;
   private final WeaponFactory weapon_factory;
   private final UnitType unit_type;
-  private final BoundingBox[] bounds;
+  private final List<FixedBounds> bounds;
   private final @Nullable UnitSupplyContainerFactory supply_container_factory;
   private final int max_hit_points;
   private final int status_value;
@@ -22,7 +23,7 @@ public final class UnitTemplate extends Template {
       float meters_per_second,
       WeaponFactory weapon_factory,
       UnitType unit_type,
-      BoundingBox[] bounds,
+      List<FixedBounds> bounds,
       @Nullable UnitSupplyContainerFactory supply_container_factory,
       float[] hit_offset_z,
       float defense_chance,
@@ -33,7 +34,7 @@ public final class UnitTemplate extends Template {
     this.meters_per_second = meters_per_second;
     this.weapon_factory = weapon_factory;
     this.unit_type = unit_type;
-    this.bounds = bounds;
+    this.bounds = List.copyOf(bounds);
     this.supply_container_factory = supply_container_factory;
 
     this.max_hit_points = max_hit_points;
@@ -52,7 +53,7 @@ public final class UnitTemplate extends Template {
     return unit_type;
   }
 
-  public BoundingBox[] getBounds() {
+  public List<FixedBounds> getBounds() {
     return bounds;
   }
 

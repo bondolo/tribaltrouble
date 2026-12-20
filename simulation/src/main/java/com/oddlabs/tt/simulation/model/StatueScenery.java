@@ -1,7 +1,8 @@
 package com.oddlabs.tt.simulation.model;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.simulation.landscape.World;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// World entity that represents a decorative statue or treasure scenery item.
@@ -15,7 +16,7 @@ public final class StatueScenery extends SceneryModel {
       float dir_x,
       float dir_y,
       int treasureIndex,
-      BoundingBox[] bounds,
+      List<FixedBounds> bounds,
       boolean occupy,
       @Nullable String name) {
     super(world, x, y, dir_x, dir_y, bounds, occupy, name);

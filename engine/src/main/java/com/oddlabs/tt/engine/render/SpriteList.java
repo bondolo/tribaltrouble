@@ -3,7 +3,7 @@ package com.oddlabs.tt.engine.render;
 import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.geometry.SkeletonData;
 import com.oddlabs.geometry.SpriteInfo;
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.geom.SpriteBounds;
 import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.tt.engine.vbo.ByteVBO;
@@ -13,6 +13,7 @@ import com.oddlabs.util.Utils;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
+import java.util.List;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +25,7 @@ import org.lwjgl.opengl.GL15;
 public final class SpriteList implements AutoCloseable {
   private static final SpriteList QUAD_INSTANCE = new SpriteList(new float[] {0, 0, 1, 0, 1, 1, 0, 1});
 
-  private final BoundingBox[] bounds;
+  private final List<FixedBounds> bounds;
   private final Sprite sprite;
   private final AnimationInfo.AnimationType[] type_array;
   private final String[] animation_names;
@@ -51,7 +52,7 @@ public final class SpriteList implements AutoCloseable {
 
   private SpriteList(float[] quad_texcoords) {
     // Private constructor for the quad instance
-    this.bounds = new BoundingBox[] {new BoundingBox()};
+    this.bounds = List.of(FixedBounds.EMPTY);
     this.type_array = new AnimationInfo.AnimationType[] {AnimationInfo.AnimationType.LOOP};
     this.animation_names = new String[] {"default"};
     this.animation_infos = null;
@@ -198,7 +199,7 @@ public final class SpriteList implements AutoCloseable {
     return getSprite().getClearColor();
   }
 
-  public BoundingBox[] getBounds() {
+  public List<FixedBounds> getBounds() {
     return bounds;
   }
 

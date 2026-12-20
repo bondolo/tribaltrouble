@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.TransformInterpolator;
@@ -229,7 +229,7 @@ final class ElementPickerTest {
   void sceneryPickedAndUnregisteredElementsExcluded() {
     float x = UnitGrid.coordinateFromGrid(20);
     float y = UnitGrid.coordinateFromGrid(20);
-    BoundingBox[] statueBounds = new BoundingBox[] {new BoundingBox(-1f, 1f, -1f, 1f, 0f, 2f)};
+    List<FixedBounds> statueBounds = List.of(new FixedBounds(-1f, 1f, -1f, 1f, 0f, 2f));
     StatueScenery statue = new StatueScenery(world, x, y, 1f, 0f, 0, statueBounds, false, "statue");
 
     CameraState camera = createDownwardOrthoCamera(x, y, 5f);

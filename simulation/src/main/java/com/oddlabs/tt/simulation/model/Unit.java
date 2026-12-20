@@ -4,7 +4,7 @@ import static com.oddlabs.tt.simulation.model.Ability.ATTACK;
 import static com.oddlabs.tt.simulation.model.Ability.BUILD;
 import static com.oddlabs.tt.simulation.model.Ability.THROW;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.model.weapon.Magic;
@@ -339,7 +339,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   }
 
   @Override
-  protected BoundingBox[] getLocalBounds() {
+  protected List<FixedBounds> getLocalBounds() {
     return getTemplate().getBounds();
   }
 

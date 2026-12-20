@@ -1,22 +1,20 @@
 package com.oddlabs.tt.effects.particle;
 
 import com.oddlabs.tt.base.animation.Animated;
-import com.oddlabs.tt.base.geom.BoundingBox;
-import com.oddlabs.tt.base.geom.BoundsProvider;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.util.Color;
 import org.joml.Vector3f;
 
 /// Transient expanding-ring effect rendered by {@link com.oddlabs.tt.effects.render.SonicBlastRenderer}. Advances
 /// through its animation each game tick and removes itself when its duration elapses.
-public final class SonicBlastEffect implements Animated, BoundsProvider {
+public final class SonicBlastEffect implements Animated {
   private final World world;
   private final Vector3f position;
   private final float maxRadius;
   private final float duration;
   private final Color.Linear color;
-  private final BoundingBox bounds;
-  private final BoundingBox[] boundsArray;
+  private final FixedBounds bounds;
   private float time;
   private boolean dead;
 
@@ -33,13 +31,15 @@ public final class SonicBlastEffect implements Animated, BoundsProvider {
     this.time = 0;
     this.dead = false;
 
-    this.bounds = new BoundingBox();
     float visualRadius = maxRadius * 1.2f;
-    this.bounds.setBounds(
-        position.x - visualRadius, position.x + visualRadius,
-        position.y - visualRadius, position.y + visualRadius,
-        position.z - 5f, position.z + 5f);
-    this.boundsArray = new BoundingBox[] {this.bounds};
+    this.bounds =
+        new FixedBounds(
+            position.x - visualRadius,
+            position.x + visualRadius,
+            position.y - visualRadius,
+            position.y + visualRadius,
+            position.z - 5f,
+            position.z + 5f);
 
     world.getAnimationManagerGameTime().registerAnimation(this);
   }
@@ -104,12 +104,7 @@ public final class SonicBlastEffect implements Animated, BoundsProvider {
     return duration;
   }
 
-  public BoundingBox getBounds() {
+  public FixedBounds getBounds() {
     return bounds;
-  }
-
-  @Override
-  public BoundingBox[] bounds() {
-    return boundsArray;
   }
 }

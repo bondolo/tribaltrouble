@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup.TreeType;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
@@ -361,7 +361,7 @@ final class PersistentShadowMapTest {
     World world = TestWorlds.flatSinglePlayer(GRID_SIZE);
     float x = UnitGrid.coordinateFromGrid(32);
     float y = UnitGrid.coordinateFromGrid(32);
-    BoundingBox[] bounds = {new BoundingBox()};
+    List<FixedBounds> bounds = List.of(FixedBounds.EMPTY);
     StatueScenery statue = new StatueScenery(world, x, y, 1f, 0f, 0, bounds, false, "statue");
     assertTrue(EntityVisualMetrics.shadowDiameter(statue) > 0f);
 

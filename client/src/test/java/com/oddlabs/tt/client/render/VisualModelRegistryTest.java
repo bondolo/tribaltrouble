@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.engine.render.Accessory;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -32,7 +32,7 @@ final class VisualModelRegistryTest {
     }
 
     @Override
-    protected BoundingBox @Nullable [] getLocalBounds() {
+    protected @Nullable List<FixedBounds> getLocalBounds() {
       return null;
     }
   }

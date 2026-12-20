@@ -3,7 +3,7 @@ package com.oddlabs.tt.client.render;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup.TreeType;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
@@ -24,6 +24,7 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +40,7 @@ final class ToolTipAdapterTest {
   void supportsToolTipForSelectablesSuppliesAndScenery() {
     World world = createWorld();
     Player player = world.getPlayers().getFirst();
-    BoundingBox[] bounds = {new BoundingBox(-1f, 1f, -1f, 1f, 0f, 1f)};
+    List<FixedBounds> bounds = List.of(new FixedBounds(-1f, 1f, -1f, 1f, 0f, 1f));
 
     Unit unit =
         new Unit(

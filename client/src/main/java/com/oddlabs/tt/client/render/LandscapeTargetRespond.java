@@ -2,27 +2,31 @@ package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.animation.AnimationManager;
-import com.oddlabs.tt.base.geom.BoundingBox;
-import com.oddlabs.tt.base.geom.BoundsProvider;
+import com.oddlabs.tt.base.geom.FixedBounds;
 
 /// Visual element that appears as a target indicator when the user clicks on the landscape.
-final class LandscapeTargetRespond implements Animated, BoundsProvider {
+final class LandscapeTargetRespond implements Animated {
   static final int SIZE = 128;
   private static final float SECOND_PER_PICK_RESPOND = 1f / 3f;
 
   private final AnimationManager animation_manager;
   private final float x;
   private final float y;
-  private final BoundingBox bounds = new BoundingBox();
-  private final BoundingBox[] boundsArray = new BoundingBox[] {bounds};
+  private final FixedBounds bounds;
   private float time;
 
   LandscapeTargetRespond(AnimationManager animation_manager, float x, float y) {
     this.animation_manager = animation_manager;
     this.x = x;
     this.y = y;
-    this.bounds.setBounds(
-        x - SIZE / 2f, x + SIZE / 2f, y - SIZE / 2f, y + SIZE / 2f, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY);
+    this.bounds =
+        new FixedBounds(
+            x - SIZE / 2f,
+            x + SIZE / 2f,
+            y - SIZE / 2f,
+            y + SIZE / 2f,
+            Float.NEGATIVE_INFINITY,
+            Float.POSITIVE_INFINITY);
     this.time = SECOND_PER_PICK_RESPOND;
     animation_manager.registerAnimation(this);
   }
@@ -35,12 +39,7 @@ final class LandscapeTargetRespond implements Animated, BoundsProvider {
     return y;
   }
 
-  @Override
-  public BoundingBox[] bounds() {
-    return boundsArray;
-  }
-
-  BoundingBox getBounds() {
+  FixedBounds getBounds() {
     return bounds;
   }
 

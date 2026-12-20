@@ -2,13 +2,14 @@ package com.oddlabs.tt.simulation.model.weapon;
 
 import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.event.StateChecksum;
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.List;
 
 /// Base {@link Model} class for all projectile weapons that are thrown through the world.
 public abstract sealed class ThrowingWeapon extends Model implements Animated
@@ -70,12 +71,12 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
     return src;
   }
 
-  private static final BoundingBox[] BOUNDS = new BoundingBox[] {new BoundingBox(-2.5f, 2.5f, -2.5f, 2.5f, -2.5f, 15f)};
+  private static final List<FixedBounds> BOUNDS = List.of(new FixedBounds(-2.5f, 2.5f, -2.5f, 2.5f, -2.5f, 15f));
 
   public abstract WeaponTier getWeaponTier();
 
   @Override
-  protected BoundingBox[] getLocalBounds() {
+  protected List<FixedBounds> getLocalBounds() {
     return BOUNDS;
   }
 

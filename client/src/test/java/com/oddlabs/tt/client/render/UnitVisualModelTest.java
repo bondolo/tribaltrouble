@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.animation.AnimationManager;
-import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.SpriteKey;
@@ -23,6 +22,7 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
@@ -222,8 +222,8 @@ final class UnitVisualModelTest {
   @Test
   void carriedSupplyAndWeaponAccessoriesExpireOnUnitDeathAndBuildingEntry() {
     World world = createWorld();
-    Map<SupplyType, SpriteKey> carriedSprites = Map.of(SupplyType.ROCK, new SpriteKey(1, new BoundingBox[0]));
-    SpriteKey weaponSprite = new SpriteKey(2, new BoundingBox[0]);
+    Map<SupplyType, SpriteKey> carriedSprites = Map.of(SupplyType.ROCK, new SpriteKey(1, List.of()));
+    SpriteKey weaponSprite = new SpriteKey(2, List.of());
     TextureKey[] starTextures = {new TextureKey(0)};
     VisualModelRegistry registry =
         new VisualModelRegistry(m -> new UnitVisualModel((Unit) m, carriedSprites, weaponSprite, starTextures));

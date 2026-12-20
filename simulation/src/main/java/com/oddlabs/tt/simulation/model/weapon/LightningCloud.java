@@ -1,7 +1,7 @@
 package com.oddlabs.tt.simulation.model.weapon;
 
 import com.oddlabs.tt.base.animation.Animated;
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.Model;
@@ -10,6 +10,7 @@ import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Logic controller for the Lightning Cloud magic effect.
@@ -105,7 +106,7 @@ public final class LightningCloud extends Model implements Magic {
   }
 
   @Override
-  protected BoundingBox @Nullable [] getLocalBounds() {
+  protected @Nullable List<FixedBounds> getLocalBounds() {
     return null;
   }
 

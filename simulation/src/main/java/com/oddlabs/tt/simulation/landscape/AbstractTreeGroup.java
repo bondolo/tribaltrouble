@@ -1,6 +1,7 @@
 package com.oddlabs.tt.simulation.landscape;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.Bounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
@@ -181,7 +182,7 @@ public abstract sealed class AbstractTreeGroup extends BoundingBox permits TreeG
   }
 
   @Override
-  public final void expandBounds(BoundingBox box) {
+  public final void expandBounds(Bounds box) {
     super.expandBounds(box);
     if (parent != null) {
       parent.expandBounds(box);

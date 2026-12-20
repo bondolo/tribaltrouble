@@ -1,6 +1,6 @@
 package com.oddlabs.tt.engine.util;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.Bounds;
 import com.oddlabs.tt.engine.render.shader.DebugShaderRenderer;
 import com.oddlabs.util.Color;
 import java.util.Arrays;
@@ -87,8 +87,8 @@ public final class DebugRender {
     }
   }
 
-  public static void drawBox(BoundingBox box, Color color) {
-    drawBox(box.bmin_x, box.bmax_x, box.bmin_y, box.bmax_y, box.bmin_z, box.bmax_z, color);
+  public static void drawBox(Bounds box, Color color) {
+    drawBox(box.minX(), box.maxX(), box.minY(), box.maxY(), box.minZ(), box.maxZ(), color);
   }
 
   public static void drawBox(

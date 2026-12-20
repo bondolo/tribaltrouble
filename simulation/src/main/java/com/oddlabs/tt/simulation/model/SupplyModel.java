@@ -1,15 +1,16 @@
 package com.oddlabs.tt.simulation.model;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.pathfinder.Occupant;
 import com.oddlabs.tt.simulation.pathfinder.Region;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
+import java.util.List;
 
 /// Base class for non-tree harvestable resources in the world such as rocks and iron.
 public abstract sealed class SupplyModel extends Model implements Supply, Target
     permits IronSupply, RubberSupply, RockSupply {
-  private final BoundingBox[] localBounds;
+  private final List<FixedBounds> localBounds;
 
   private int grid_x;
   private int grid_y;
@@ -25,9 +26,9 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
       float y,
       int num_supplies,
       boolean increase_count,
-      BoundingBox[] localBounds) {
+      List<FixedBounds> localBounds) {
     super(world);
-    this.localBounds = localBounds;
+    this.localBounds = List.copyOf(localBounds);
     this.grid_x = grid_x;
     this.grid_y = grid_y;
     this.num_supplies = num_supplies;
@@ -99,7 +100,7 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
   }
 
   @Override
-  protected BoundingBox[] getLocalBounds() {
+  protected List<FixedBounds> getLocalBounds() {
     return localBounds;
   }
 

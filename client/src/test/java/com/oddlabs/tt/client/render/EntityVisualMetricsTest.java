@@ -3,7 +3,7 @@ package com.oddlabs.tt.client.render;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.simulation.landscape.AbstractTreeGroup;
@@ -21,6 +21,7 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -93,7 +94,7 @@ final class EntityVisualMetricsTest {
     quarters.repair(quarters.getTemplate().getMaxHitPoints());
     assertEquals(EntityVisualMetrics.DEFAULT_SHADOW_OPACITY, EntityVisualMetrics.shadowOpacity(quarters));
 
-    BoundingBox[] bounds = {new BoundingBox()};
+    List<FixedBounds> bounds = List.of(FixedBounds.EMPTY);
     CaptiveScenery captive =
         new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, false, null);
     GodScenery god = new GodScenery(world, 10f, 10f, 1f, 0f, Tribe.VIKINGS, bounds, false, null);

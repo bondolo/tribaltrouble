@@ -2,7 +2,6 @@ package com.oddlabs.tt.effects.particle;
 
 import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.geom.BoundingBox;
-import com.oddlabs.tt.base.geom.BoundsProvider;
 import com.oddlabs.tt.engine.render.TextureKey;
 import com.oddlabs.util.Color;
 import java.util.ArrayList;
@@ -12,7 +11,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.joml.Vector3fc;
 
 /// Visual effect representing a lightning strike.
-public final class Lightning implements Animated, BoundsProvider {
+public final class Lightning implements Animated {
   private final List<StretchParticle> particles = new ArrayList<>();
   private final Vector3fc src;
   private final Vector3fc dst;
@@ -23,7 +22,6 @@ public final class Lightning implements Animated, BoundsProvider {
   private final TextureKey texture;
   private final float energy;
   private final BoundingBox bounds = new BoundingBox();
-  private final BoundingBox[] boundsArray = new BoundingBox[] {bounds};
 
   public Lightning(
       Vector3fc src,
@@ -43,11 +41,6 @@ public final class Lightning implements Animated, BoundsProvider {
     this.texture = texture;
     this.energy = energy;
     initParticles();
-  }
-
-  @Override
-  public BoundingBox[] bounds() {
-    return boundsArray;
   }
 
   public BoundingBox getBounds() {

@@ -4,12 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -21,12 +22,8 @@ final class SceneryModelTest {
     return TestWorlds.flatTwoPlayer(64, listener);
   }
 
-  private static BoundingBox[] createUnitBounds() {
-    BoundingBox[] bounds = new BoundingBox[6];
-    for (int i = 0; i < bounds.length; i++) {
-      bounds[i] = new BoundingBox();
-    }
-    return bounds;
+  private static List<FixedBounds> createUnitBounds() {
+    return Collections.nCopies(6, FixedBounds.EMPTY);
   }
 
   private static void assertSteadyTransform(
@@ -41,7 +38,7 @@ final class SceneryModelTest {
   @Test
   void sceneryModelsStaySteadyAcrossWorldTicks() {
     World world = createWorld(NotificationListener.EMPTY);
-    BoundingBox[] bounds = createUnitBounds();
+    List<FixedBounds> bounds = createUnitBounds();
     CaptiveScenery westFacing =
         new CaptiveScenery(world, 16f, 24f, -1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, false, "captive");
     CaptiveScenery southFacing =
@@ -63,7 +60,7 @@ final class SceneryModelTest {
   @Test
   void statueAndRallyRetainPositionAndDirection() {
     World world = createWorld(NotificationListener.EMPTY);
-    BoundingBox[] bounds = {new BoundingBox()};
+    List<FixedBounds> bounds = List.of(FixedBounds.EMPTY);
     StatueScenery statue = new StatueScenery(world, 32f, 40f, 0f, 1f, 0, bounds, false, "statue");
     RallyPointScenery rally = new RallyPointScenery(world, 12f, 14f, -1f, 0f, Tribe.NATIVES, bounds);
 

@@ -1,6 +1,6 @@
 package com.oddlabs.tt.engine.render;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.Bounds;
 import com.oddlabs.tt.engine.util.DebugRender;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Model;
@@ -19,20 +19,20 @@ public final class RenderTools {
   public static final Color.Linear BOUNDS_COLOR_SCENERY = new Color.Linear(0.4f, 0.8f, 0.2f, 1f);
   public static final Color.Linear BOUNDS_COLOR_DEFAULT = Color.Linear.WHITE;
 
-  public static float getEyeDistanceSquared(BoundingBox box, float camera_x, float camera_y, float camera_z) {
+  public static float getEyeDistanceSquared(Bounds box, float camera_x, float camera_y, float camera_z) {
     float distx = camera_x - box.getCX();
     float disty = camera_y - box.getCY();
     float distz = camera_z - box.getCZ();
     return distx * distx + disty * disty + distz * distz;
   }
 
-  public static float getCameraDistanceXYSquared(BoundingBox box, float camera_x, float camera_y) {
+  public static float getCameraDistanceXYSquared(Bounds box, float camera_x, float camera_y) {
     float dx = camera_x - box.getCX();
     float dy = camera_y - box.getCY();
     return dx * dx + dy * dy;
   }
 
-  public static void draw(BoundingBox box) {
+  public static void draw(Bounds box) {
     draw(box, BOUNDS_COLOR_DEFAULT);
   }
 
@@ -49,11 +49,11 @@ public final class RenderTools {
     }
   }
 
-  public static void draw(BoundingBox box, Color color) {
+  public static void draw(Bounds box, Color color) {
     DebugRender.drawBox(box, color);
   }
 
-  public static void draw(BoundingBox box, BoundingMode bound_type, Color color) {
+  public static void draw(Bounds box, BoundingMode bound_type, Color color) {
     if (DebugFlags.isBoundsEnabled(bound_type)) {
       draw(box, color);
     }

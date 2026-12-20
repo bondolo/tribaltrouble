@@ -3,7 +3,7 @@ package com.oddlabs.tt.simulation.model.weapon;
 import static com.oddlabs.tt.simulation.model.Ability.ATTACK;
 
 import com.oddlabs.tt.base.animation.Animated;
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.Building;
@@ -14,6 +14,7 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.pathfinder.FindOccupantFilter;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
+import java.util.List;
 import java.util.Random;
 import org.jspecify.annotations.Nullable;
 
@@ -93,7 +94,7 @@ public final class Stun extends Model implements Magic {
   }
 
   @Override
-  protected BoundingBox @Nullable [] getLocalBounds() {
+  protected @Nullable List<FixedBounds> getLocalBounds() {
     return null;
   }
 

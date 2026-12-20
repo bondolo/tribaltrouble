@@ -1,6 +1,7 @@
 package com.oddlabs.tt.client.render;
 
 import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.client.resource.AssetRegistry;
 import com.oddlabs.tt.engine.render.BoundingMode;
@@ -14,6 +15,7 @@ import com.oddlabs.tt.engine.render.WaveAnimation;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.PlantLocation;
 import com.oddlabs.util.Color;
+import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -33,11 +35,11 @@ final class PlantRenderer {
     }
   }
 
-  private record PlantInstance(float x, float y, float z, float angle, BoundingBox worldBounds) {}
+  private record PlantInstance(float x, float y, float z, float angle, FixedBounds worldBounds) {}
 
   @FunctionalInterface
   interface PlantSink {
-    void accept(int type, Matrix4fc transform, Color.Linear color, BoundingBox worldBounds);
+    void accept(int type, Matrix4fc transform, Color.Linear color, FixedBounds worldBounds);
   }
 
   private final PlantInstance[][] plantsByType;
@@ -53,29 +55,30 @@ final class PlantRenderer {
       RenderQueues renderQueues) {
     int typeCount = plantLocations.length;
     this.renderersByType = new SpriteRenderer[typeCount];
-    BoundingBox[] localBoundsByType = new BoundingBox[typeCount];
+    List<FixedBounds> localBoundsByType = new ArrayList<>(typeCount);
     for (int t = 0; t < typeCount; t++) {
       SpriteKey sprite = assets.getPlantSprite(terrain, t);
       renderersByType[t] = renderQueues.getRenderer(sprite);
-      BoundingBox[] bounds = sprite.bounds();
-      localBoundsByType[t] = bounds.length > 0 ? bounds[0] : new BoundingBox();
+      List<FixedBounds> bounds = sprite.bounds();
+      localBoundsByType.add(bounds.isEmpty() ? FixedBounds.EMPTY : bounds.getFirst());
     }
     this.plantsByType = buildInstances(heightMap, plantLocations, localBoundsByType);
   }
 
-  PlantRenderer(HeightMap heightMap, List<PlantLocation>[] plantLocations, BoundingBox[] localBoundsByType) {
+  PlantRenderer(HeightMap heightMap, List<PlantLocation>[] plantLocations, List<FixedBounds> localBoundsByType) {
     this.renderersByType = null;
     this.plantsByType = buildInstances(heightMap, plantLocations, localBoundsByType);
   }
 
   private static PlantInstance[][] buildInstances(
-      HeightMap heightMap, List<PlantLocation>[] plantLocations, BoundingBox[] localBoundsByType) {
+      HeightMap heightMap, List<PlantLocation>[] plantLocations, List<FixedBounds> localBoundsByType) {
     PlantInstance[][] byType = new PlantInstance[plantLocations.length][];
     Matrix4f boxMatrix = new Matrix4f();
+    BoundingBox scratch = new BoundingBox();
     for (int t = 0; t < plantLocations.length; t++) {
       List<PlantLocation> placements = plantLocations[t];
       PlantInstance[] instances = new PlantInstance[placements.size()];
-      BoundingBox localBounds = localBoundsByType[t % localBoundsByType.length];
+      FixedBounds localBounds = localBoundsByType.get(t % localBoundsByType.size());
       for (int i = 0; i < placements.size(); i++) {
         PlantLocation loc = placements.get(i);
         float x = loc.x();
@@ -83,9 +86,8 @@ final class PlantRenderer {
         float z = heightMap.getNearestHeight(x, y);
         float angle = computePlantAngle(t, x, y);
         boxMatrix.translation(x, y, z).rotateZ(angle);
-        BoundingBox worldBounds = new BoundingBox();
-        worldBounds.setTransformedBounds(localBounds, boxMatrix);
-        instances[i] = new PlantInstance(x, y, z, angle, worldBounds);
+        scratch.setTransformedBounds(localBounds, boxMatrix);
+        instances[i] = new PlantInstance(x, y, z, angle, scratch.toFixedBounds());
       }
       byType[t] = instances;
     }

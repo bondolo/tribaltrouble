@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.audio.AudioImplementation;
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.resource.AssetRegistry;
@@ -58,10 +58,10 @@ final class VisualModelFactoryTest {
   @BeforeEach
   void setUp() {
     this.world = TestWorlds.flatSinglePlayer(32);
-    this.rockSprite = new SpriteKey(1, new BoundingBox[0]);
-    this.ironSprite = new SpriteKey(2, new BoundingBox[0]);
-    this.chickenSprite = new SpriteKey(3, new BoundingBox[0]);
-    SpriteKey plantSprite = new SpriteKey(4, new BoundingBox[0]);
+    this.rockSprite = new SpriteKey(1, List.of());
+    this.ironSprite = new SpriteKey(2, List.of());
+    this.chickenSprite = new SpriteKey(3, List.of());
+    SpriteKey plantSprite = new SpriteKey(4, List.of());
     this.landscapeAssets =
         new AssetRegistry.LandscapeAssets(
             List.of(rockSprite),
@@ -73,7 +73,7 @@ final class VisualModelFactoryTest {
   }
 
   private SpriteKey newSpriteKey() {
-    return new SpriteKey(nextKeyId.getAndIncrement(), new BoundingBox[0]);
+    return new SpriteKey(nextKeyId.getAndIncrement(), List.of());
   }
 
   private TextureKey newTextureKey() {
@@ -136,7 +136,7 @@ final class VisualModelFactoryTest {
     }
 
     @Override
-    protected BoundingBox @Nullable [] getLocalBounds() {
+    protected @Nullable List<FixedBounds> getLocalBounds() {
       return null;
     }
   }
@@ -208,7 +208,7 @@ final class VisualModelFactoryTest {
     LightningCloud cloud = new LightningCloud(world, 0f, 0f, 0f, 5f, 0.5f, 1f, 2f, 0.5f, 10, 10f, peon);
     assertInstanceOf(LightningCloudVisualModel.class, gameFactory.create(cloud));
 
-    BoundingBox[] sceneryBounds = {new BoundingBox()};
+    List<FixedBounds> sceneryBounds = List.of(FixedBounds.EMPTY);
     assertInstanceOf(
         SceneryVisualModel.class,
         gameFactory.create(

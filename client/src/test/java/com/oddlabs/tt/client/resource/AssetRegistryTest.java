@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.client.render.SelectableShadowRenderer;
@@ -43,7 +43,7 @@ final class AssetRegistryTest {
   private final AtomicInteger nextKeyId = new AtomicInteger(1);
 
   private SpriteKey newSpriteKey() {
-    return new SpriteKey(nextKeyId.getAndIncrement(), new BoundingBox[0]);
+    return new SpriteKey(nextKeyId.getAndIncrement(), List.of());
   }
 
   private TextureKey newTextureKey() {
@@ -213,7 +213,7 @@ final class AssetRegistryTest {
         registry.getIronFragmentSprite(EntityVisualMetrics.supplyFragmentIndex(iron)), registry.getSupplySprite(iron));
     assertSame(landscape.chickenSprite(), registry.getSupplySprite(rubber));
 
-    BoundingBox[] bounds = new BoundingBox[] {new BoundingBox()};
+    List<FixedBounds> bounds = List.of(FixedBounds.EMPTY);
     StatueScenery statue = new StatueScenery(world, 8f, 8f, 1f, 0f, 1, bounds, false, "statue");
     CaptiveScenery captive =
         new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, false, null);

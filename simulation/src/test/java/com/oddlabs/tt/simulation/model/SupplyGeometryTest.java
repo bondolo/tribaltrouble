@@ -2,11 +2,13 @@ package com.oddlabs.tt.simulation.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -14,15 +16,16 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 final class SupplyGeometryTest {
 
-  private static void assertValidSymmetricBounds(BoundingBox[] boxes, int expectedCount) {
-    assertEquals(expectedCount, boxes.length);
-    for (BoundingBox box : boxes) {
+  private static void assertValidSymmetricBounds(List<FixedBounds> boxes, int expectedCount) {
+    assertEquals(expectedCount, boxes.size());
+    assertThrows(UnsupportedOperationException.class, () -> boxes.add(FixedBounds.EMPTY));
+    for (FixedBounds box : boxes) {
       assertTrue(box.isValid());
-      assertEquals(-box.bmin_x, box.bmax_x, 1e-6f);
-      assertEquals(-box.bmin_y, box.bmax_y, 1e-6f);
-      assertEquals(box.bmax_x, box.bmax_y, 1e-6f);
-      assertTrue(box.bmax_x > 0f);
-      assertTrue(box.bmax_z > box.bmin_z);
+      assertEquals(-box.minX(), box.maxX(), 1e-6f);
+      assertEquals(-box.minY(), box.maxY(), 1e-6f);
+      assertEquals(box.maxX(), box.maxY(), 1e-6f);
+      assertTrue(box.maxX() > 0f);
+      assertTrue(box.maxZ() > box.minZ());
     }
   }
 
@@ -53,10 +56,10 @@ final class SupplyGeometryTest {
   }
 
   private static void assertWorldXYMatchesLocal(SupplyModel supply) {
-    BoundingBox local = supply.getLocalBounds()[0];
-    assertEquals(local.bmin_x + supply.getPositionX(), supply.bmin_x, 1e-6f);
-    assertEquals(local.bmax_x + supply.getPositionX(), supply.bmax_x, 1e-6f);
-    assertEquals(local.bmin_y + supply.getPositionY(), supply.bmin_y, 1e-6f);
-    assertEquals(local.bmax_y + supply.getPositionY(), supply.bmax_y, 1e-6f);
+    FixedBounds local = supply.getLocalBounds().getFirst();
+    assertEquals(local.minX() + supply.getPositionX(), supply.bmin_x, 1e-6f);
+    assertEquals(local.maxX() + supply.getPositionX(), supply.bmax_x, 1e-6f);
+    assertEquals(local.minY() + supply.getPositionY(), supply.bmin_y, 1e-6f);
+    assertEquals(local.maxY() + supply.getPositionY(), supply.bmax_y, 1e-6f);
   }
 }

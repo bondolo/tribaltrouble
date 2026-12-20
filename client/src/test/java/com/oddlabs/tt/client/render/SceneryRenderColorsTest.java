@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -14,6 +14,7 @@ import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.util.Color;
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,7 @@ final class SceneryRenderColorsTest {
   @Test
   void resolvesTeamAndMaskColorsBySceneryType() {
     World world = createWorld();
-    BoundingBox[] bounds = {new BoundingBox()};
+    List<FixedBounds> bounds = List.of(FixedBounds.EMPTY);
 
     CaptiveScenery captive =
         new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, false, null);
@@ -51,7 +52,7 @@ final class SceneryRenderColorsTest {
   @Test
   void detectsSceneryShadowEligibility() {
     World world = createWorld();
-    BoundingBox[] bounds = {new BoundingBox()};
+    List<FixedBounds> bounds = List.of(FixedBounds.EMPTY);
 
     CaptiveScenery captive =
         new CaptiveScenery(world, 8f, 8f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, false, null);

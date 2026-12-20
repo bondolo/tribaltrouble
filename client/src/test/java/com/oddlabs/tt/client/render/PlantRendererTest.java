@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.DebugFlags;
 import com.oddlabs.tt.simulation.landscape.Landscape;
@@ -75,7 +75,7 @@ final class PlantRendererTest {
     plants[0] = List.of(new PlantLocation(20f, 20f));
     plants[2] = List.of(new PlantLocation(460f, 20f));
 
-    BoundingBox[] localBounds = {new BoundingBox(-0.5f, 0.5f, -0.5f, 0.5f, 0f, 1f)};
+    List<FixedBounds> localBounds = List.of(new FixedBounds(-0.5f, 0.5f, -0.5f, 0.5f, 0f, 1f));
     PlantRenderer renderer = new PlantRenderer(world.getHeightMap(), plants, localBounds);
 
     record Emitted(int type, float x, float y, float z, float alpha) {}

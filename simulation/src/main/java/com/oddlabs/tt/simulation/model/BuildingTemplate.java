@@ -1,15 +1,16 @@
 package com.oddlabs.tt.simulation.model;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
+import java.util.List;
 import java.util.Set;
 
 /// Template defining the static simulation properties and bounds of a building type.
 public final class BuildingTemplate extends Template {
   private final BuildingType building_type;
   private final int placing_size;
-  private final BoundingBox[] built_bounds;
-  private final BoundingBox[] halfbuilt_bounds;
-  private final BoundingBox[] start_bounds;
+  private final List<FixedBounds> built_bounds;
+  private final List<FixedBounds> halfbuilt_bounds;
+  private final List<FixedBounds> start_bounds;
   private final int max_hit_points;
   private final BuildingRoleFactory roleFactory;
   private final float mount_offset;
@@ -17,9 +18,9 @@ public final class BuildingTemplate extends Template {
   public BuildingTemplate(
       BuildingType building_type,
       int placing_size,
-      BoundingBox[] built_bounds,
-      BoundingBox[] halfbuilt_bounds,
-      BoundingBox[] start_bounds,
+      List<FixedBounds> built_bounds,
+      List<FixedBounds> halfbuilt_bounds,
+      List<FixedBounds> start_bounds,
       int max_hit_points,
       BuildingRoleFactory roleFactory,
       Set<Ability> abilities,
@@ -30,9 +31,9 @@ public final class BuildingTemplate extends Template {
     super(abilities, hit_offset_z, defense_chance, name);
     this.building_type = building_type;
     this.placing_size = placing_size;
-    this.built_bounds = built_bounds;
-    this.halfbuilt_bounds = halfbuilt_bounds;
-    this.start_bounds = start_bounds;
+    this.built_bounds = List.copyOf(built_bounds);
+    this.halfbuilt_bounds = List.copyOf(halfbuilt_bounds);
+    this.start_bounds = List.copyOf(start_bounds);
 
     this.max_hit_points = max_hit_points;
     this.roleFactory = roleFactory;
@@ -47,15 +48,15 @@ public final class BuildingTemplate extends Template {
     return placing_size;
   }
 
-  public BoundingBox[] getBuiltBounds() {
+  public List<FixedBounds> getBuiltBounds() {
     return built_bounds;
   }
 
-  public BoundingBox[] getStartBounds() {
+  public List<FixedBounds> getStartBounds() {
     return start_bounds;
   }
 
-  public BoundingBox[] getHalfbuiltBounds() {
+  public List<FixedBounds> getHalfbuiltBounds() {
     return halfbuilt_bounds;
   }
 

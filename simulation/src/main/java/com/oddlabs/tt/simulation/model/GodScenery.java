@@ -1,8 +1,9 @@
 package com.oddlabs.tt.simulation.model;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.World;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// World entity that represents a deity statue scenery item.
@@ -16,7 +17,7 @@ public final class GodScenery extends SceneryModel {
       float dir_x,
       float dir_y,
       Tribe tribe,
-      BoundingBox[] bounds,
+      List<FixedBounds> bounds,
       boolean occupy,
       @Nullable String name) {
     super(world, x, y, dir_x, dir_y, bounds, occupy, name);

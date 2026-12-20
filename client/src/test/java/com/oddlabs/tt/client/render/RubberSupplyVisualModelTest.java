@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.animation.AnimationManager;
-import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.simulation.landscape.FlatLandscape;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
@@ -91,7 +90,7 @@ final class RubberSupplyVisualModelTest {
     new RubberGroup(world);
     RubberSupply rubber = findFirstRubberSupply(world.getElementRoot());
     assertNotNull(rubber);
-    SpriteKey spriteKey = new SpriteKey(1, new BoundingBox[0]);
+    SpriteKey spriteKey = new SpriteKey(1, List.of());
 
     try (RubberSupplyVisualModel vm = new RubberSupplyVisualModel(rubber, spriteKey)) {
       assertEquals(RubberSupply.State.IDLING.ordinal(), vm.getAnimation());
@@ -113,7 +112,7 @@ final class RubberSupplyVisualModelTest {
     new RubberGroup(world);
     RubberSupply rubber = findFirstRubberSupply(world.getElementRoot());
     assertNotNull(rubber);
-    SpriteKey spriteKey = new SpriteKey(1, new BoundingBox[0]);
+    SpriteKey spriteKey = new SpriteKey(1, List.of());
     VisualModelRegistry registry =
         new VisualModelRegistry(m -> new RubberSupplyVisualModel((RubberSupply) m, spriteKey));
     AtomicReference<Model> removedModel = new AtomicReference<>();
@@ -141,7 +140,7 @@ final class RubberSupplyVisualModelTest {
     new RubberGroup(world);
     RubberSupply rubber = findFirstRubberSupply(world.getElementRoot());
     assertNotNull(rubber);
-    SpriteKey spriteKey = new SpriteKey(1, new BoundingBox[0]);
+    SpriteKey spriteKey = new SpriteKey(1, List.of());
     EnumSet<RubberSupply.State> observed = EnumSet.noneOf(RubberSupply.State.class);
 
     try (RubberSupplyVisualModel vm = new RubberSupplyVisualModel(rubber, spriteKey)) {

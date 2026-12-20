@@ -1,14 +1,15 @@
 package com.oddlabs.tt.simulation.model;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.base.geom.BoundsProvider;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.pathfinder.Occupant;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// World entity that represents static or ambient environment detail (scenery). Decoupled from rendering-bound keys;
-/// stores its bounding box array directly.
+/// stores its bounding box list directly.
 public abstract sealed class SceneryModel extends Model implements Occupant
     permits StatueScenery, CaptiveScenery, GodScenery, RallyPointScenery {
   private final BoundsProvider boundsProvider;
@@ -22,10 +23,15 @@ public abstract sealed class SceneryModel extends Model implements Occupant
       float y,
       float dir_x,
       float dir_y,
-      BoundingBox[] bounds,
+      List<FixedBounds> bounds,
       boolean occupy,
       @Nullable String name) {
-    this(world, x, y, dir_x, dir_y, () -> bounds, occupy, name);
+    this(world, x, y, dir_x, dir_y, boundsSnapshot(bounds), occupy, name);
+  }
+
+  private static BoundsProvider boundsSnapshot(List<FixedBounds> bounds) {
+    List<FixedBounds> copy = List.copyOf(bounds);
+    return () -> copy;
   }
 
   protected SceneryModel(
@@ -102,7 +108,7 @@ public abstract sealed class SceneryModel extends Model implements Occupant
   }
 
   @Override
-  protected BoundingBox[] getLocalBounds() {
+  protected List<FixedBounds> getLocalBounds() {
     return boundsProvider.bounds();
   }
 }

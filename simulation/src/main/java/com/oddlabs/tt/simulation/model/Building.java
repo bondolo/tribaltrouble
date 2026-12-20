@@ -1,7 +1,7 @@
 package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.animation.Animated;
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.pathfinder.Occupant;
@@ -9,6 +9,7 @@ import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.state.Gathering;
 import com.oddlabs.tt.simulation.state.Transporting;
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import org.jspecify.annotations.Nullable;
@@ -485,7 +486,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   }
 
   @Override
-  protected BoundingBox[] getLocalBounds() {
+  protected List<FixedBounds> getLocalBounds() {
     return switch (getBuildStage()) {
       case START -> getTemplate().getStartBounds();
       case HALFBUILT -> getTemplate().getHalfbuiltBounds();

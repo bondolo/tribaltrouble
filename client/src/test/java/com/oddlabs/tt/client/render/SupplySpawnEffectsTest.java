@@ -8,7 +8,6 @@ import com.oddlabs.tt.audio.AudioImplementation;
 import com.oddlabs.tt.audio.AudioParameters;
 import com.oddlabs.tt.audio.AudioPlayer;
 import com.oddlabs.tt.audio.AudioSource;
-import com.oddlabs.tt.base.geom.BoundingBox;
 import com.oddlabs.tt.effects.particle.Emitter;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.SpriteKey;
@@ -90,7 +89,7 @@ final class SupplySpawnEffectsTest {
   }
 
   private static SpriteKey dummySprite() {
-    return new SpriteKey(1, new BoundingBox[0]);
+    return new SpriteKey(1, List.of());
   }
 
   private static TextureKey[] dummySmokeTextures() {

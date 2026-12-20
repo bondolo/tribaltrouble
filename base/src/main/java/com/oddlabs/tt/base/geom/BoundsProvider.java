@@ -1,7 +1,9 @@
 package com.oddlabs.tt.base.geom;
 
-/// Simulation-side provider of physical entity bounding boxes. Implemented by render-side SpriteKeys to supply bounds
-/// without render dependencies.
+import java.util.List;
+
+/// Simulation-side provider of fixed per-animation entity bounding boxes. Implemented by render-side SpriteKeys to
+/// supply bounds without render dependencies.
 public interface BoundsProvider {
-  BoundingBox[] bounds();
+  List<FixedBounds> bounds();
 }

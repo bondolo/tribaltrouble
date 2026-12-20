@@ -3,15 +3,36 @@ package com.oddlabs.tt.simulation.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests for {@link TribeData}.
 @NullMarked
-class TribeDataTest {
+final class TribeDataTest {
+
+  private static int expectedAnimationCount(Tribe tribe, UnitType unitType) {
+    return switch (unitType) {
+      case CHIEFTAIN -> tribe == Tribe.VIKINGS ? 6 : 5;
+      case WARRIOR_ROCK, WARRIOR_IRON, WARRIOR_RUBBER, PEON -> 4;
+    };
+  }
+
+  private static void assertImmutableValidBounds(List<FixedBounds> bounds, int expectedCount) {
+    assertEquals(expectedCount, bounds.size());
+    assertThrows(UnsupportedOperationException.class, () -> bounds.add(FixedBounds.EMPTY));
+    for (FixedBounds box : bounds) {
+      assertTrue(box.isValid());
+      assertEquals(-box.minX(), box.maxX(), 1e-6f);
+      assertEquals(-box.minY(), box.maxY(), 1e-6f);
+      assertEquals(box.maxX(), box.maxY(), 1e-6f);
+    }
+  }
 
   @Test
   void testHeadlessRaceData() {
@@ -30,12 +51,9 @@ class TribeDataTest {
         assertEquals(buildingType, buildingTemplate.getBuildingType());
         assertTrue(buildingTemplate.getMaxHitPoints() > 0);
         assertNotNull(buildingTemplate.getRoleFactory());
-        assertNotNull(buildingTemplate.getBuiltBounds());
-        assertTrue(buildingTemplate.getBuiltBounds().length > 0);
-        assertNotNull(buildingTemplate.getHalfbuiltBounds());
-        assertTrue(buildingTemplate.getHalfbuiltBounds().length > 0);
-        assertNotNull(buildingTemplate.getStartBounds());
-        assertTrue(buildingTemplate.getStartBounds().length > 0);
+        assertImmutableValidBounds(buildingTemplate.getBuiltBounds(), 1);
+        assertImmutableValidBounds(buildingTemplate.getHalfbuiltBounds(), 1);
+        assertImmutableValidBounds(buildingTemplate.getStartBounds(), 1);
       }
 
       // Validate units
@@ -44,8 +62,7 @@ class TribeDataTest {
         assertNotNull(unitTemplate, "UnitTemplate missing for " + unitType);
         assertTrue(unitTemplate.getMaxHitPoints() > 0);
         assertTrue(unitTemplate.getMetersPerSecond() > 0);
-        assertNotNull(unitTemplate.getBounds());
-        assertTrue(unitTemplate.getBounds().length > 0);
+        assertImmutableValidBounds(unitTemplate.getBounds(), expectedAnimationCount(tribe, unitType));
       }
 
       // Validate magics

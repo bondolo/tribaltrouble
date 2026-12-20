@@ -1,7 +1,8 @@
 package com.oddlabs.tt.simulation.model;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.simulation.landscape.World;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Represents a world entity with visual representation and world association.
@@ -45,23 +46,23 @@ public abstract class Model extends Element<Model> implements Distributable {
   }
 
   /// Returns local-space bounding boxes, or null if unbounded.
-  protected abstract BoundingBox @Nullable [] getLocalBounds();
+  protected abstract @Nullable List<FixedBounds> getLocalBounds();
 
   protected void updateBounds() {
     var modelBounds = getLocalBounds();
-    if (modelBounds != null) {
-      BoundingBox unit_bounds = modelBounds[0];
+    if (modelBounds != null && !modelBounds.isEmpty()) {
+      FixedBounds unitBounds = modelBounds.getFirst();
       float x = getPositionX();
       float y = getPositionY();
       float z = getPositionZ();
       float error = getZError();
       setBounds(
-          unit_bounds.bmin_x + x,
-          unit_bounds.bmax_x + x,
-          unit_bounds.bmin_y + y,
-          unit_bounds.bmax_y + y,
-          unit_bounds.bmin_z + z - error,
-          unit_bounds.bmax_z + z + error);
+          unitBounds.minX() + x,
+          unitBounds.maxX() + x,
+          unitBounds.minY() + y,
+          unitBounds.maxY() + y,
+          unitBounds.minZ() + z - error,
+          unitBounds.maxZ() + z + error);
     }
   }
 

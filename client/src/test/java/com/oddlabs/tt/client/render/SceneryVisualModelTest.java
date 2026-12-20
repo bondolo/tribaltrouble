@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.tt.base.geom.BoundingBox;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -14,6 +14,8 @@ import com.oddlabs.tt.simulation.model.GodScenery;
 import com.oddlabs.tt.simulation.model.RallyPointScenery;
 import com.oddlabs.tt.simulation.model.StatueScenery;
 import com.oddlabs.tt.simulation.model.UnitType;
+import java.util.Collections;
+import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -24,18 +26,14 @@ final class SceneryVisualModelTest {
     return TestWorlds.flatTwoPlayer(64);
   }
 
-  private static BoundingBox[] createUnitBounds() {
-    BoundingBox[] bounds = new BoundingBox[UnitAnimation.values().length];
-    for (int i = 0; i < bounds.length; i++) {
-      bounds[i] = new BoundingBox();
-    }
-    return bounds;
+  private static List<FixedBounds> createUnitBounds() {
+    return Collections.nCopies(UnitAnimation.values().length, FixedBounds.EMPTY);
   }
 
   @Test
   void captiveAnimationHasDeterministicPhaseAdvancesAndWrapsAtOne() {
     World world = createWorld();
-    BoundingBox[] bounds = createUnitBounds();
+    List<FixedBounds> bounds = createUnitBounds();
     CaptiveScenery captiveA =
         new CaptiveScenery(world, 16f, 24f, 1f, 0f, Tribe.NATIVES, UnitType.PEON, bounds, false, "captive");
     CaptiveScenery captiveACopy =
@@ -82,7 +80,7 @@ final class SceneryVisualModelTest {
   @Test
   void staticSceneryRemainsAtZeroAnimationTicksAndExpiresOnRemove() {
     World world = createWorld();
-    BoundingBox[] bounds = {new BoundingBox()};
+    List<FixedBounds> bounds = List.of(FixedBounds.EMPTY);
     StatueScenery statue = new StatueScenery(world, 12f, 12f, 1f, 0f, 0, bounds, false, "statue");
     RallyPointScenery rally = new RallyPointScenery(world, 14f, 14f, 1f, 0f, Tribe.NATIVES, bounds);
 
