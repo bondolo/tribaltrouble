@@ -1,6 +1,9 @@
 package com.oddlabs.tt.simulation.landscape;
 
 import java.util.Random;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import org.jspecify.annotations.Nullable;
 
 /// Deterministic LCG random for legacy simulation parity. Seed is fixed at 42; internal state is tracked for Merkle
 /// hashing.
@@ -20,24 +23,42 @@ final class LegacyTTSimulationRandom extends Random {
   /// The LCG mask (lower 48 bits).
   private static final long MASK = (1L << 48) - 1;
 
+  private final @Nullable RngTraceConfig traceConfig;
+
   private long seed;
+  private long callCount;
   private double nextNextGaussian;
   private boolean haveNextNextGaussian;
 
   LegacyTTSimulationRandom() {
+    this(() -> 0, null, IO::println);
+  }
+
+  LegacyTTSimulationRandom(IntSupplier tickSupplier, @Nullable String traceTicksSpec) {
+    this(tickSupplier, traceTicksSpec, IO::println);
+  }
+
+  LegacyTTSimulationRandom(IntSupplier tickSupplier, @Nullable String traceTicksSpec, Consumer<String> traceSink) {
     super(INITIAL_SEED);
+    this.traceConfig = RngTraceConfig.parse(traceTicksSpec, tickSupplier, traceSink);
   }
 
   @Override
   protected int next(int bits) {
     seed = (seed * MULTIPLIER + ADDEND) & MASK;
-    return (int) (seed >>> (48 - bits));
+    callCount++;
+    int value = (int) (seed >>> (48 - bits));
+    if (traceConfig != null) {
+      traceConfig.traceIfMatching(callCount, bits, value, seed);
+    }
+    return value;
   }
 
   @Override
   public synchronized void setSeed(long newSeed) {
     super.setSeed(newSeed);
     seed = (newSeed ^ MULTIPLIER) & MASK;
+    callCount = 0L;
     haveNextNextGaussian = false;
     nextNextGaussian = 0.0;
   }
@@ -64,9 +85,14 @@ final class LegacyTTSimulationRandom extends Random {
     return v1 * multiplier;
   }
 
-  /// Returns the current internal LCG seed for Merkle tree capture.
+  /// Returns the current internal LCG seed for Merkle tree capture and diagnostics.
   long getSeed() {
     return seed;
+  }
+
+  /// Returns the number of raw LCG steps performed since the last [setSeed(long)] call.
+  long getCallCount() {
+    return callCount;
   }
 
   /// Captures an immutable snapshot of this PRNG's internal state for Merkle tree hashing.

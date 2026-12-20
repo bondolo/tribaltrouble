@@ -2,6 +2,7 @@ package com.oddlabs.tt.headless;
 
 import com.oddlabs.tt.ai.AI;
 import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.util.IntRangeFilter;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -11,6 +12,7 @@ import com.oddlabs.tt.simulation.player.PlayerConfig;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
@@ -69,7 +71,7 @@ public final class LegacyValidationMatchRunner {
     List<Player> players = world.getPlayers();
     int numPlayers = players.size();
 
-    String dumpTicks = System.getProperty("dumpTicks");
+    @Nullable IntRangeFilter dumpTicksFilter = IntRangeFilter.parseOrNull(System.getProperty("dumpTicks"));
     String dumpIntervalStr = System.getProperty("dumpInterval");
     int dumpInterval = dumpIntervalStr != null ? Integer.parseInt(dumpIntervalStr) : 0;
 
@@ -78,8 +80,8 @@ public final class LegacyValidationMatchRunner {
         return Optional.empty();
       }
       world.tick();
-      if ((dumpInterval > 0 && currentTick % dumpInterval == 0)
-          || (dumpTicks != null && matchesFilter(currentTick, dumpTicks))) {
+      boolean matchDumpTick = dumpTicksFilter != null && dumpTicksFilter.matches(currentTick);
+      if ((dumpInterval > 0 && currentTick % dumpInterval == 0) || matchDumpTick) {
         long hash = 0;
         for (Player p : world.getPlayers()) {
           for (com.oddlabs.tt.simulation.model.Selectable<?> s : p.getUnits().getSet()) {
@@ -87,23 +89,26 @@ public final class LegacyValidationMatchRunner {
             hash = 31 * hash + Float.floatToIntBits(s.getPositionY());
           }
         }
-        System.out.printf("MODERN POSHASH t=%d hash=%d cs=%d%n", currentTick, hash, world.getChecksum());
+        IO.println(
+            formatPosHash(currentTick, hash, world.getChecksum(), world.getRandomCallCount(), world.getRandomSeed()));
       }
-      if (dumpTicks != null && matchesFilter(currentTick, dumpTicks)) {
-        System.out.printf("MODERN TICK %d: checksum=%d%n", currentTick, world.getChecksum());
+      if (matchDumpTick) {
+        IO.println(String.format(Locale.ROOT, "MODERN TICK %d: checksum=%d", currentTick, world.getChecksum()));
         int idx = 0;
         for (Player p : world.getPlayers()) {
           for (com.oddlabs.tt.simulation.model.Selectable<?> s : p.getUnits().getSet()) {
-            System.out.printf(
-                "MODERN UNIT t=%d i=%d p=%s pos=(%.6f,%.6f) grid=(%d,%d) act=%s%n",
-                currentTick,
-                idx++,
-                p.getPlayerInfo().name(),
-                s.getPositionX(),
-                s.getPositionY(),
-                s.getGridX(),
-                s.getGridY(),
-                s.getActivity());
+            IO.println(
+                String.format(
+                    Locale.ROOT,
+                    "MODERN UNIT t=%d i=%d p=%s pos=(%.6f,%.6f) grid=(%d,%d) act=%s",
+                    currentTick,
+                    idx++,
+                    p.getPlayerInfo().name(),
+                    s.getPositionX(),
+                    s.getPositionY(),
+                    s.getGridX(),
+                    s.getGridY(),
+                    s.getActivity()));
           }
         }
       }
@@ -173,35 +178,14 @@ public final class LegacyValidationMatchRunner {
             survivingPlayers));
   }
 
-  static boolean matchesFilter(int value, @Nullable String filterSpec) {
-    if (filterSpec == null || filterSpec.isBlank()) {
-      return true;
-    }
-    for (String token : filterSpec.split(",")) {
-      token = token.trim();
-      if (token.isEmpty()) {
-        continue;
-      }
-      if (token.contains("..")) {
-        String[] bounds = token.split("\\.\\.", -1);
-        int min = bounds[0].isBlank() ? Integer.MIN_VALUE : Integer.parseInt(bounds[0].trim());
-        int max = bounds.length > 1 && !bounds[1].isBlank() ? Integer.parseInt(bounds[1].trim()) : Integer.MAX_VALUE;
-        if (value >= min && value <= max) {
-          return true;
-        }
-      } else if (token.contains("-")) {
-        String[] bounds = token.split("-", -1);
-        int min = bounds[0].isBlank() ? Integer.MIN_VALUE : Integer.parseInt(bounds[0].trim());
-        int max = bounds.length > 1 && !bounds[1].isBlank() ? Integer.parseInt(bounds[1].trim()) : Integer.MAX_VALUE;
-        if (value >= min && value <= max) {
-          return true;
-        }
-      } else {
-        if (value == Integer.parseInt(token)) {
-          return true;
-        }
-      }
-    }
-    return false;
+  static String formatPosHash(int tick, long posHash, int checksum, long rngCalls, long rngSeed) {
+    return String.format(
+        Locale.ROOT,
+        "MODERN POSHASH t=%d hash=%d cs=%d rngCalls=%d rngSeed=%012x",
+        tick,
+        posHash,
+        checksum,
+        rngCalls,
+        rngSeed);
   }
 }

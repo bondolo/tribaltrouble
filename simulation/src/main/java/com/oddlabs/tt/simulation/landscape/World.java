@@ -151,7 +151,7 @@ public final class World implements SimulationClock {
     world = new HeightMap(this, landscape);
     animation_manager_game_time = new AnimationManager();
     animation_manager_real_time = new AnimationManager();
-    random = new LegacyTTSimulationRandom();
+    random = new LegacyTTSimulationRandom(animation_manager_game_time::getTick, System.getProperty("rngTraceTicks"));
 
     List<List<SpawnLocation>> startingLocations = landscape.startingLocations();
     players =
@@ -254,6 +254,16 @@ public final class World implements SimulationClock {
   /// Returns an immutable snapshot of the simulation PRNG state for Merkle tree capture.
   public RandomState getRandomState() {
     return random.captureState();
+  }
+
+  /// Returns the number of raw PRNG steps consumed since world initialization.
+  public long getRandomCallCount() {
+    return random.getCallCount();
+  }
+
+  /// Returns the current 48-bit internal PRNG seed value for desync diagnostics.
+  public long getRandomSeed() {
+    return random.getSeed();
   }
 
   public DistributableTable getDistributableTable() {

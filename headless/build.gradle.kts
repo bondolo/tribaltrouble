@@ -46,6 +46,26 @@ tasks.register<Test>("integrationTest") {
     systemProperty("apple.awt.UIElement", "true")
 }
 
+tasks.register<Test>("legacySmokeTest") {
+    description = "Runs curated magic-heavy legacy parity smoke runs."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("integration")
+    }
+    filter {
+        includeTestsMatching("com.oddlabs.tt.headless.LegacyLibraryValidationSimulationTest")
+    }
+    systemProperties(System.getProperties().mapKeys { it.key.toString() })
+    systemProperty("com.oddlabs.tt.legacy.deterministic", System.getProperty("com.oddlabs.tt.legacy.deterministic", "true"))
+    systemProperty("junit.jupiter.execution.parallel.enabled", System.getProperty("junit.jupiter.execution.parallel.enabled", "true"))
+    systemProperty("junit.jupiter.execution.parallel.mode.default", System.getProperty("junit.jupiter.execution.parallel.mode.default", "concurrent"))
+    systemProperty("java.awt.headless", "true")
+    systemProperty("apple.awt.UIElement", "true")
+    systemProperty("runs", System.getProperty("runs", "0,2,6,9,13,16,19,24,39,40,41,42,56"))
+}
+
 tasks.register<JavaExec>("regenerateLegacyLibrary") {
     description = "Regenerates legacy_validation_library.csv using LegacyValidationLibraryGenerator."
     group = "verification"

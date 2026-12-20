@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
+import com.oddlabs.tt.base.util.IntRangeFilter;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.player.Player;
@@ -73,9 +74,10 @@ final class LegacyLibraryValidationSimulationTest {
     String linesProp = System.getProperty("lines", System.getProperty("test.lines"));
     String runsProp = System.getProperty("runs", System.getProperty("test.runs"));
 
-    return records.stream()
-        .filter(r -> LegacyValidationMatchRunner.matchesFilter(r.lineNumber(), linesProp))
-        .filter(r -> LegacyValidationMatchRunner.matchesFilter(r.runId(), runsProp));
+    IntRangeFilter linesFilter = IntRangeFilter.parseOrMatchAll(linesProp);
+    IntRangeFilter runsFilter = IntRangeFilter.parseOrMatchAll(runsProp);
+
+    return records.stream().filter(r -> linesFilter.matches(r.lineNumber())).filter(r -> runsFilter.matches(r.runId()));
   }
 
   @ParameterizedTest(name = "{0}")

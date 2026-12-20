@@ -189,4 +189,17 @@ final class LegacyLibraryFailFastTest {
     assertTrue(midRunCancelled.isEmpty());
     assertEquals(2, checks.get());
   }
+
+  @Test
+  void formatPosHashIncludesZeroPaddedSeedAndCallCount() {
+    assertEquals(
+        "MODERN POSHASH t=42 hash=-12345 cs=99 rngCalls=777 rngSeed=000000000abc",
+        LegacyValidationMatchRunner.formatPosHash(42, -12345L, 99, 777L, 0xABCL));
+    assertEquals(
+        "MODERN POSHASH t=0 hash=0 cs=0 rngCalls=0 rngSeed=000000000000",
+        LegacyValidationMatchRunner.formatPosHash(0, 0L, 0, 0L, 0L));
+    assertEquals(
+        "MODERN POSHASH t=1 hash=1 cs=1 rngCalls=1 rngSeed=ffffffffffff",
+        LegacyValidationMatchRunner.formatPosHash(1, 1L, 1, 1L, 0xFFFF_FFFF_FFFFL));
+  }
 }
