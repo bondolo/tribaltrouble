@@ -2,6 +2,7 @@ package com.oddlabs.tt.procedural.landscape;
 
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.base.util.ProgressListener;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.WorldGenerator;
@@ -15,14 +16,16 @@ public final class IslandGenerator implements WorldGenerator {
 
   private final IslandConfig config;
   private final boolean legacySupplyPlacement;
+  private final BuildingFootprints footprints;
 
-  public IslandGenerator(IslandConfig config) {
-    this(config, AppConfig.LEGACY_DETERMINISTIC);
+  public IslandGenerator(IslandConfig config, BuildingFootprints footprints) {
+    this(config, AppConfig.LEGACY_DETERMINISTIC, footprints);
   }
 
-  public IslandGenerator(IslandConfig config, boolean legacySupplyPlacement) {
+  public IslandGenerator(IslandConfig config, boolean legacySupplyPlacement, BuildingFootprints footprints) {
     this.config = config;
     this.legacySupplyPlacement = legacySupplyPlacement;
+    this.footprints = footprints;
   }
 
   @Override
@@ -30,7 +33,8 @@ public final class IslandGenerator implements WorldGenerator {
     // Build landscape
     Instant time_before = Instant.now();
     ProceduralLandscape landscape =
-        new ProceduralLandscape(num_players, config, initial_unit_count, random_start_pos, legacySupplyPlacement);
+        new ProceduralLandscape(
+            num_players, config, initial_unit_count, random_start_pos, legacySupplyPlacement, footprints);
     Instant time_after = Instant.now();
     logger.fine(() -> "Landscape created in " + Duration.between(time_before, time_after));
 

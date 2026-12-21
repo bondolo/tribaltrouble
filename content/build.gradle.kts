@@ -28,4 +28,8 @@ dependencies {
     implementation(project(":gui"))
     implementation(project(":client"))
     compileOnlyApi(libs.jspecify)
+
+    testRuntimeOnly(project(":assets")) {
+        capabilities { requireCapability("com.oddlabs.tribaltrouble:assets-data") }
+    }
 }

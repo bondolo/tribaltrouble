@@ -1,9 +1,11 @@
 package com.oddlabs.tt.simulation.model;
 
+import io.micronaut.serde.annotation.Serdeable;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /// Tier of finished weaponry manufactured in armories and equipped by warriors.
+@Serdeable
 public enum WeaponTier {
   /// Tier-1 rock weaponry (Rock Axe / Rock Spear).
   ROCK(

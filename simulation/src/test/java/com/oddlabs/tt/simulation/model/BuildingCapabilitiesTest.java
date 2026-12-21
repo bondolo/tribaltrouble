@@ -210,7 +210,9 @@ final class BuildingCapabilitiesTest {
             base.getMaxHitPoints(),
             ShipStyleRole::new,
             Set.of(Ability.TARGET),
-            new float[] {0f, 1f, 3f},
+            0f,
+            1f,
+            3f,
             base.getMountOffset(),
             base.getDefenseChance(),
             "CustomShipyard");

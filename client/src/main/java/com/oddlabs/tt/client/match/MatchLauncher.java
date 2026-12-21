@@ -20,6 +20,7 @@ import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.net.LoadCallbackFactory;
 import com.oddlabs.tt.net.Server;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.player.Player;
@@ -136,10 +137,11 @@ public final class MatchLauncher {
       Peer peer,
       ScreenManager screenManager) {
     boolean legacySupplyPlacement = inGameInfo.useLegacySupplyPlacement() || AppConfig.LEGACY_DETERMINISTIC;
+    BuildingFootprints footprints = peer.getSimulationData().tribeData().buildingFootprints();
     return (session_id, config, player_slots, unit_infos, player_slot) ->
         new WorldStarter(
             session_id,
-            new IslandGenerator(config, legacySupplyPlacement),
+            new IslandGenerator(config, legacySupplyPlacement, footprints),
             worldParams,
             player_slots,
             unit_infos,

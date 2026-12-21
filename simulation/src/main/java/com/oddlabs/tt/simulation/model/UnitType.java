@@ -1,10 +1,12 @@
 package com.oddlabs.tt.simulation.model;
 
+import io.micronaut.serde.annotation.Serdeable;
 import java.util.EnumSet;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /// Playable unit types in the game. Supports mapping to legacy serialization integer values.
+@Serdeable
 public enum UnitType {
   WARRIOR_ROCK(0, WeaponTier.ROCK),
   WARRIOR_IRON(1, WeaponTier.IRON),

@@ -116,7 +116,7 @@ final class WorldNotificationHandler implements NotificationListener {
 
   @Override
   public void treeFelled(TreeSupply tree) {
-    float hitOffsetZ = viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.PEON).getHitOffsetZ(0);
+    float hitOffsetZ = viewer.getLocalPlayer().getTribeInfo().getUnitTemplate(UnitType.PEON).getHitOffsetZ();
     audioManager.newAudio(
         tree.getPositionX(),
         tree.getPositionY(),

@@ -1,10 +1,12 @@
 package com.oddlabs.tt.simulation.model;
 
+import io.micronaut.serde.annotation.Serdeable;
 import java.util.EnumSet;
 import java.util.Set;
 
 /// Represents the types of constructible buildings in the game. Supports mapping to legacy serialization integer
 /// values.
+@Serdeable
 public enum BuildingType {
   QUARTERS(0),
   ARMORY(1),

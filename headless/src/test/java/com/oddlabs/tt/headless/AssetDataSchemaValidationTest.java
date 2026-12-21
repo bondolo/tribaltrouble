@@ -30,7 +30,9 @@ final class AssetDataSchemaValidationTest {
   private record SchemaTarget(String dataResource, String schemaResource) {}
 
   private static Stream<SchemaTarget> schemaTargets() {
-    return Stream.of(new SchemaTarget("/data/geometry-bounds.json", "/schemas/geometry-bounds.schema.json"));
+    return Stream.of(
+        new SchemaTarget("/data/geometry-bounds.json", "/schemas/geometry-bounds.schema.json"),
+        new SchemaTarget("/data/tribes.json", "/schemas/tribes.schema.json"));
   }
 
   @ParameterizedTest

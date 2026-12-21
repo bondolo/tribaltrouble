@@ -117,6 +117,19 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
       TimeManager timeManager,
       int ticksPerChecksum)
       throws IOException {
+    return create(landscape, worldParams, playerSlots, unitInfos, timeManager, ticksPerChecksum, SimulationData.load());
+  }
+
+  /// Creates a new multiplayer harness with custom time manager, checksum interval, and pre-loaded simulation data.
+  public static HeadlessMultiplayerHarness create(
+      Landscape landscape,
+      WorldParameters worldParams,
+      List<PlayerSlot> playerSlots,
+      List<UnitInfo> unitInfos,
+      TimeManager timeManager,
+      int ticksPerChecksum,
+      SimulationData simulationData)
+      throws IOException {
     NetworkSelector network = new NetworkSelector(timeManager);
     Router router =
         new Router(
@@ -128,7 +141,6 @@ public final class HeadlessMultiplayerHarness implements AutoCloseable {
 
     int routerPort = router.getPort();
     SessionID sessionId = new SessionID(1);
-    SimulationData simulationData = SimulationData.load();
     List<HeadlessSimulationInstance> instanceList = new ArrayList<>();
 
     for (int i = 0; i < playerSlots.size(); i++) {

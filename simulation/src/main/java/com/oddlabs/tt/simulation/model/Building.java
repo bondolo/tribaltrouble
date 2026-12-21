@@ -395,13 +395,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
 
   @Override
   public float getHitOffsetZ() {
-    int index =
-        switch (getBuildStage()) {
-          case START -> 0;
-          case HALFBUILT -> 1;
-          case UNPLACED, BUILT -> 2;
-        };
-    return getTemplate().getHitOffsetZ(index);
+    return getTemplate().getHitOffsetZ(getBuildStage());
   }
 
   public static boolean doIsPlacingLegal(UnitGrid unit_grid, int grid_x, int grid_y, int size) {

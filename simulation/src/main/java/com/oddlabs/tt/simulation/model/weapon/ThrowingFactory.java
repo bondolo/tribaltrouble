@@ -4,34 +4,35 @@ import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.WeaponTier;
 
-/**
- * A factory for creating throwing weapons.
- *
- * @param <W> the type of throwing weapon produced by this factory
- */
-public final class ThrowingFactory<W extends ThrowingWeapon> extends WeaponFactory {
-  @FunctionalInterface
-  public interface WeaponConstructor<W extends ThrowingWeapon> {
-    W create(boolean hit, Unit src, Selectable<?> target);
+/// Factory creating data-driven {@link ThrowingWeapon} projectiles from a {@link ThrowingWeaponSpec}.
+final class ThrowingFactory extends WeaponFactory {
+  private final ThrowingMotion motion;
+  private final ThrowingWeaponSpec spec;
+
+  ThrowingFactory(ThrowingMotion motion, ThrowingWeaponSpec spec, float hitChance, float range, float releaseRatio) {
+    super(hitChance, range, releaseRatio);
+    this.motion = motion;
+    this.spec = spec;
   }
 
-  private final WeaponTier tier;
-  private final WeaponConstructor<W> weapon_constructor;
+  ThrowingMotion getMotion() {
+    return motion;
+  }
 
-  public ThrowingFactory(
-      WeaponTier tier, WeaponConstructor<W> weapon_constructor, float hit_chance, float range, float release_ratio) {
-    super(hit_chance, range, release_ratio);
-    this.tier = tier;
-    this.weapon_constructor = weapon_constructor;
+  ThrowingWeaponSpec getSpec() {
+    return spec;
   }
 
   @Override
   protected void doAttack(boolean hit, Unit src, Selectable<?> target) {
-    weapon_constructor.create(hit, src, target);
+    switch (motion) {
+      case ROTATING -> new RotatingThrowingWeapon(hit, src, target, spec);
+      case DIRECTED -> new DirectedThrowingWeapon(hit, src, target, spec);
+    }
   }
 
   @Override
   public WeaponTier getTier() {
-    return tier;
+    return spec.tier();
   }
 }

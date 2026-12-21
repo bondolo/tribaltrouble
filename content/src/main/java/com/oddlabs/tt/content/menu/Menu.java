@@ -41,6 +41,7 @@ import com.oddlabs.tt.input.InputEvent;
 import com.oddlabs.tt.input.InputPhase;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.scenery.LandscapeRenderer;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
@@ -317,7 +318,8 @@ public abstract class Menu extends CameraDelegate<Camera> {
             MENU_ISLAND_VEGETATION,
             MENU_ISLAND_RESOURCES,
             MENU_ISLAND_SEED);
-    final WorldGenerator generator = new IslandGenerator(islandConfig);
+    BuildingFootprints footprints = peer.getSimulationData().tribeData().buildingFootprints();
+    final WorldGenerator generator = new IslandGenerator(islandConfig, footprints);
     ProgressForm.Mode mode = first_progress ? ProgressForm.Mode.STARTUP : ProgressForm.Mode.MENU_RETURN;
     return ProgressForm.setProgressForm(
         peer.getNetwork().getSelector(),

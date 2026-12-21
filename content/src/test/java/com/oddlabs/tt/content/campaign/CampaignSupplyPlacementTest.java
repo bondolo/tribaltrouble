@@ -7,15 +7,23 @@ import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.content.campaign.natives.NativeCampaign;
 import com.oddlabs.tt.content.campaign.viking.VikingCampaign;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.SupplyPlacement;
+import com.oddlabs.tt.simulation.model.SimulationData;
+import java.io.IOException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Verifies that campaign islands opt into legacy supply placement and preserve hardcoded prop and building footprints.
 @NullMarked
 final class CampaignSupplyPlacementTest {
+  private final BuildingFootprints footprints;
+
+  CampaignSupplyPlacementTest() throws IOException {
+    this.footprints = SimulationData.load().tribeData().buildingFootprints();
+  }
 
   private static CampaignInGameInfo createCampaignInfo() {
     return new CampaignInGameInfo(
@@ -28,7 +36,8 @@ final class CampaignSupplyPlacementTest {
     IslandConfig config = new IslandConfig(Terrain.VIKING, 256, 0.75f, 1f, 0.5f, 1);
 
     Landscape landscape =
-        new IslandGenerator(config, info.useLegacySupplyPlacement()).generate(3, NativeCampaign.MAX_UNITS, 0f);
+        new IslandGenerator(config, info.useLegacySupplyPlacement(), footprints)
+            .generate(3, NativeCampaign.MAX_UNITS, 0f);
 
     assertTrue(landscape.iron().contains(new SupplyPlacement(51, 95)));
     assertTrue(landscape.iron().contains(new SupplyPlacement(49, 97)));
@@ -59,7 +68,8 @@ final class CampaignSupplyPlacementTest {
     IslandConfig config = new IslandConfig(Terrain.VIKING, 512, 1f, 1f, 0f, 808208041);
 
     Landscape landscape =
-        new IslandGenerator(config, info.useLegacySupplyPlacement()).generate(3, NativeCampaign.MAX_UNITS, 0f);
+        new IslandGenerator(config, info.useLegacySupplyPlacement(), footprints)
+            .generate(3, NativeCampaign.MAX_UNITS, 0f);
 
     assertFootprintClear(landscape, 96, 145, 4);
     assertFootprintClear(landscape, 126, 135, 4);
@@ -71,7 +81,8 @@ final class CampaignSupplyPlacementTest {
     IslandConfig config = new IslandConfig(Terrain.VIKING, 512, 0.8f, 0.8f, 0.8f, 19 * 19);
 
     Landscape landscape =
-        new IslandGenerator(config, info.useLegacySupplyPlacement()).generate(3, NativeCampaign.MAX_UNITS, 0f);
+        new IslandGenerator(config, info.useLegacySupplyPlacement(), footprints)
+            .generate(3, NativeCampaign.MAX_UNITS, 0f);
 
     assertFootprintClear(landscape, 165, 167, 2);
     assertFootprintClear(landscape, 173, 175, 2);
@@ -83,7 +94,8 @@ final class CampaignSupplyPlacementTest {
     IslandConfig config = new IslandConfig(Terrain.NATIVE, 1024, 1f, 1f, 0f, 285914281);
 
     Landscape landscape =
-        new IslandGenerator(config, info.useLegacySupplyPlacement()).generate(3, VikingCampaign.MAX_UNITS, 0f);
+        new IslandGenerator(config, info.useLegacySupplyPlacement(), footprints)
+            .generate(3, VikingCampaign.MAX_UNITS, 0f);
 
     assertFootprintClear(landscape, 203, 267, 2);
     assertFootprintClear(landscape, 302, 370, 2);
@@ -95,7 +107,8 @@ final class CampaignSupplyPlacementTest {
     IslandConfig config = new IslandConfig(Terrain.NATIVE, 512, 1f, 1f, 0.8f, 16);
 
     Landscape landscape =
-        new IslandGenerator(config, info.useLegacySupplyPlacement()).generate(2, VikingCampaign.MAX_UNITS, 0f);
+        new IslandGenerator(config, info.useLegacySupplyPlacement(), footprints)
+            .generate(2, VikingCampaign.MAX_UNITS, 0f);
 
     assertFootprintClear(landscape, 90, 52, 2);
   }

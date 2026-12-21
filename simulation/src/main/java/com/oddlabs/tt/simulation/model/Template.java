@@ -5,19 +5,17 @@ import java.util.Set;
 /// Base abstract template defining properties shared by all unit and building types in the game.
 public abstract sealed class Template permits BuildingTemplate, UnitTemplate {
   private final Set<Ability> abilities;
-  private final float[] hit_offset_z;
   private final float defense_chance;
-  private final String name;
+  private final String nameKey;
 
-  protected Template(Set<Ability> abilities, float[] hit_offset_z, float defense_chance, String name) {
+  protected Template(Set<Ability> abilities, float defense_chance, String nameKey) {
     this.abilities = Set.copyOf(abilities);
-    this.hit_offset_z = hit_offset_z;
     this.defense_chance = defense_chance;
-    this.name = name;
+    this.nameKey = nameKey;
   }
 
-  public final String getName() {
-    return name;
+  public final String getNameKey() {
+    return nameKey;
   }
 
   public final Set<Ability> getAbilities() {
@@ -26,10 +24,6 @@ public abstract sealed class Template permits BuildingTemplate, UnitTemplate {
 
   public final boolean hasAbility(Ability ability) {
     return abilities.contains(ability);
-  }
-
-  public final float getHitOffsetZ(int index) {
-    return hit_offset_z[index];
   }
 
   public final float getDefenseChance() {

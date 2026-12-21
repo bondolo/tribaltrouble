@@ -84,7 +84,8 @@ final class AbilitiesTest {
 
   @Test
   void templateAbilitiesAreImmutable() throws IOException {
-    Template peonTemplate = SimulationData.load().tribeData().getTribeInfo(Tribe.VIKINGS).getUnitTemplate(UnitType.PEON);
+    Template peonTemplate =
+        SimulationData.load().tribeData().getTribeInfo(Tribe.VIKINGS).getUnitTemplate(UnitType.PEON);
     Set<Ability> abilities = peonTemplate.getAbilities();
     assertTrue(peonTemplate.hasAbility(BUILD));
     assertThrows(UnsupportedOperationException.class, () -> abilities.add(MAGIC));

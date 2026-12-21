@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.model.weapon.MagicFactory;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -10,37 +11,22 @@ import java.util.Map;
 /// magical abilities available to the tribe.
 public final class TribeInfo {
   private final Tribe tribe;
-  private final EnumMap<BuildingType, BuildingTemplate> buildings = new EnumMap<>(BuildingType.class);
-  private final EnumMap<UnitType, UnitTemplate> units = new EnumMap<>(UnitType.class);
+  private final Map<BuildingType, BuildingTemplate> buildings;
+  private final Map<UnitType, UnitTemplate> units;
   private final List<MagicType> magics;
   private final Map<MagicType, MagicFactory> magicFactories;
 
-  public TribeInfo(
+  TribeInfo(
       Tribe tribe,
-      BuildingTemplate quarters,
-      BuildingTemplate armory,
-      BuildingTemplate tower,
-      UnitTemplate warrior_rock,
-      UnitTemplate warrior_iron,
-      UnitTemplate warrior_rubber,
-      UnitTemplate peon,
-      UnitTemplate chieftain,
+      Map<BuildingType, BuildingTemplate> buildings,
+      Map<UnitType, UnitTemplate> units,
+      List<MagicType> magics,
       Map<MagicType, MagicFactory> magicFactories) {
     this.tribe = tribe;
-    buildings.put(BuildingType.QUARTERS, quarters);
-    buildings.put(BuildingType.ARMORY, armory);
-    buildings.put(BuildingType.TOWER, tower);
-    units.put(UnitType.WARRIOR_ROCK, warrior_rock);
-    units.put(UnitType.WARRIOR_IRON, warrior_iron);
-    units.put(UnitType.WARRIOR_RUBBER, warrior_rubber);
-    units.put(UnitType.PEON, peon);
-    units.put(UnitType.CHIEFTAIN, chieftain);
-    this.magics =
-        switch (tribe) {
-          case Tribe.NATIVES -> List.of(MagicType.POISON_FOG, MagicType.LIGHTNING_CLOUD);
-          case Tribe.VIKINGS -> List.of(MagicType.STUN, MagicType.SONIC_BLAST);
-        };
-    this.magicFactories = new EnumMap<>(magicFactories);
+    this.buildings = Collections.unmodifiableMap(new EnumMap<>(buildings));
+    this.units = Collections.unmodifiableMap(new EnumMap<>(units));
+    this.magics = List.copyOf(magics);
+    this.magicFactories = Collections.unmodifiableMap(new EnumMap<>(magicFactories));
   }
 
   public Tribe getTribe() {

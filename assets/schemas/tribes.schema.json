@@ -1,0 +1,567 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tribaltrouble.org/schemas/tribes.schema.json",
+  "title": "Tribal Trouble Tribes Manifest",
+  "description": "Format-independent building, unit, weapon, and magic definitions for playable tribes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "tribes"],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "tribes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["NATIVES", "VIKINGS"],
+      "properties": {
+        "NATIVES": {
+          "$ref": "#/$defs/tribeEntry"
+        },
+        "VIKINGS": {
+          "$ref": "#/$defs/tribeEntry"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "logicalModelId": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+(/[a-z0-9_]+)+$"
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ability": {
+      "type": "string",
+      "enum": ["BUILD", "ATTACK", "HARVEST", "TARGET", "THROW", "MAGIC"]
+    },
+    "weaponTier": {
+      "type": "string",
+      "enum": ["ROCK", "IRON", "RUBBER"]
+    },
+    "throwingMotion": {
+      "type": "string",
+      "enum": ["ROTATING", "DIRECTED"]
+    },
+    "frameRatio": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ],
+      "items": false
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "tribeEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nameKey", "buildings", "units", "magics"],
+      "properties": {
+        "nameKey": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "buildings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["QUARTERS", "ARMORY", "TOWER"],
+          "properties": {
+            "QUARTERS": {
+              "$ref": "#/$defs/buildingEntry"
+            },
+            "ARMORY": {
+              "$ref": "#/$defs/buildingEntry"
+            },
+            "TOWER": {
+              "$ref": "#/$defs/buildingEntry"
+            }
+          }
+        },
+        "units": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["WARRIOR_ROCK", "WARRIOR_IRON", "WARRIOR_RUBBER", "PEON", "CHIEFTAIN"],
+          "properties": {
+            "WARRIOR_ROCK": {
+              "$ref": "#/$defs/unitEntry"
+            },
+            "WARRIOR_IRON": {
+              "$ref": "#/$defs/unitEntry"
+            },
+            "WARRIOR_RUBBER": {
+              "$ref": "#/$defs/unitEntry"
+            },
+            "PEON": {
+              "$ref": "#/$defs/unitEntry"
+            },
+            "CHIEFTAIN": {
+              "$ref": "#/$defs/unitEntry"
+            }
+          }
+        },
+        "magics": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/magicSpec"
+          }
+        }
+      }
+    },
+    "buildingEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nameKey",
+        "model",
+        "placingSize",
+        "maxHitPoints",
+        "abilities",
+        "hitOffsetZ",
+        "mountOffset",
+        "defenseChance"
+      ],
+      "properties": {
+        "nameKey": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "model": {
+          "$ref": "#/$defs/logicalModelId"
+        },
+        "placingSize": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxHitPoints": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "abilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ability"
+          }
+        },
+        "hitOffsetZ": {
+          "$ref": "#/$defs/vec3"
+        },
+        "mountOffset": {
+          "type": "number",
+          "minimum": 0
+        },
+        "defenseChance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "unitEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nameKey",
+        "model",
+        "abilities",
+        "metersPerSecond",
+        "hitOffsetZ",
+        "defenseChance",
+        "maxHitPoints",
+        "statusValue",
+        "weapon"
+      ],
+      "properties": {
+        "nameKey": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "model": {
+          "$ref": "#/$defs/logicalModelId"
+        },
+        "abilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ability"
+          }
+        },
+        "metersPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hitOffsetZ": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "number"
+          }
+        },
+        "defenseChance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "maxHitPoints": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "statusValue": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxCarryResources": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "weapon": {
+          "$ref": "#/$defs/weaponSpec"
+        }
+      }
+    },
+    "weaponSpec": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/instantHitWeaponSpec"
+        },
+        {
+          "$ref": "#/$defs/throwingWeaponSpec"
+        }
+      ]
+    },
+    "instantHitWeaponSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "hitChance", "range", "releaseRatio"],
+      "properties": {
+        "type": {
+          "const": "INSTANT_HIT"
+        },
+        "hitChance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0
+        },
+        "releaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "legacyReleaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        }
+      }
+    },
+    "throwingWeaponSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "tier", "motion", "hitChance", "range", "releaseRatio", "damage", "offset"],
+      "properties": {
+        "type": {
+          "const": "THROWING"
+        },
+        "tier": {
+          "$ref": "#/$defs/weaponTier"
+        },
+        "motion": {
+          "$ref": "#/$defs/throwingMotion"
+        },
+        "hitChance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0
+        },
+        "releaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "legacyReleaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "damage": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offset": {
+          "$ref": "#/$defs/vec3"
+        },
+        "bounce": {
+          "$ref": "#/$defs/bounceSpec"
+        }
+      }
+    },
+    "bounceSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scanRadius", "bounceChance"],
+      "properties": {
+        "scanRadius": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bounceChance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "bouncingMetersPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "magicSpec": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stunMagicSpec"
+        },
+        {
+          "$ref": "#/$defs/sonicBlastMagicSpec"
+        },
+        {
+          "$ref": "#/$defs/poisonFogMagicSpec"
+        },
+        {
+          "$ref": "#/$defs/lightningCloudMagicSpec"
+        }
+      ]
+    },
+    "stunMagicSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "offset",
+        "secondsPerAnim",
+        "initRatio",
+        "releaseRatio",
+        "hitRadius",
+        "stunTimeClosest",
+        "stunTimeFarthest"
+      ],
+      "properties": {
+        "type": {
+          "const": "STUN"
+        },
+        "offset": {
+          "$ref": "#/$defs/vec3"
+        },
+        "secondsPerAnim": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "initRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "releaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "hitRadius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stunTimeClosest": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stunTimeFarthest": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "sonicBlastMagicSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "offset",
+        "secondsPerAnim",
+        "initRatio",
+        "releaseRatio",
+        "hitRadius",
+        "hitChanceClosest",
+        "hitChanceFarthest",
+        "damageClosest",
+        "damageFarthest",
+        "seconds"
+      ],
+      "properties": {
+        "type": {
+          "const": "SONIC_BLAST"
+        },
+        "offset": {
+          "$ref": "#/$defs/vec3"
+        },
+        "secondsPerAnim": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "initRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "releaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "hitRadius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hitChanceClosest": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hitChanceFarthest": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "damageClosest": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "damageFarthest": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "poisonFogMagicSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "offset",
+        "secondsPerAnim",
+        "initRatio",
+        "releaseRatio",
+        "hitRadius",
+        "hitChance",
+        "interval",
+        "duration",
+        "damage"
+      ],
+      "properties": {
+        "type": {
+          "const": "POISON_FOG"
+        },
+        "offset": {
+          "$ref": "#/$defs/vec3"
+        },
+        "secondsPerAnim": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "initRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "releaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "hitRadius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hitChance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "interval": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "damage": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "lightningCloudMagicSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "offset",
+        "secondsPerAnim",
+        "initRatio",
+        "releaseRatio",
+        "secondsToLive",
+        "secondsPerHit",
+        "metersPerSecond",
+        "hitChance",
+        "damage",
+        "height"
+      ],
+      "properties": {
+        "type": {
+          "const": "LIGHTNING_CLOUD"
+        },
+        "offset": {
+          "$ref": "#/$defs/vec3"
+        },
+        "secondsPerAnim": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "initRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "releaseRatio": {
+          "$ref": "#/$defs/frameRatio"
+        },
+        "secondsToLive": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "secondsPerHit": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "metersPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hitChance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "damage": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}

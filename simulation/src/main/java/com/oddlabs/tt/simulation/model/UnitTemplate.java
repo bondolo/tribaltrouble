@@ -15,27 +15,29 @@ public final class UnitTemplate extends Template {
   private final UnitType unit_type;
   private final List<FixedBounds> bounds;
   private final @Nullable UnitSupplyContainerFactory supply_container_factory;
+  private final float hit_offset_z;
   private final int max_hit_points;
   private final int status_value;
 
-  public UnitTemplate(
+  UnitTemplate(
       Set<Ability> abilities,
       float meters_per_second,
       WeaponFactory weapon_factory,
       UnitType unit_type,
       List<FixedBounds> bounds,
       @Nullable UnitSupplyContainerFactory supply_container_factory,
-      float[] hit_offset_z,
+      float hit_offset_z,
       float defense_chance,
-      String name,
+      String nameKey,
       int max_hit_points,
       int status_value) {
-    super(abilities, hit_offset_z, defense_chance, name);
+    super(abilities, defense_chance, nameKey);
     this.meters_per_second = meters_per_second;
     this.weapon_factory = weapon_factory;
     this.unit_type = unit_type;
     this.bounds = List.copyOf(bounds);
     this.supply_container_factory = supply_container_factory;
+    this.hit_offset_z = hit_offset_z;
 
     this.max_hit_points = max_hit_points;
     this.status_value = status_value;
@@ -59,6 +61,10 @@ public final class UnitTemplate extends Template {
 
   public @Nullable UnitSupplyContainerFactory getUnitSupplyContainerFactory() {
     return supply_container_factory;
+  }
+
+  public float getHitOffsetZ() {
+    return hit_offset_z;
   }
 
   public int getMaxHitPoints() {

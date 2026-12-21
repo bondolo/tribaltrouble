@@ -287,6 +287,11 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
     return !isDead() && !isMounted();
   }
 
+  @Override
+  public float getHitOffsetZ() {
+    return getTemplate().getHitOffsetZ();
+  }
+
   public float getMetersPerSecond() {
     assert !isDead();
     return supply_container != null && supply_container.getNumSupplies() > 0

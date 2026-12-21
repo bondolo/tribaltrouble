@@ -4,6 +4,7 @@ import com.oddlabs.tt.ai.AI;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.util.IntRangeFilter;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.Landscape;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -47,7 +48,8 @@ public final class LegacyValidationMatchRunner {
     if (shouldCancel.getAsBoolean()) {
       return Optional.empty();
     }
-    IslandGenerator generator = new IslandGenerator(config.islandConfig());
+    BuildingFootprints footprints = simulationData.tribeData().buildingFootprints();
+    IslandGenerator generator = new IslandGenerator(config.islandConfig(), footprints);
     Landscape landscape = generator.generate(config.players().size(), config.worldParameters().initialUnitCount(), 0f);
 
     int numMatchPlayers = config.players().size();

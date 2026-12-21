@@ -29,6 +29,7 @@ public record TowerMount(Building host, float offsetZ, float rangeBonus) impleme
 
   @Override
   public UnitState mountedDefaultState() {
-    return new Idling(AttackScanFilter.TOWER_RANGE, false);
+    int towerRange = (int) (host.getWorld().getTribeData().maxThrowRange() + rangeBonus);
+    return new Idling(towerRange, false);
   }
 }

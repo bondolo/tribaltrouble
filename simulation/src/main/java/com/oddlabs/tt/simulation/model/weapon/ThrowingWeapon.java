@@ -4,6 +4,7 @@ import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.event.StateChecksum;
 import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.simulation.model.AttackScanFilter;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
@@ -14,11 +15,13 @@ import java.util.List;
 /// Base {@link Model} class for all projectile weapons that are thrown through the world.
 public abstract sealed class ThrowingWeapon extends Model implements Animated
     permits RotatingThrowingWeapon, DirectedThrowingWeapon {
+  private final ThrowingWeaponSpec spec;
   private final boolean hit;
   private final Unit src;
 
   // Mutable because rubber weapons bounce and change targets.
   private Selectable<?> target;
+  private boolean bouncing;
 
   private float start_x;
   private float start_y;
@@ -31,8 +34,9 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
   private float time_limit;
   private float time;
 
-  public ThrowingWeapon(boolean hit, Unit src, Selectable<?> target, float offsetX, float offsetY, float offsetZ) {
+  ThrowingWeapon(boolean hit, Unit src, Selectable<?> target, ThrowingWeaponSpec spec) {
     super(src.getOwner().getWorld());
+    this.spec = spec;
     this.src = src;
     this.hit = hit;
 
@@ -46,9 +50,9 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
       y = src.getPositionY() + legacyOffsetX * src.getDirectionY() - legacyOffsetY * src.getDirectionX();
       start_z = src.getPositionZ() + legacyOffsetZ + src.getMountOffset();
     } else {
-      x = src.getPositionX() + offsetX * src.getDirectionX() - offsetY * src.getDirectionY();
-      y = src.getPositionY() + offsetX * src.getDirectionY() + offsetY * src.getDirectionX();
-      start_z = src.getPositionZ() + offsetZ;
+      x = src.getPositionX() + spec.offsetX() * src.getDirectionX() - spec.offsetY() * src.getDirectionY();
+      y = src.getPositionY() + spec.offsetX() * src.getDirectionY() + spec.offsetY() * src.getDirectionX();
+      start_z = src.getPositionZ() + spec.offsetZ();
     }
 
     setPosition(x, y, start_z);
@@ -73,7 +77,9 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
 
   private static final List<FixedBounds> BOUNDS = List.of(new FixedBounds(-2.5f, 2.5f, -2.5f, 2.5f, -2.5f, 15f));
 
-  public abstract WeaponTier getWeaponTier();
+  public final WeaponTier getWeaponTier() {
+    return spec.tier();
+  }
 
   @Override
   protected List<FixedBounds> getLocalBounds() {
@@ -96,7 +102,7 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
         + super.toString();
   }
 
-  protected final void setTarget(Selectable<?> target) {
+  private void setTarget(Selectable<?> target) {
     this.target = target;
     updateDirection();
     calcNumUpdates();
@@ -113,8 +119,12 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
     time = 0;
   }
 
-  public float getMetersPerSecond() {
-    return getWeaponTier().getMetersPerSecond();
+  public final float getMetersPerSecond() {
+    BounceSpec bounce = spec.bounce();
+    if (bouncing && bounce != null && bounce.bouncingMetersPerSecond() != null) {
+      return bounce.bouncingMetersPerSecond();
+    }
+    return spec.tier().getMetersPerSecond();
   }
 
   private void updateTarget() {
@@ -179,12 +189,26 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
     getWorld().getAnimationManagerGameTime().removeAnimation(this);
   }
 
-  protected void hitTarget(boolean hit, Player owner, Selectable<?> target) {
+  private void hitTarget(boolean hit, Player owner, Selectable<?> target) {
+    BounceSpec bounce = spec.bounce();
+    if (bounce != null) {
+      if (hit) damageTarget(target);
+      AttackScanFilter filter = new AttackScanFilter(owner, bounce.scanRadius());
+      owner.getWorld().getUnitGrid().scan(filter, target.getGridX(), target.getGridY());
+      Selectable<?> nextTarget = filter.removeTarget();
+      if (nextTarget != null && owner.getWorld().getRandom().nextFloat() > 1f - bounce.bounceChance()) {
+        bouncing = true;
+        setTarget(nextTarget);
+        return;
+      }
+      // Preserve legacy rubber weapon parity: failing to bounce falls through to super.hitTarget,
+      // removing the projectile and damaging the terminal target a second time.
+    }
     remove();
     if (hit) damageTarget(target);
   }
 
-  protected final void damageTarget(Selectable<?> target) {
+  private void damageTarget(Selectable<?> target) {
     if (target instanceof Unit unitTarget) {
       if (AppConfig.LEGACY_DETERMINISTIC) {
         getSrc().getWorld().getRandom().nextInt(5);
@@ -192,10 +216,8 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
       }
       getSrc().getWorld().getNotificationListener().onUnitAttack(getSrc(), unitTarget);
     }
-    target.hit(getDamage(), dir_x, dir_y, getSrc().getOwner());
+    target.hit(spec.damage(), dir_x, dir_y, getSrc().getOwner());
   }
-
-  protected abstract int getDamage();
 
   public final float getStartZ() {
     return start_z;

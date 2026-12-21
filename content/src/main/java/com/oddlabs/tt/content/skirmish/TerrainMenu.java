@@ -19,6 +19,7 @@ import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
+import com.oddlabs.tt.client.gui.EntityNames;
 import com.oddlabs.tt.client.match.MatchLauncher;
 import com.oddlabs.tt.client.screen.ScreenManager;
 import com.oddlabs.tt.client.settings.AbstractOptionsMenu;
@@ -50,7 +51,6 @@ import com.oddlabs.tt.gui.event.ValueListener;
 import com.oddlabs.tt.net.ServerMessageBundler;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.SlotType;
 import java.math.BigInteger;
@@ -304,7 +304,7 @@ public final class TerrainMenu extends Group {
       group_race_team.addChild(difficulty_pulldown_buttons[i]);
 
       Arrays.stream(Tribe.values())
-          .map(tribe -> new PulldownItem<>(gui_root, TribeData.getTribeName(tribe), tribe))
+          .map(tribe -> new PulldownItem<>(gui_root, EntityNames.getName(tribe), tribe))
           .forEach(tribe_pulldown_menus[i]::addItem);
 
       race_pulldown_buttons[i] = new PulldownButton<>(gui_root, tribe_pulldown_menus[i], 0, 115);

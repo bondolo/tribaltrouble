@@ -2,6 +2,7 @@ package com.oddlabs.tt.client.render;
 
 import static com.oddlabs.tt.simulation.model.Ability.MAGIC;
 
+import com.oddlabs.tt.client.gui.EntityNames;
 import com.oddlabs.tt.client.gui.GUIIcons;
 import com.oddlabs.tt.gui.ToolTip;
 import com.oddlabs.tt.gui.ToolTipBox;
@@ -60,15 +61,13 @@ final class ToolTipAdapter implements ToolTip {
   }
 
   private void visitSupply(ToolTipBox tool_tip, Supply supply) {
-    java.util.ResourceBundle bundle =
-        java.util.ResourceBundle.getBundle("com.oddlabs.tt.content." + supply.getClass().getSimpleName());
-    tool_tip.append(com.oddlabs.tt.base.util.Utils.getBundleString(bundle, "name"));
+    tool_tip.append(EntityNames.getName(supply.getSupplyType()));
     tool_tip.append(icons.getToolTipIcon(supply.getSupplyType()));
   }
 
   private void visitBuilding(ToolTipBox tool_tip, Building building) {
     visitSelectable(tool_tip, building);
-    tool_tip.append(building.getTemplate().getName());
+    tool_tip.append(EntityNames.getName(building.getTemplate()));
     var health = (float) building.getHitPoints() / building.getTemplate().getMaxHitPoints();
     var watch = List.of(icons.getWatch(health));
     tool_tip.append(watch);
@@ -77,7 +76,7 @@ final class ToolTipAdapter implements ToolTip {
   private void visitUnit(ToolTipBox tool_tip, Unit unit) {
     visitSelectable(tool_tip, unit);
     String name = unit.getName();
-    tool_tip.append(Objects.requireNonNullElseGet(name, () -> unit.getTemplate().getName()));
+    tool_tip.append(Objects.requireNonNullElseGet(name, () -> EntityNames.getName(unit.getTemplate())));
     if (unit.hasAbility(MAGIC)) {
       var health = (float) unit.getHitPoints() / unit.getTemplate().getMaxHitPoints();
       tool_tip.append(List.of(icons.getWatch(health)));

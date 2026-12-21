@@ -36,9 +36,7 @@ public abstract sealed class Selectable<T extends Template> extends Model implem
 
   public abstract boolean isEnabled();
 
-  public float getHitOffsetZ() {
-    return template.getHitOffsetZ(0);
-  }
+  public abstract float getHitOffsetZ();
 
   @Override
   public final void animate(float dt) {

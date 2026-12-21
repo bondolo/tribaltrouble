@@ -13,9 +13,12 @@ public final class BuildingTemplate extends Template {
   private final List<FixedBounds> start_bounds;
   private final int max_hit_points;
   private final BuildingRoleFactory roleFactory;
+  private final float hitOffsetZStart;
+  private final float hitOffsetZHalfbuilt;
+  private final float hitOffsetZBuilt;
   private final float mount_offset;
 
-  public BuildingTemplate(
+  BuildingTemplate(
       BuildingType building_type,
       int placing_size,
       List<FixedBounds> built_bounds,
@@ -24,11 +27,13 @@ public final class BuildingTemplate extends Template {
       int max_hit_points,
       BuildingRoleFactory roleFactory,
       Set<Ability> abilities,
-      float[] hit_offset_z,
+      float hitOffsetZStart,
+      float hitOffsetZHalfbuilt,
+      float hitOffsetZBuilt,
       float mount_offset,
       float defense_chance,
-      String name) {
-    super(abilities, hit_offset_z, defense_chance, name);
+      String nameKey) {
+    super(abilities, defense_chance, nameKey);
     this.building_type = building_type;
     this.placing_size = placing_size;
     this.built_bounds = List.copyOf(built_bounds);
@@ -37,6 +42,9 @@ public final class BuildingTemplate extends Template {
 
     this.max_hit_points = max_hit_points;
     this.roleFactory = roleFactory;
+    this.hitOffsetZStart = hitOffsetZStart;
+    this.hitOffsetZHalfbuilt = hitOffsetZHalfbuilt;
+    this.hitOffsetZBuilt = hitOffsetZBuilt;
     this.mount_offset = mount_offset;
   }
 
@@ -66,6 +74,14 @@ public final class BuildingTemplate extends Template {
 
   public BuildingRoleFactory getRoleFactory() {
     return roleFactory;
+  }
+
+  public float getHitOffsetZ(Building.BuildStage stage) {
+    return switch (stage) {
+      case START -> hitOffsetZStart;
+      case HALFBUILT -> hitOffsetZHalfbuilt;
+      case UNPLACED, BUILT -> hitOffsetZBuilt;
+    };
   }
 
   public float getMountOffset() {

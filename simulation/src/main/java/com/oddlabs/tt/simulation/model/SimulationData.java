@@ -1,6 +1,7 @@
 package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.geom.GeometryBounds;
+import com.oddlabs.tt.base.global.AppConfig;
 import java.io.IOException;
 
 /// Immutable bundle of static simulation data loaded once at an application or test composition root.
@@ -17,12 +18,18 @@ public final class SimulationData {
 
   /// Loads a fresh {@link SimulationData} bundle from packaged classpath manifests.
   public static SimulationData load() throws IOException {
-    return fromGeometryBounds(GeometryBounds.load());
+    GeometryBounds geometryBounds = GeometryBounds.load();
+    TribesManifest tribesManifest = TribesManifest.load();
+    return fromManifests(tribesManifest, geometryBounds, AppConfig.LEGACY_DETERMINISTIC);
   }
 
-  /// Constructs a {@link SimulationData} bundle backed by the provided `geometryBounds`.
-  public static SimulationData fromGeometryBounds(GeometryBounds geometryBounds) {
-    return new SimulationData(geometryBounds, new TribeData(geometryBounds), new SupplyGeometry(geometryBounds));
+  /// Constructs a {@link SimulationData} bundle backed by the provided manifests and determinism mode.
+  static SimulationData fromManifests(
+      TribesManifest tribesManifest, GeometryBounds geometryBounds, boolean legacyDeterministic) {
+    return new SimulationData(
+        geometryBounds,
+        TribeData.fromManifest(tribesManifest, geometryBounds, legacyDeterministic),
+        new SupplyGeometry(geometryBounds));
   }
 
   public GeometryBounds geometryBounds() {

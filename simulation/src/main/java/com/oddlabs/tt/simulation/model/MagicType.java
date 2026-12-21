@@ -1,6 +1,9 @@
 package com.oddlabs.tt.simulation.model;
 
+import io.micronaut.serde.annotation.Serdeable;
+
 /// Defines the types of chieftain magic spells available in the game.
+@Serdeable
 public enum MagicType {
   POISON_FOG(40f),
   LIGHTNING_CLOUD(70f),

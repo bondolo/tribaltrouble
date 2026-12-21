@@ -10,6 +10,7 @@ import com.oddlabs.tt.procedural.noise.Midpoint;
 import com.oddlabs.tt.procedural.noise.Voronoi;
 import com.oddlabs.tt.procedural.shape.Hill;
 import com.oddlabs.tt.simulation.SimulationConfig;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.Landscape;
@@ -18,7 +19,6 @@ import com.oddlabs.tt.simulation.landscape.PlantLocation;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
 import com.oddlabs.tt.simulation.landscape.SupplyPlacement;
 import com.oddlabs.tt.simulation.landscape.TreePlacement;
-import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.util.Utils;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -52,7 +52,8 @@ public final class ProceduralLandscape implements Landscape {
       float accessThreshold,
       float buildThreshold,
       Random random,
-      boolean legacySupplyPlacement) {}
+      boolean legacySupplyPlacement,
+      BuildingFootprints footprints) {}
 
   private static void debugSavePNG(Layer layer, String name) {
     try {
@@ -94,8 +95,13 @@ public final class ProceduralLandscape implements Landscape {
   private final List<PlantLocation>[] plants =
       IntStream.range(0, NUM_PLANT_TYPES).mapToObj(i -> new ArrayList<PlantLocation>()).toArray(List[]::new);
 
-  public ProceduralLandscape(int num_players, IslandConfig config, int initial_unit_count, float random_start_pos) {
-    this(num_players, config, initial_unit_count, random_start_pos, AppConfig.LEGACY_DETERMINISTIC);
+  public ProceduralLandscape(
+      int num_players,
+      IslandConfig config,
+      int initial_unit_count,
+      float random_start_pos,
+      BuildingFootprints footprints) {
+    this(num_players, config, initial_unit_count, random_start_pos, AppConfig.LEGACY_DETERMINISTIC, footprints);
   }
 
   public ProceduralLandscape(
@@ -103,7 +109,8 @@ public final class ProceduralLandscape implements Landscape {
       IslandConfig config,
       int initial_unit_count,
       float random_start_pos,
-      boolean legacySupplyPlacement) {
+      boolean legacySupplyPlacement,
+      BuildingFootprints footprints) {
     this.config = config;
     Terrain terrain = config.terrain();
     float hills = (float) Math.sqrt(config.hills());
@@ -175,7 +182,8 @@ public final class ProceduralLandscape implements Landscape {
             access_threshold,
             build_threshold,
             random,
-            legacySupplyPlacement);
+            legacySupplyPlacement,
+            footprints);
 
     TerrainData terrainData =
         switch (terrain) {
@@ -273,7 +281,8 @@ public final class ProceduralLandscape implements Landscape {
     if (DEBUG) debugSavePNG(access.toLayer(), "access");
     byte[][] buildGrid =
         generateBuildMap(
-            generateThresholdMap(heightMap, slope, ctx.buildThreshold, unit_grids_per_world).channelMultiply(access));
+            generateThresholdMap(heightMap, slope, ctx.buildThreshold, unit_grids_per_world).channelMultiply(access),
+            ctx.footprints.maxBuildingSize());
     return new TerrainData(heightMap, slope, relheight, access, buildGrid, accessGrid);
   }
 
@@ -343,7 +352,8 @@ public final class ProceduralLandscape implements Landscape {
     if (DEBUG) debugSavePNG(access.toLayer(), "access");
     byte[][] buildGrid =
         generateBuildMap(
-            generateThresholdMap(heightMap, slope, ctx.buildThreshold, unit_grids_per_world).channelMultiply(access));
+            generateThresholdMap(heightMap, slope, ctx.buildThreshold, unit_grids_per_world).channelMultiply(access),
+            ctx.footprints.maxBuildingSize());
     return new TerrainData(heightMap, slope, relheight, access, buildGrid, accessGrid);
   }
 
@@ -402,7 +412,7 @@ public final class ProceduralLandscape implements Landscape {
   }
 
   // generate build map
-  private static byte[][] generateBuildMap(Channel thresholdmap) {
+  private static byte[][] generateBuildMap(Channel thresholdmap, int maxBuildingSize) {
     if (DEBUG) debugSavePNG(thresholdmap.toLayer(), "build_tresholdmap");
     int size = thresholdmap.getWidth();
     boolean[][] build_grid = new boolean[size][size];
@@ -412,7 +422,7 @@ public final class ProceduralLandscape implements Landscape {
       }
     }
     byte[][] byte_grid = new byte[build_grid.length][build_grid[0].length];
-    byte max = (byte) TribeData.MAX_BUILDING_SIZE;
+    byte max = (byte) maxBuildingSize;
     for (byte i = 0; i < max; i++) {
       for (int y = 1; y < build_grid.length - 1; y++) {
         for (int x = 1; x < build_grid[y].length - 1; x++) {
@@ -710,9 +720,11 @@ public final class ProceduralLandscape implements Landscape {
       GenerationContext ctx, int initial_unit_count, float random_start_pos, Channel access, byte[][] build) {
     Channel buildmap = new Channel(access.width, access.height);
     Channel buildmap_debug = DEBUG ? new Channel(access.width, access.height) : null;
+    int quartersSize = ctx.footprints.quartersSize();
+    int armorySize = ctx.footprints.armorySize();
     for (int y = 0; y < access.height; y++) {
       for (int x = 0; x < access.width; x++) {
-        if (build[y][x] == TribeData.QUARTERS_SIZE) {
+        if (build[y][x] == quartersSize) {
           buildmap.putPixel(x, y, 1f);
         }
         if (DEBUG && buildmap_debug != null) buildmap_debug.putPixel(x, y, .2f * build[y][x]);
@@ -734,15 +746,15 @@ public final class ProceduralLandscape implements Landscape {
       int y = (int) (radius * (float) Math.sin(angle) + (ctx.unitGridsPerWorld >> 1) + 0.5f);
       angle += angle_step;
       location_quarters = buildmap.findNoWrap((ctx.unitGridsPerWorld >> 1), x, y, 1f);
-      for (int k = -TribeData.QUARTERS_SIZE; k <= TribeData.QUARTERS_SIZE; k++) {
-        for (int l = -TribeData.QUARTERS_SIZE; l <= TribeData.QUARTERS_SIZE; l++) {
+      for (int k = -quartersSize; k <= quartersSize; k++) {
+        for (int l = -quartersSize; l <= quartersSize; l++) {
           access.putPixelWrap(location_quarters[0] + k, location_quarters[1] + l, 0f);
           buildmap.putPixelWrap(location_quarters[0] + k, location_quarters[1] + l, 0f);
         }
       }
       location_armory = buildmap.find((ctx.unitGridsPerWorld >> 1), location_quarters[0], location_quarters[1], 1f);
-      for (int k = -TribeData.ARMORY_SIZE; k <= TribeData.ARMORY_SIZE; k++) {
-        for (int l = -TribeData.ARMORY_SIZE; l <= TribeData.ARMORY_SIZE; l++) {
+      for (int k = -armorySize; k <= armorySize; k++) {
+        for (int l = -armorySize; l <= armorySize; l++) {
           access.putPixelWrap(location_armory[0] + k, location_armory[1] + l, 0f);
           buildmap.putPixelWrap(location_armory[0] + k, location_armory[1] + l, 0f);
         }

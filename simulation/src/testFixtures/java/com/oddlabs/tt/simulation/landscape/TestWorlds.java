@@ -41,7 +41,11 @@ public final class TestWorlds {
 
   public static World flatTwoPlayer(int gridSize, GameSpeed initialGameSpeed) {
     return new World(
-        DEFAULT_PARAMS, FlatLandscape.create(gridSize), PlayerConfig.from(TWO_PLAYERS), initialGameSpeed, loadSimulationData());
+        DEFAULT_PARAMS,
+        FlatLandscape.create(gridSize),
+        PlayerConfig.from(TWO_PLAYERS),
+        initialGameSpeed,
+        loadSimulationData());
   }
 
   public static World flatTwoPlayer(int gridSize, NotificationListener listener) {

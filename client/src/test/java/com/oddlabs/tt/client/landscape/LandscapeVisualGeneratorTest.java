@@ -6,17 +6,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.procedural.landscape.ProceduralLandscape;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Tests procedural landscape visual texture generation, normal maps, and blend layer assemblies.
+@NullMarked
 final class LandscapeVisualGeneratorTest {
+  private static final BuildingFootprints DEFAULT_FOOTPRINTS = new BuildingFootprints(5, 5, 5);
 
   @Test
   void testLandscapeVisualGenerationNative() {
     IslandConfig config = new IslandConfig(Terrain.NATIVE, 256, 0.5f, 0.5f, 0.5f, 42);
 
-    ProceduralLandscape landscape = new ProceduralLandscape(2, config, 5, 0.5f);
+    ProceduralLandscape landscape = new ProceduralLandscape(2, config, 5, 0.5f, DEFAULT_FOOTPRINTS);
     assertNotNull(landscape.heightmap());
 
     LandscapeBakingData bakingData = LandscapeVisualGenerator.generate(landscape, 0.15f, 0.70f);
@@ -33,7 +37,7 @@ final class LandscapeVisualGeneratorTest {
   void testLandscapeVisualGenerationViking() {
     IslandConfig config = new IslandConfig(Terrain.VIKING, 256, 0.5f, 0.5f, 0.5f, 123);
 
-    ProceduralLandscape landscape = new ProceduralLandscape(2, config, 5, 0.5f);
+    ProceduralLandscape landscape = new ProceduralLandscape(2, config, 5, 0.5f, DEFAULT_FOOTPRINTS);
     assertNotNull(landscape.heightmap());
 
     LandscapeBakingData bakingData = LandscapeVisualGenerator.generate(landscape, 0.15f, 0.70f);
@@ -45,7 +49,7 @@ final class LandscapeVisualGeneratorTest {
   @Test
   void testLandscapeVisualGenerationVikingIsland1() {
     IslandConfig config = new IslandConfig(Terrain.VIKING, 256, 0.75f, 1.0f, 0.5f, 1);
-    ProceduralLandscape landscape = new ProceduralLandscape(1, config, 5, 0.5f);
+    ProceduralLandscape landscape = new ProceduralLandscape(1, config, 5, 0.5f, DEFAULT_FOOTPRINTS);
     LandscapeBakingData bakingData = LandscapeVisualGenerator.generate(landscape, 0.15f, 0.70f);
     assertNotNull(bakingData);
     BlendInfo[] blendInfos = bakingData.blendInfos();

@@ -2,8 +2,11 @@ package com.oddlabs.tt.headless;
 
 import com.oddlabs.tt.net.HeadlessMultiplayerHarness;
 import com.oddlabs.tt.net.HeadlessSimulationInstance;
+import com.oddlabs.tt.net.PeerHub;
 import com.oddlabs.tt.procedural.landscape.IslandGenerator;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.Landscape;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.model.WorldMerkleTree;
 import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
@@ -41,12 +44,20 @@ public final class HeadlessMatchRunner {
       unitInfos.add(playerConfig.unitInfo());
     }
 
-    IslandGenerator generator = new IslandGenerator(config.islandConfig());
+    SimulationData simulationData = SimulationData.load();
+    BuildingFootprints footprints = simulationData.tribeData().buildingFootprints();
+    IslandGenerator generator = new IslandGenerator(config.islandConfig(), footprints);
     Landscape landscape = generator.generate(numPlayers, config.worldParameters().initialUnitCount(), 0.0f);
 
     try (HeadlessMultiplayerHarness harness =
         HeadlessMultiplayerHarness.create(
-            landscape, config.worldParameters(), playerSlots, unitInfos, config.timeManager())) {
+            landscape,
+            config.worldParameters(),
+            playerSlots,
+            unitInfos,
+            config.timeManager(),
+            PeerHub.DEFAULT_TICKS_PER_CHECKSUM,
+            simulationData)) {
 
       for (HeadlessSimulationInstance instance : harness.getInstances()) {
         for (Player player : instance.getWorld().getPlayers()) {

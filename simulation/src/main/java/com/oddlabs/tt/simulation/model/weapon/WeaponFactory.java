@@ -16,6 +16,15 @@ public abstract sealed class WeaponFactory permits InstantHitFactory, ThrowingFa
   private final float release_ratio;
 
   protected WeaponFactory(float hit_chance, float range, float release_ratio) {
+    if (!Float.isFinite(hit_chance) || hit_chance <= 0f || hit_chance > 1f) {
+      throw new IllegalArgumentException("hit_chance must be finite and in (0, 1], got " + hit_chance);
+    }
+    if (!Float.isFinite(range) || range < 0f) {
+      throw new IllegalArgumentException("range must be finite and >= 0, got " + range);
+    }
+    if (!Float.isFinite(release_ratio) || release_ratio < 0f || release_ratio > 1f) {
+      throw new IllegalArgumentException("release_ratio must be finite and in [0, 1], got " + release_ratio);
+    }
     this.hit_chance = hit_chance;
     this.range = range;
     this.release_ratio = release_ratio;
@@ -58,4 +67,15 @@ public abstract sealed class WeaponFactory permits InstantHitFactory, ThrowingFa
   protected abstract void doAttack(boolean hit, Unit src, Selectable<?> target);
 
   public abstract @Nullable WeaponTier getTier();
+
+  /// Creates an immediate melee/hitscan weapon factory with validated parameters.
+  public static WeaponFactory instantHit(float hitChance, float range, float releaseRatio) {
+    return new InstantHitFactory(hitChance, range, releaseRatio);
+  }
+
+  /// Creates a thrown projectile weapon factory with validated parameters.
+  public static WeaponFactory throwing(
+      ThrowingMotion motion, ThrowingWeaponSpec spec, float hitChance, float range, float releaseRatio) {
+    return new ThrowingFactory(motion, spec, hitChance, range, releaseRatio);
+  }
 }

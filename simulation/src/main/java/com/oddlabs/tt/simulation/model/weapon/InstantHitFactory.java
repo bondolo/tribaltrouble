@@ -12,9 +12,9 @@ import org.jspecify.annotations.Nullable;
 
 /// A weapon factory for units that deal damage instantly to their targets (e.g., melee units or non-projectile
 /// weapons).
-public final class InstantHitFactory extends WeaponFactory {
+final class InstantHitFactory extends WeaponFactory {
 
-  public InstantHitFactory(float hit_chance, float range, float release_ratio) {
+  InstantHitFactory(float hit_chance, float range, float release_ratio) {
     super(hit_chance, range, release_ratio);
   }
 

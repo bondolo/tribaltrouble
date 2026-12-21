@@ -15,6 +15,7 @@ import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
+import com.oddlabs.tt.client.gui.EntityNames;
 import com.oddlabs.tt.client.match.ProgressForm;
 import com.oddlabs.tt.client.screen.ScreenManager;
 import com.oddlabs.tt.client.viewer.ChatCommand;
@@ -47,7 +48,6 @@ import com.oddlabs.tt.net.Client;
 import com.oddlabs.tt.net.ConfigurationListener;
 import com.oddlabs.tt.net.GameNetwork;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
-import com.oddlabs.tt.simulation.model.TribeData;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
@@ -430,7 +430,7 @@ public final class GameMenu extends Panel implements ConfigurationListener, Chat
 
     PulldownMenu<Tribe> tribe_pulldown_menu = new PulldownMenu<>(gui_root);
     for (Tribe tribe : Tribe.values()) {
-      PulldownItem<Tribe> race_item = new PulldownItem<>(gui_root, TribeData.getTribeName(tribe), tribe);
+      PulldownItem<Tribe> race_item = new PulldownItem<>(gui_root, EntityNames.getName(tribe), tribe);
       tribe_pulldown_menu.addItem(race_item);
     }
     PulldownMenu<Integer> team_pulldown_menu = new PulldownMenu<>(gui_root);

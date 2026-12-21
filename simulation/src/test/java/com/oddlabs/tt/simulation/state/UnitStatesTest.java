@@ -19,10 +19,12 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.EntityActivity;
 import com.oddlabs.tt.simulation.model.Model;
+import com.oddlabs.tt.simulation.model.MountUnitContainer;
 import com.oddlabs.tt.simulation.model.RockSupply;
 import com.oddlabs.tt.simulation.model.Supply;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
+import com.oddlabs.tt.simulation.model.TowerMount;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.model.weapon.Magic;
@@ -358,7 +360,9 @@ final class UnitStatesTest {
       towerContext.setAttackRange(3f);
       towerContext.setScannedEnemy(towerEnemy);
 
-      Idling towerIdle = new Idling(AttackScanFilter.TOWER_RANGE, false);
+      int towerRange =
+          (int) (vikingPlayer.getWorld().getTribeData().maxThrowRange() + MountUnitContainer.ATTACK_RANGE_INCREASE);
+      Idling towerIdle = new Idling(towerRange, false);
       UnitStateMachine towerMachine = new UnitStateMachine(towerIdle, towerContext);
       assertInstanceOf(Hunting.class, towerMachine.getCurrentState());
       assertTrue(towerMachine.isAttacking());
@@ -367,6 +371,17 @@ final class UnitStatesTest {
         towerEnemy.remove();
       }
     }
+  }
+
+  @Test
+  void testTowerMountComputesScanRangeFromWorldTribeData() {
+    Building tower = placeBuiltBuilding(vikingPlayer, BuildingType.TOWER, 16, 16);
+    TowerMount mount = new TowerMount(tower);
+
+    Idling state = assertInstanceOf(Idling.class, mount.mountedDefaultState());
+    int expectedRange = (int) (world.getTribeData().maxThrowRange() + MountUnitContainer.ATTACK_RANGE_INCREASE);
+    assertEquals(14, expectedRange);
+    assertEquals(expectedRange, state.getScanRange());
   }
 
   @Test
@@ -1068,7 +1083,9 @@ final class UnitStatesTest {
     assertTrue(enterMachine.isMoving());
     assertEquals(EntityActivity.OTHER, enterMachine.getActivity());
 
-    Idling towerIdle = new Idling(AttackScanFilter.TOWER_RANGE, false);
+    int towerRange =
+        (int) (vikingPlayer.getWorld().getTribeData().maxThrowRange() + MountUnitContainer.ATTACK_RANGE_INCREASE);
+    Idling towerIdle = new Idling(towerRange, false);
     context.setEnterBuildingHook(_ -> enterMachine.forceTransition(towerIdle, context));
     context.setGridPosition(19, 18);
     context.setDefaultWalkState(PathTracker.State.DONE);

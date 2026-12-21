@@ -1,6 +1,9 @@
 package com.oddlabs.tt.simulation.model;
 
+import io.micronaut.serde.annotation.Serdeable;
+
 /// Capabilities possessed by units and buildings.
+@Serdeable
 public enum Ability {
   /// Can construct and repair buildings.
   BUILD,

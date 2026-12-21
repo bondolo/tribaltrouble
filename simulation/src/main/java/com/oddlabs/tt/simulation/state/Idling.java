@@ -20,6 +20,10 @@ public final class Idling implements UnitState {
     this.canMove = canMove;
   }
 
+  int getScanRange() {
+    return scanRange;
+  }
+
   private boolean shouldSleep(float dt) {
     redecideTime -= dt;
     return redecideTime > 0;
