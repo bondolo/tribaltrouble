@@ -10,6 +10,7 @@ import org.gradle.api.file.FileSystemLocation
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
+import org.gradle.external.javadoc.StandardJavadocDocletOptions
 
 import java.io.File
 import java.util.zip.ZipEntry
@@ -186,6 +187,17 @@ subprojects {
                     "EnumOrdinal", "UnnecessaryParentheses", "UnusedMethod", "UnusedVariable",
                     "StatementSwitchToExpressionSwitch",
                     "ArrayRecordComponent", "StringSplitter")
+        }
+    }
+
+    tasks.withType<Javadoc>().configureEach {
+        (options as StandardJavadocDocletOptions).apply {
+            encoding = "UTF-8"
+            tags(
+                "apiNote:a:API Note:",
+                "implSpec:a:Implementation Requirements:",
+                "implNote:a:Implementation Note:"
+            )
         }
     }
 
