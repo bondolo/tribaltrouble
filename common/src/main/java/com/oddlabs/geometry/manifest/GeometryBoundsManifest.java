@@ -1,5 +1,6 @@
-package com.oddlabs.geometry;
+package com.oddlabs.geometry.manifest;
 
+import com.oddlabs.geometry.AnimationInfo;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.Collections;
 import java.util.List;

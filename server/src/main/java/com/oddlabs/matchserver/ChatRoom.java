@@ -2,8 +2,8 @@ package com.oddlabs.matchserver;
 
 import com.oddlabs.matchmaking.ChatRoomUser;
 import com.oddlabs.matchmaking.MatchmakingConstants;
-import com.oddlabs.matchmaking.MatchmakingResponse;
 import com.oddlabs.matchmaking.Profile;
+import com.oddlabs.matchmaking.wire.MatchmakingResponse;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;

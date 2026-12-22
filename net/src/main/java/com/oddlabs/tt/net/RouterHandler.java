@@ -1,6 +1,6 @@
 package com.oddlabs.tt.net;
 
-import com.oddlabs.router.RouterEvent;
+import com.oddlabs.router.wire.RouterEvent;
 
 /// Callback interface for receiving framed [RouterEvent] notifications and transport errors from [RouterClient].
 interface RouterHandler {

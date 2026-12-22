@@ -1,4 +1,4 @@
-package com.oddlabs.router;
+package com.oddlabs.router.wire;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -6,14 +6,18 @@ import com.oddlabs.net.MessageCodecContractTest;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
 import com.oddlabs.net.WireFormat;
+import com.oddlabs.router.SessionID;
+import com.oddlabs.router.SessionInfo;
 import com.oddlabs.util.ByteBufferOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 final class RouterCodecTest {
   private static final SerdeMessageCodec<RouterPacket> PACKET_CODEC = new SerdeMessageCodec<>(RouterPacket.class);
   private static final SerdeMessageCodec<RouterEvent> EVENT_CODEC = new SerdeMessageCodec<>(RouterEvent.class);

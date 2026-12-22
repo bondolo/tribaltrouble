@@ -1,12 +1,14 @@
-package com.oddlabs.router;
+package com.oddlabs.router.wire;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.oddlabs.net.SerdePayload;
+import com.oddlabs.router.SessionID;
+import com.oddlabs.router.SessionInfo;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.Objects;
 
-/// Sealed hierarchy of frames sent from a game client to the lockstep [Router].
+/// Sealed hierarchy of frames sent from a game client to the lockstep [com.oddlabs.router.Router].
 @Serdeable
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 public sealed interface RouterPacket

@@ -8,6 +8,8 @@ import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SocketConnectionListener;
 import com.oddlabs.net.TimeManager;
 import com.oddlabs.net.TlsConfig;
+import com.oddlabs.router.wire.RouterEvent;
+import com.oddlabs.router.wire.RouterPacket;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;

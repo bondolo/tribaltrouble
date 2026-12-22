@@ -1,10 +1,10 @@
 package com.oddlabs.converter;
 
 import com.oddlabs.geometry.AnimationInfo;
-import com.oddlabs.geometry.GeometryBoundsCodec;
-import com.oddlabs.geometry.GeometryBoundsManifest;
 import com.oddlabs.geometry.SkeletonData;
 import com.oddlabs.geometry.SpriteInfo;
+import com.oddlabs.geometry.manifest.GeometryBoundsCodec;
+import com.oddlabs.geometry.manifest.GeometryBoundsManifest;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.ObjectOutputStream;

@@ -24,6 +24,10 @@ dependencies {
     testFixturesCompileOnly(libs.jspecify)
 }
 
+tasks.named<JavaCompile>("compileJava") {
+    options.compilerArgs.add("-Xlint:-module")
+}
+
 tasks.named<JavaCompile>("compileTestJava") {
     options.compilerArgs.addAll(listOf("--add-modules", "java.desktop"))
 }

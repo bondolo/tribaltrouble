@@ -1,7 +1,11 @@
-package com.oddlabs.matchmaking;
+package com.oddlabs.matchmaking.wire;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.oddlabs.matchmaking.GameSession;
+import com.oddlabs.matchmaking.Login;
+import com.oddlabs.matchmaking.LoginDetails;
+import com.oddlabs.matchmaking.MatchmakingListType;
 import com.oddlabs.net.HostSequenceID;
 import com.oddlabs.net.SerdePayload;
 import io.micronaut.serde.annotation.Serdeable;

@@ -8,9 +8,9 @@ import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.MatchmakingConstants;
 import com.oddlabs.matchmaking.MatchmakingError;
 import com.oddlabs.matchmaking.MatchmakingListType;
-import com.oddlabs.matchmaking.MatchmakingRequest;
-import com.oddlabs.matchmaking.MatchmakingResponse;
 import com.oddlabs.matchmaking.Profile;
+import com.oddlabs.matchmaking.wire.MatchmakingRequest;
+import com.oddlabs.matchmaking.wire.MatchmakingResponse;
 import com.oddlabs.net.FramedConnection;
 import com.oddlabs.net.HostSequenceID;
 import com.oddlabs.net.MessageChannel;
@@ -37,8 +37,7 @@ import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
 /// Client endpoint for interacting with the matchmaking and chat server.
-public final class MatchmakingClient
-    implements MessageChannelHandler<MatchmakingRequest, MatchmakingResponse>, AutoCloseable {
+public final class MatchmakingClient implements AutoCloseable {
   private static final ResourceBundle bundle = ResourceBundle.getBundle(MatchmakingClient.class.getName());
 
   private static String i18n(String key, Object... args) {
@@ -74,6 +73,7 @@ public final class MatchmakingClient
   private @Nullable MatchmakingUiListener ui_listener;
   private boolean waitingForGameWonAck;
   private int current_seq_id = 1;
+  private final ChannelHandler channelHandler = new ChannelHandler();
   private @Nullable MessageChannel<MatchmakingRequest, MatchmakingResponse> channel;
   private @Nullable TunnelledConnectionListener tunnelled_listener;
   private @Nullable Integer host_id;
@@ -265,7 +265,7 @@ public final class MatchmakingClient
     this.login = login;
     this.login_details = login_details;
     state = State.AWAITING_OK;
-    channel = new FramedConnection<>(network, matchmaking_address, REQUEST_CODEC, RESPONSE_CODEC, this);
+    channel = new FramedConnection<>(network, matchmaking_address, REQUEST_CODEC, RESPONSE_CODEC, channelHandler);
   }
 
   public @Nullable Integer getHostId() {
@@ -331,8 +331,7 @@ public final class MatchmakingClient
     return tunnels.get(from);
   }
 
-  @Override
-  public void connected(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
+  private void connected(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
     int revision = AppConfig.REVISION;
     if (login != null && login_details != null) {
       channel.send(new MatchmakingRequest.CreateUser(login, login_details, revision));
@@ -343,8 +342,7 @@ public final class MatchmakingClient
     }
   }
 
-  @Override
-  public void handle(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel, MatchmakingResponse response) {
+  void handle(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel, MatchmakingResponse response) {
     switch (response) {
       case MatchmakingResponse.LoginOk loginOk -> {
         if (state == State.AWAITING_OK) {
@@ -501,20 +499,40 @@ public final class MatchmakingClient
     }
   }
 
-  @Override
-  public void error(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel, IOException e) {
+  void error(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel, IOException e) {
     if (isStaleChannel(channel)) {
       return;
     }
     handleDisconnect();
   }
 
-  @Override
-  public void closed(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
+  void closed(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
     if (isStaleChannel(channel)) {
       return;
     }
     handleDisconnect();
+  }
+
+  private final class ChannelHandler implements MessageChannelHandler<MatchmakingRequest, MatchmakingResponse> {
+    @Override
+    public void connected(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
+      MatchmakingClient.this.connected(channel);
+    }
+
+    @Override
+    public void handle(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel, MatchmakingResponse response) {
+      MatchmakingClient.this.handle(channel, response);
+    }
+
+    @Override
+    public void error(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel, IOException e) {
+      MatchmakingClient.this.error(channel, e);
+    }
+
+    @Override
+    public void closed(MessageChannel<MatchmakingRequest, MatchmakingResponse> channel) {
+      MatchmakingClient.this.closed(channel);
+    }
   }
 
   private boolean isStaleChannel(MessageChannel<MatchmakingRequest, MatchmakingResponse> callbackChannel) {

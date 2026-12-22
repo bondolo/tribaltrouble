@@ -1,4 +1,4 @@
-package com.oddlabs.geometry;
+package com.oddlabs.geometry.manifest;
 
 import com.oddlabs.util.SerdeMappers;
 import io.micronaut.serde.ObjectMapper;
@@ -43,7 +43,7 @@ public final class GeometryBoundsCodec {
   }
 
   /// Validates structural and numerical invariants of `manifest`.
-  public static void validate(GeometryBoundsManifest manifest, String sourceName) throws IOException {
+  static void validate(GeometryBoundsManifest manifest, String sourceName) throws IOException {
     if (manifest.version() != GeometryBoundsManifest.FORMAT_VERSION) {
       throw new IOException(
           "Unsupported geometry bounds manifest version "

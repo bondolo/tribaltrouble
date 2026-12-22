@@ -1,8 +1,8 @@
 package com.oddlabs.tt.base.geom;
 
 import com.oddlabs.geometry.AnimationInfo;
-import com.oddlabs.geometry.GeometryBoundsCodec;
-import com.oddlabs.geometry.GeometryBoundsManifest;
+import com.oddlabs.geometry.manifest.GeometryBoundsCodec;
+import com.oddlabs.geometry.manifest.GeometryBoundsManifest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
@@ -34,7 +34,7 @@ public final class GeometryBounds {
     this.models = Collections.unmodifiableMap(new TreeMap<>(models));
   }
 
-  /// Loads a fresh bounds registry from the bundled classpath resource at {@link GeometryBoundsManifest#RESOURCE_PATH}.
+  /// Loads a fresh bounds registry from the bundled classpath resource at `/data/geometry-bounds.json`.
   public static GeometryBounds load() throws IOException {
     return loadFromResource(GeometryBoundsManifest.RESOURCE_PATH);
   }

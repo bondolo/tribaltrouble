@@ -1,6 +1,7 @@
 package com.oddlabs.router;
 
 import com.oddlabs.net.EncodedMessage;
+import com.oddlabs.router.wire.RouterEvent;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;

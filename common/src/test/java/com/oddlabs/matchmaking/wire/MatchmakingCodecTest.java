@@ -1,9 +1,20 @@
-package com.oddlabs.matchmaking;
+package com.oddlabs.matchmaking.wire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.matchmaking.ChatRoomEntry;
+import com.oddlabs.matchmaking.ChatRoomUser;
+import com.oddlabs.matchmaking.GameHost;
+import com.oddlabs.matchmaking.GameSession;
+import com.oddlabs.matchmaking.Login;
+import com.oddlabs.matchmaking.LoginDetails;
+import com.oddlabs.matchmaking.MatchmakingError;
+import com.oddlabs.matchmaking.MatchmakingListType;
+import com.oddlabs.matchmaking.Participant;
+import com.oddlabs.matchmaking.Profile;
+import com.oddlabs.matchmaking.RankingEntry;
 import com.oddlabs.net.HostSequenceID;
 import com.oddlabs.net.MessageCodecContractTest;
 import com.oddlabs.net.SerdeMessageCodec;
@@ -16,9 +27,11 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 final class MatchmakingCodecTest {
   private static final SerdeMessageCodec<MatchmakingRequest> REQUEST_CODEC =
       new SerdeMessageCodec<>(MatchmakingRequest.class);

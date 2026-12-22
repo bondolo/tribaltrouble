@@ -4,10 +4,10 @@ import com.oddlabs.net.NetworkSelector;
 import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
 import com.oddlabs.router.Router;
-import com.oddlabs.router.RouterEvent;
-import com.oddlabs.router.RouterPacket;
 import com.oddlabs.router.SessionID;
 import com.oddlabs.router.SessionInfo;
+import com.oddlabs.router.wire.RouterEvent;
+import com.oddlabs.router.wire.RouterPacket;
 import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.animation.SimulationClock;
@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Manages networking connections, peers, message routing, and synchronization between players in a multiplayer
 /// session.
-public final class PeerHub implements Animated, RouterHandler, ChatSender {
+public final class PeerHub implements Animated, ChatSender {
   private static final Logger logger = Logger.getLogger(PeerHub.class.getName());
   private static final String ROUTER_ADDRESS = "127.0.0.1";
   private static final SerdeMessageCodec<PlayerCommand> COMMAND_CODEC = new SerdeMessageCodec<>(PlayerCommand.class);
@@ -135,10 +135,11 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     Set<Player> nonhumanPlayers = new HashSet<>();
     List<Player> players = local_player.getWorld().getPlayers();
     int local_peer_index = -1;
+    RouterHandler routerHandler = new HubRouterHandler();
     if (router_port > 0) {
       this.router = null;
       String host = router_address != null ? router_address : ROUTER_ADDRESS;
-      this.router_client = new RouterClient(network, host, router_port, this);
+      this.router_client = new RouterClient(network, host, router_port, routerHandler);
     } else if (!is_multiplayer) {
       this.router =
           new Router(
@@ -149,10 +150,10 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
               (IOException e) -> {
                 throw new IllegalStateException("Local router failed", e);
               });
-      this.router_client = new RouterClient(network, this, router.getPort());
+      this.router_client = new RouterClient(network, routerHandler, router.getPort());
     } else {
       this.router = null;
-      this.router_client = new RouterClient(network, ROUTER_ADDRESS, this);
+      this.router_client = new RouterClient(network, ROUTER_ADDRESS, routerHandler);
     }
     for (short i = 0; i < players.size(); i++) {
       Player player = players.get(i);
@@ -192,8 +193,7 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     }
   }
 
-  @Override
-  public void handleRouterEvent(RouterEvent event) {
+  private void handleRouterEvent(RouterEvent event) {
     switch (event) {
       case RouterEvent.Start() -> start();
       case RouterEvent.Heartbeat(int millis) -> heartbeat(millis);
@@ -209,18 +209,33 @@ public final class PeerHub implements Animated, RouterHandler, ChatSender {
     }
   }
 
-  @Override
-  public void routerFailed(Exception e) {
+  private void routerFailed(Exception e) {
     logger.log(Level.WARNING, "Router failed with exception", e);
     closeNetwork();
     stall_handler.peerhubFailed();
   }
 
-  @Override
-  public void routerClosed() {
+  private void routerClosed() {
     logger.info("Router closed the connection");
     closeNetwork();
     stall_handler.peerhubFailed();
+  }
+
+  private final class HubRouterHandler implements RouterHandler {
+    @Override
+    public void handleRouterEvent(RouterEvent event) {
+      PeerHub.this.handleRouterEvent(event);
+    }
+
+    @Override
+    public void routerFailed(Exception e) {
+      PeerHub.this.routerFailed(e);
+    }
+
+    @Override
+    public void routerClosed() {
+      PeerHub.this.routerClosed();
+    }
   }
 
   private void heartbeat(int millis) {

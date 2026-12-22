@@ -4,6 +4,8 @@ import com.oddlabs.net.EncodedMessage;
 import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.MessageChannelHandler;
 import com.oddlabs.net.SerdePayload;
+import com.oddlabs.router.wire.RouterEvent;
+import com.oddlabs.router.wire.RouterPacket;
 import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;

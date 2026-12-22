@@ -1,8 +1,8 @@
 package com.oddlabs.matchserver;
 
 import com.oddlabs.matchmaking.MatchmakingConstants;
-import com.oddlabs.matchmaking.MatchmakingRequest;
-import com.oddlabs.matchmaking.MatchmakingResponse;
+import com.oddlabs.matchmaking.wire.MatchmakingRequest;
+import com.oddlabs.matchmaking.wire.MatchmakingResponse;
 import com.oddlabs.net.ConnectionListenerInterface;
 import com.oddlabs.net.MessageChannel;
 import com.oddlabs.net.NetworkSelector;

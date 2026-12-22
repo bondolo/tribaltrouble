@@ -3,7 +3,7 @@ package com.oddlabs.matchserver;
 import com.oddlabs.matchmaking.Login;
 import com.oddlabs.matchmaking.LoginDetails;
 import com.oddlabs.matchmaking.MatchmakingError;
-import com.oddlabs.matchmaking.MatchmakingRequest;
+import com.oddlabs.matchmaking.wire.MatchmakingRequest;
 import com.oddlabs.util.PasswordHashOverloadedException;
 import java.sql.SQLException;
 import org.jspecify.annotations.Nullable;

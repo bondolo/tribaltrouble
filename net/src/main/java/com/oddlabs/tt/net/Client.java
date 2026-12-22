@@ -23,7 +23,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Network client endpoint managing connection negotiation and game startup.
-public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEvent> {
+public final class Client {
   private enum State {
     CONNECTING,
     NEGOTIATING,
@@ -91,15 +91,16 @@ public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEv
     for (int i = 0; i < unit_infos.length; i++) {
       unit_infos[i] = new UnitInfo(false, false, 0, false, config.initialUnitCount(), 0, 0, 0);
     }
+    ChannelHandler handler = new ChannelHandler();
     this.connection =
         config.hostId() != -1
-            ? new TunnelledConnection<>(matchmaking_client, config.hostId(), COMMAND_CODEC, EVENT_CODEC, this)
+            ? new TunnelledConnection<>(matchmaking_client, config.hostId(), COMMAND_CODEC, EVENT_CODEC, handler)
             : new FramedConnection<>(
                 network,
                 new InetSocketAddress(Utils.getLoopbackAddress(), config.port()),
                 COMMAND_CODEC,
                 EVENT_CODEC,
-                this,
+                handler,
                 null);
   }
 
@@ -193,8 +194,7 @@ public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEv
     }
   }
 
-  @Override
-  public void handle(MessageChannel<LobbyCommand, LobbyEvent> channel, LobbyEvent event) {
+  private void handleEvent(LobbyEvent event) {
     switch (event) {
       case LobbyEvent.SetWorldConfigAndPlayerSlot config ->
           setWorldConfigAndPlayerSlot(config.game(), config.islandConfig(), config.playerSlot());
@@ -204,11 +204,22 @@ public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEv
     }
   }
 
-  @Override
-  public void error(MessageChannel<LobbyCommand, LobbyEvent> conn, IOException e) {
+  private void handleError() {
     if (configuration_listener != null) {
       configuration_listener.connectionLost();
     }
     close();
+  }
+
+  private final class ChannelHandler implements MessageChannelHandler<LobbyCommand, LobbyEvent> {
+    @Override
+    public void handle(MessageChannel<LobbyCommand, LobbyEvent> channel, LobbyEvent event) {
+      handleEvent(event);
+    }
+
+    @Override
+    public void error(MessageChannel<LobbyCommand, LobbyEvent> conn, IOException e) {
+      handleError();
+    }
   }
 }

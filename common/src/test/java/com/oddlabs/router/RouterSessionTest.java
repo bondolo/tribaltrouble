@@ -15,6 +15,8 @@ import com.oddlabs.net.SerdeMessageCodec;
 import com.oddlabs.net.SerdePayload;
 import com.oddlabs.net.TlsConfig;
 import com.oddlabs.net.WireFormat;
+import com.oddlabs.router.wire.RouterEvent;
+import com.oddlabs.router.wire.RouterPacket;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
