@@ -1,7 +1,6 @@
 package com.oddlabs.tt.base.global;
 
 import static com.oddlabs.tt.base.global.SettingsHelper.getBoolean;
-import static com.oddlabs.tt.base.global.SettingsHelper.getInt;
 import static com.oddlabs.tt.base.global.SettingsHelper.getPath;
 import static com.oddlabs.tt.base.global.SettingsHelper.setProperty;
 
@@ -29,8 +28,6 @@ public final class Settings implements PropertiesSerializer, SettingsRegistry {
   private final @Nullable Path game_dir;
 
   private Path last_event_log_dir = Path.of("");
-  // FIXME: Replace with build version metadata
-  private int last_revision = -1;
 
   // If true then the previous run crashed and we should restore "safe" defaults
   private boolean crashed = false;
@@ -41,14 +38,6 @@ public final class Settings implements PropertiesSerializer, SettingsRegistry {
 
   public void setLastEventLogDir(Path last_event_log_dir) {
     this.last_event_log_dir = last_event_log_dir;
-  }
-
-  public int getLastRevision() {
-    return last_revision;
-  }
-
-  public void setLastRevision(int last_revision) {
-    this.last_revision = last_revision;
   }
 
   public boolean isCrashed() {
@@ -165,7 +154,6 @@ public final class Settings implements PropertiesSerializer, SettingsRegistry {
     Settings defaults = new Settings();
 
     setProperty(props, "last_event_log_dir", last_event_log_dir, defaults.last_event_log_dir);
-    setProperty(props, "last_revision", last_revision, defaults.last_revision);
     setProperty(props, "crashed", crashed, defaults.crashed);
     setProperty(props, "has_native_campaign", has_native_campaign, defaults.has_native_campaign);
 
@@ -180,7 +168,6 @@ public final class Settings implements PropertiesSerializer, SettingsRegistry {
     loadedProperties.putAll(props);
 
     last_event_log_dir = getPath(props, "last_event_log_dir", last_event_log_dir);
-    last_revision = getInt(props, "last_revision", last_revision);
     crashed = getBoolean(props, "crashed", crashed);
     has_native_campaign = getBoolean(props, "has_native_campaign", has_native_campaign);
 

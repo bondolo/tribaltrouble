@@ -3,6 +3,7 @@ package com.oddlabs.tt.client.settings;
 import static com.oddlabs.tt.gui.Placement.BOTTOM_LEFT;
 import static com.oddlabs.tt.gui.Placement.LEFT_MID;
 
+import com.oddlabs.tt.base.global.BuildInfo;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.util.Utils;
 import com.oddlabs.tt.client.Peer;
@@ -56,7 +57,7 @@ public abstract class AbstractOptionsMenu extends Form {
 
     HorizButton button_about = new HorizButton(gui_root, i18n("about"), BUTTON_WIDTH);
     button_about.addMouseClickListener((_, _, _, _) ->
-        gui_root.addModalForm(new CreditsForm(gui_root, gui_root.getGUI().getSettings().getLastRevision())));
+        gui_root.addModalForm(new CreditsForm(gui_root, BuildInfo.displayVersion())));
     addChild(button_about);
 
     // Place objects

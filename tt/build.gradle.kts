@@ -55,25 +55,3 @@ dependencies {
     implementation(project(":content"))
     implementation(project(":assets"))
 }
-
-val revision = tasks.register("revision") {
-    val output = layout.buildDirectory.file("revision_number")
-    outputs.file(output)
-    outputs.upToDateWhen { false }
-    doLast {
-        output.get().asFile.apply {
-            parentFile.mkdirs()
-            writeText("gradle-build")
-        }
-    }
-}
-
-tasks.processResources {
-    inputs.files(revision)
-}
-
-tasks.run.configure {
-    classpath = files(layout.buildDirectory) + sourceSets.main.get().runtimeClasspath
-//    environment("ALSOFT_LOGLEVEL", "3")
-//    environment("ALSOFT_LOGFILE", "openal.log")
-}

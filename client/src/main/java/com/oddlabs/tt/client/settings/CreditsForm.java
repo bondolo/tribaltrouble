@@ -22,7 +22,7 @@ public final class CreditsForm extends Form {
     return Utils.getBundleString(bundle, key, args);
   }
 
-  public CreditsForm(GUIRoot guiRoot, int last_revision) {
+  public CreditsForm(GUIRoot guiRoot, String version) {
     super(guiRoot, "");
     Label head_label = new Label(i18n("about"), skin.getHeadlineFont());
     addChild(head_label);
@@ -31,7 +31,7 @@ public final class CreditsForm extends Form {
     PanelGroup panel_group =
         new PanelGroup(
             guiRoot,
-            createAboutPanel(guiRoot, bundle, last_revision),
+            createAboutPanel(guiRoot, bundle, version),
             createCreditsPanel(guiRoot, bundle),
             createThanksPanel(guiRoot, bundle));
     addChild(panel_group);
@@ -45,11 +45,11 @@ public final class CreditsForm extends Form {
     centerPos();
   }
 
-  private static Panel createAboutPanel(GUIRoot guiRoot, ResourceBundle bundle, int last_revision) {
+  private static Panel createAboutPanel(GUIRoot guiRoot, ResourceBundle bundle, String version) {
     Panel about = new Panel(guiRoot, i18n("about"));
     TextBox about_box = new TextBox(guiRoot, 400, 300, guiRoot.getSkin().getEditFont(), 100000);
     about.addChild(about_box);
-    String about_text = i18n("about_text", Integer.toString(last_revision));
+    String about_text = i18n("about_text", version);
     about_box.append(about_text);
 
     about_box.place();

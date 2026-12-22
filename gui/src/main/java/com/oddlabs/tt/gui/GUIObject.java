@@ -726,11 +726,9 @@ public abstract class GUIObject extends Renderable<GUIObject> implements ToolTip
     listeners.add(listener);
   }
 
-  /**
-   * Registers a listener for mouse button press, release, and hold events.
-   *
-   * @apiNote Your listener will also receive {@link MouseClickListener#mouseClicked} events
-   */
+  /// Registers a listener for mouse button press, release, and hold events.
+  ///
+  /// @apiNote Your listener will also receive [MouseClickListener#mouseClicked] events.
   public final void addMouseButtonListener(MouseButtonListener listener) {
     listeners.add(listener);
   }

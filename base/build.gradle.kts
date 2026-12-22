@@ -12,3 +12,31 @@ dependencies {
         capabilities { requireCapability("com.oddlabs.tribaltrouble:assets-data") }
     }
 }
+
+val buildVersion = project.version.toString()
+val gitExec = providers.exec {
+    commandLine("git", "rev-parse", "--short", "HEAD")
+    isIgnoreExitValue = true
+}
+val gitCommit = gitExec.result.zip(gitExec.standardOutput.asText) { res, out ->
+    if (res.exitValue == 0) out.trim() else ""
+}.orElse("")
+
+val generateBuildInfo by tasks.registering {
+    val outputDir = layout.buildDirectory.dir("generated/resources/buildInfo")
+    inputs.property("version", buildVersion)
+    inputs.property("commit", gitCommit)
+    outputs.dir(outputDir)
+    doLast {
+        val propsFile = outputDir.get().file("com/oddlabs/tt/base/global/build-info.properties").asFile
+        propsFile.parentFile.mkdirs()
+        propsFile.writeText(
+            "version=$buildVersion\ncommit=${gitCommit.get()}\n",
+            Charsets.UTF_8
+        )
+    }
+}
+
+sourceSets.main {
+    resources.srcDir(generateBuildInfo)
+}

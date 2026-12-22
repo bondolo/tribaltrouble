@@ -14,10 +14,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.NoSuchElementException;
 import java.util.Properties;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /// Tests for {@link Settings} persistence, tripwire behavior, and serializer delegation.
+@NullMarked
 final class SettingsTest {
 
   public static final class TestSerializer implements PropertiesSerializer {
@@ -121,16 +123,13 @@ final class SettingsTest {
   void testEncapsulatedFieldsAccessorsAndPersistence() {
     Settings settings = new Settings();
     assertEquals(java.nio.file.Path.of(""), settings.getLastEventLogDir());
-    assertEquals(-1, settings.getLastRevision());
     org.junit.jupiter.api.Assertions.assertFalse(settings.isCrashed());
 
     java.nio.file.Path testPath = java.nio.file.Path.of("/tmp/test_logs");
     settings.setLastEventLogDir(testPath);
-    settings.setLastRevision(1234);
     settings.setCrashed(true);
 
     assertEquals(testPath, settings.getLastEventLogDir());
-    assertEquals(1234, settings.getLastRevision());
     assertTrue(settings.isCrashed());
 
     Properties props = new Properties();
@@ -140,7 +139,6 @@ final class SettingsTest {
     loaded.loadFromProperties(props);
 
     assertEquals(testPath, loaded.getLastEventLogDir());
-    assertEquals(1234, loaded.getLastRevision());
     assertTrue(loaded.isCrashed());
   }
 
