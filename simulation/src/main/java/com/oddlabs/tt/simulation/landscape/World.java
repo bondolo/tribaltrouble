@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.landscape;
 
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.animation.SimulationClock;
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.base.model.Terrain;
@@ -56,8 +57,8 @@ public final class World implements SimulationClock {
     return terrain;
   }
 
-  public SimulationData getSimulationData() {
-    return simulationData;
+  public List<FixedBounds> getSupplyBounds(SupplyType type) {
+    return simulationData.supplyBounds(type);
   }
 
   public GeometryBounds getGeometryBounds() {

@@ -22,6 +22,7 @@ import com.oddlabs.tt.engine.util.GLUtils;
 import com.oddlabs.tt.gui.GUI;
 import com.oddlabs.tt.gui.LocaleSettings;
 import com.oddlabs.tt.net.Network;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.window.DisplayMode;
@@ -111,6 +112,10 @@ public final class Peer implements AutoCloseable, DisplayModeController {
 
   public SimulationRules getRules() {
     return simulationData.rules();
+  }
+
+  public BuildingFootprints getBuildingFootprints() {
+    return simulationData.buildingFootprints();
   }
 
   public void shutdown() {

@@ -52,7 +52,7 @@ public final class LegacyValidationMatchRunner {
     if (shouldCancel.getAsBoolean()) {
       return Optional.empty();
     }
-    BuildingFootprints footprints = simulationData.tribeData().buildingFootprints();
+    BuildingFootprints footprints = simulationData.buildingFootprints();
     IslandGenerator generator = new IslandGenerator(config.islandConfig(), footprints);
     Landscape landscape = generator.generate(config.players().size(), config.worldParameters().initialUnitCount(), 0f);
 

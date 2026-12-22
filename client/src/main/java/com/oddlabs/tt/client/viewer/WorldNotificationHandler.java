@@ -150,7 +150,7 @@ final class WorldNotificationHandler implements NotificationListener {
   @Override
   public void onUnitDeath(Unit unit) {
     UnitType unitType = unit.getTemplate().getUnitType();
-    Tribe tribe = unit.getOwner().getTribeInfo().getTribe();
+    Tribe tribe = unit.getTribe();
     AudioFile deathSound =
         switch (unitType) {
           case PEON -> AudioRegistry.SFX_DEATH_PEON;
@@ -179,7 +179,7 @@ final class WorldNotificationHandler implements NotificationListener {
     AudioFile sound;
     if (unitType == UnitType.CHIEFTAIN) {
       AudioFile[] hits =
-          switch (target.getOwner().getTribeInfo().getTribe()) {
+          switch (target.getTribe()) {
             case NATIVES -> AudioRegistry.SFX_NATIVE_CHIEFTAIN_HITS;
             case VIKINGS -> AudioRegistry.SFX_VIKING_CHIEFTAIN_HITS;
           };

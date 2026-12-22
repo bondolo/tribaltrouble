@@ -186,7 +186,7 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
           context,
           camera_state,
           selected_building.getRallyPoint(),
-          assets.getRallyPoint(selected_building.getOwner().getTribeInfo().getTribe()),
+          assets.getRallyPoint(selected_building.getTribe()),
           playerColors.getColor(selected_building.getOwner()));
   }
 

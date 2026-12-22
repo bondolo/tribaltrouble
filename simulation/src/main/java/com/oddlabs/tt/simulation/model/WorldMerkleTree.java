@@ -437,7 +437,7 @@ public record WorldMerkleTree(long rootHash, int tick, SubsystemsNode subsystems
 
   private static PlayerHeaderNode capturePlayerHeader(Player player, int playerIndex, Murmur3Hasher hasher) {
     int team = player.getPlayerInfo().team();
-    Tribe tribe = player.getPlayerInfo().tribe();
+    Tribe tribe = player.getTribe();
     boolean alive = player.isAlive();
     int unitCount = player.getUnitCountContainer().getNumSupplies();
     int buildingCount = player.getBuildingCountContainer().getNumSupplies();

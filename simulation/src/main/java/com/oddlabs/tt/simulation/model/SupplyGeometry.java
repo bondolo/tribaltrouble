@@ -19,16 +19,13 @@ final class SupplyGeometry {
     this.chickenBounds = geometry.bounds("misc/chicken");
   }
 
-  List<FixedBounds> rockBounds() {
-    return rockBounds;
-  }
-
-  List<FixedBounds> ironBounds() {
-    return ironBounds;
-  }
-
-  List<FixedBounds> chickenBounds() {
-    return chickenBounds;
+  List<FixedBounds> boundsFor(SupplyType type) {
+    return switch (type) {
+      case ROCK -> rockBounds;
+      case IRON -> ironBounds;
+      case RUBBER -> chickenBounds;
+      case WOOD -> throw new IllegalArgumentException("Wood supplies do not use SupplyGeometry: " + type);
+    };
   }
 
   private static List<FixedBounds> loadRockBounds(GeometryBounds geometry) {

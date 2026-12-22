@@ -356,7 +356,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
   }
 
   void visitSelectable(Selectable<?> selectable) {
-    Player owner = selectable.getOwnerNoCheck();
+    Player owner = selectable.getOwner();
     boolean isMapPoint =
         camera != null
             && camera.inNoDetailMode()
@@ -620,7 +620,7 @@ public final class RenderState implements SceneContext, AutoCloseable {
         @Override
         public SpriteKey getSpriteKey(ElementSceneContext<ThrowingWeapon> render_state) {
           ThrowingWeapon model = render_state.getModel();
-          Tribe tribe = model.getSrc().getOwner().getTribeInfo().getTribe();
+          Tribe tribe = model.getSrc().getTribe();
           return assets.getWeaponSprite(tribe, model.getWeaponTier());
         }
 

@@ -46,15 +46,7 @@ public final class RubberSupply extends SupplyModel implements Animated, Movable
 
   public RubberSupply(
       World world, int grid_x, int grid_y, float x, float y, RubberGroup group, float spawn_x, float spawn_y) {
-    super(
-        world,
-        grid_x,
-        grid_y,
-        x,
-        y,
-        world.getRules().supplies().initialCount(SupplyType.RUBBER),
-        false,
-        world.getSimulationData().supplyGeometry().chickenBounds());
+    super(world, SupplyType.RUBBER, grid_x, grid_y, x, y, false);
     this.path_tracker = new PathTracker(world.getUnitGrid(), this);
     this.group = group;
     this.rubberRules = world.getRules().rubber();
@@ -210,11 +202,6 @@ public final class RubberSupply extends SupplyModel implements Animated, Movable
       group.remove(this);
     }
     return super.hit();
-  }
-
-  @Override
-  public SupplyType getSupplyType() {
-    return SupplyType.RUBBER;
   }
 
   @Override

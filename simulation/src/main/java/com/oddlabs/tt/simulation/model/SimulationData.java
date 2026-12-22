@@ -1,10 +1,13 @@
 package com.oddlabs.tt.simulation.model;
 
+import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.model.manifest.RulesManifest;
 import com.oddlabs.tt.simulation.model.manifest.TribesManifest;
 import java.io.IOException;
+import java.util.List;
 
 /// Immutable bundle of static simulation data loaded once at an application or test composition root.
 public final class SimulationData {
@@ -50,8 +53,16 @@ public final class SimulationData {
     return tribeData;
   }
 
+  public BuildingFootprints buildingFootprints() {
+    return tribeData.buildingFootprints();
+  }
+
   public SimulationRules rules() {
     return rules;
+  }
+
+  public List<FixedBounds> supplyBounds(SupplyType type) {
+    return supplyGeometry.boundsFor(type);
   }
 
   SupplyGeometry supplyGeometry() {

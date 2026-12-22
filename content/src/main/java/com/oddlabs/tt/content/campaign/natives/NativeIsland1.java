@@ -133,7 +133,7 @@ final class NativeIsland1 extends Island {
     final int captive_start_y = 96 * 2;
     var peonTemplate = local_player.getTribeInfo().getUnitTemplate(UnitType.PEON);
     var captiveBounds = peonTemplate.getBounds();
-    var captiveRace = local_player.getTribeInfo().getTribe();
+    var captiveRace = local_player.getTribe();
     var captiveType = peonTemplate.getUnitType();
 
     final float offset = HeightMap.METERS_PER_UNIT_GRID / 2f;

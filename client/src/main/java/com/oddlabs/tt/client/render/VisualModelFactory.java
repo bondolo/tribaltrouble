@@ -71,7 +71,7 @@ final class VisualModelFactory {
   }
 
   private UnitVisualModel createUnitVisualModel(Unit unit) {
-    Tribe tribe = unit.getOwnerNoCheck().getTribeInfo().getTribe();
+    Tribe tribe = unit.getTribe();
     Map<SupplyType, SpriteKey> carriedSupplies = unit.hasAbility(BUILD) ? assets.getCarriedSupplySprites(tribe) : null;
     SpriteKey weaponSprite = resolveWeaponSprite(unit, tribe);
     return new UnitVisualModel(unit, carriedSupplies, weaponSprite, assets.getStarTextures());

@@ -131,7 +131,7 @@ public final class EntityVisualMetrics {
   }
 
   public static BuildingMetrics building(Building building) {
-    return building(building.getOwnerNoCheck().getTribeInfo().getTribe(), building.getTemplate().getBuildingType());
+    return building(building.getTribe(), building.getTemplate().getBuildingType());
   }
 
   public static UnitMetrics unit(Tribe tribe, UnitType type) {
@@ -143,7 +143,7 @@ public final class EntityVisualMetrics {
   }
 
   public static UnitMetrics unit(Unit unit) {
-    return unit(unit.getOwnerNoCheck().getTribeInfo().getTribe(), unit.getTemplate().getUnitType());
+    return unit(unit.getTribe(), unit.getTemplate().getUnitType());
   }
 
   public static TreeMetrics tree(AbstractTreeGroup.TreeType type) {

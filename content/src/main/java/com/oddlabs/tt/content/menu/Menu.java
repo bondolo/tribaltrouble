@@ -318,7 +318,7 @@ public abstract class Menu extends CameraDelegate<Camera> {
             MENU_ISLAND_VEGETATION,
             MENU_ISLAND_RESOURCES,
             MENU_ISLAND_SEED);
-    BuildingFootprints footprints = peer.getSimulationData().tribeData().buildingFootprints();
+    BuildingFootprints footprints = peer.getBuildingFootprints();
     final WorldGenerator generator = new IslandGenerator(islandConfig, footprints);
     ProgressForm.Mode mode = first_progress ? ProgressForm.Mode.STARTUP : ProgressForm.Mode.MENU_RETURN;
     return ProgressForm.setProgressForm(

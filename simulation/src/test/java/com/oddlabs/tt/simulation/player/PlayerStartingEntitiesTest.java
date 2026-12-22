@@ -19,11 +19,13 @@ import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /// Unit tests verifying player starting entity initialization and base placement.
-class PlayerStartingEntitiesTest {
+@NullMarked
+final class PlayerStartingEntitiesTest {
 
   private World world;
   private Player player;
@@ -47,6 +49,10 @@ class PlayerStartingEntitiesTest {
     assertEquals(1, buildings.stream().filter(b -> b.getTemplate().getBuildingType() == BuildingType.TOWER).count());
 
     assertTrue(player.getChieftain().isPresent(), "Chieftain should be spawned and active");
+    assertEquals(player.getPlayerInfo().tribe(), player.getTribe());
+    assertEquals(player.getTribe(), player.getTribeInfo().getTribe());
+    assertEquals(player.getTribe(), buildings.getFirst().getTribe());
+    assertEquals(player.getTribe(), player.getChieftain().orElseThrow().getTribe());
 
     List<Selectable<?>> units = player.getUnits().getSet().stream().toList();
     assertEquals(

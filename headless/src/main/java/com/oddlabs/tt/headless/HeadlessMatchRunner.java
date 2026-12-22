@@ -53,7 +53,7 @@ public final class HeadlessMatchRunner {
       unitInfos.add(playerConfig.unitInfo());
     }
 
-    BuildingFootprints footprints = simulationData.tribeData().buildingFootprints();
+    BuildingFootprints footprints = simulationData.buildingFootprints();
     IslandGenerator generator = new IslandGenerator(config.islandConfig(), footprints);
     Landscape landscape = generator.generate(numPlayers, config.worldParameters().initialUnitCount(), 0.0f);
 

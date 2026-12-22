@@ -95,10 +95,7 @@ public final class WorldStarter implements LoadCallback<GUIRoot, Screen> {
           Integer slotHostId = playerSlots.get(i).getHostId();
           int hostId = slotHostId != null ? slotHostId : -1;
           return new Participant(
-              hostId,
-              player.getPlayerInfo().name(),
-              player.getPlayerInfo().team(),
-              player.getPlayerInfo().tribe().ordinal());
+              hostId, player.getPlayerInfo().name(), player.getPlayerInfo().team(), player.getTribe().ordinal());
         })
         .toList();
   }

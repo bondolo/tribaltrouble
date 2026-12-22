@@ -34,9 +34,10 @@ final class SupplyGeometryTest {
   @Test
   void supplyBoundsHaveExpectedCountsAndDimensions() throws IOException {
     SupplyGeometry geometry = new SupplyGeometry(GeometryBounds.load());
-    assertValidSymmetricBounds(geometry.rockBounds(), 1);
-    assertSame(geometry.rockBounds(), geometry.ironBounds());
-    assertValidSymmetricBounds(geometry.chickenBounds(), 5);
+    assertValidSymmetricBounds(geometry.boundsFor(SupplyType.ROCK), 1);
+    assertSame(geometry.boundsFor(SupplyType.ROCK), geometry.boundsFor(SupplyType.IRON));
+    assertValidSymmetricBounds(geometry.boundsFor(SupplyType.RUBBER), 5);
+    assertThrows(IllegalArgumentException.class, () -> geometry.boundsFor(SupplyType.WOOD));
   }
 
   @Test
@@ -47,10 +48,9 @@ final class SupplyGeometryTest {
     RubberGroup group = new RubberGroup(world);
     RubberSupply chicken = new RubberSupply(world, 14, 14, 28f, 28f, group, 20f, 20f);
 
-    SupplyGeometry geometry = world.getSimulationData().supplyGeometry();
-    assertSame(geometry.rockBounds(), rock.getLocalBounds());
-    assertSame(geometry.ironBounds(), iron.getLocalBounds());
-    assertSame(geometry.chickenBounds(), chicken.getLocalBounds());
+    assertSame(world.getSupplyBounds(SupplyType.ROCK), rock.getLocalBounds());
+    assertSame(world.getSupplyBounds(SupplyType.IRON), iron.getLocalBounds());
+    assertSame(world.getSupplyBounds(SupplyType.RUBBER), chicken.getLocalBounds());
     assertTrue(rock.isValid());
     assertTrue(iron.isValid());
     assertTrue(chicken.isValid());

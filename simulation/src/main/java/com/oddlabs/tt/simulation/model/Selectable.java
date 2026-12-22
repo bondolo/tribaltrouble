@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.animation.Animated;
 import com.oddlabs.tt.base.event.StateChecksum;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.pathfinder.Occupant;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
@@ -123,12 +124,12 @@ public abstract sealed class Selectable<T extends Template> extends Model implem
     this.grid_y = grid_y;
   }
 
-  public final Player getOwnerNoCheck() {
+  public final Player getOwner() {
     return owner;
   }
 
-  public final Player getOwner() {
-    return getOwnerNoCheck();
+  public final Tribe getTribe() {
+    return owner.getTribe();
   }
 
   @Override

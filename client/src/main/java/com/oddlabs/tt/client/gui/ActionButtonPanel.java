@@ -130,7 +130,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     GUIIcons icons = viewer.getIcons();
 
     var tribeIcons =
-        switch (viewer.getLocalPlayer().getTribeInfo().getTribe()) {
+        switch (viewer.getLocalPlayer().getTribe()) {
           case Tribe.VIKINGS -> icons.getVikingIcons();
           case Tribe.NATIVES -> icons.getNativeIcons();
         };

@@ -260,7 +260,7 @@ final class NativeIsland3 extends Island {
         thor_y,
         dir,
         dir,
-        enemy.getTribeInfo().getTribe(),
+        enemy.getTribe(),
         chieftainTemplate.getBounds(),
         true,
         i18n("god"));

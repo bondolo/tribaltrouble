@@ -148,9 +148,9 @@ final class VikingIsland8 extends Island {
         });
 
     // Insert rally point
-    var rallySprite = getViewer().getAssets().getRallyPoint(local_player.getTribeInfo().getTribe());
+    var rallySprite = getViewer().getAssets().getRallyPoint(local_player.getTribe());
     new RallyPointScenery(
-        getViewer().getWorld(), 354 * 2, 478 * 2, 0, -1, local_player.getTribeInfo().getTribe(), rallySprite.bounds());
+        getViewer().getWorld(), 354 * 2, 478 * 2, 0, -1, local_player.getTribe(), rallySprite.bounds());
 
     // Insert native towers
     insertGuardTower(enemy, UnitType.WARRIOR_IRON, 208, 210);

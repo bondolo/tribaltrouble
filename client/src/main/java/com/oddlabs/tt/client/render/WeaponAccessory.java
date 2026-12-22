@@ -108,7 +108,7 @@ final class WeaponAccessory implements StaticAccessory {
     this.unit = unit;
     this.visualModel = visualModel;
     this.weaponSprite = weaponSprite;
-    Tribe tribe = unit.getOwner().getPlayerInfo().tribe();
+    Tribe tribe = unit.getTribe();
     this.isViking = (tribe == Tribe.VIKINGS);
     this.localTransform = isViking ? VIKING_AXE_LOCAL : NATIVE_SPEAR_LOCAL;
     this.handLocalTransform = isViking ? VIKING_AXE_HAND_LOCAL : null;

@@ -29,7 +29,7 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
   @Override
   public @Nullable SpriteKey getSpriteKey(ElementSceneContext<S> render_state) {
     Selectable<?> selectable = render_state.getModel();
-    Tribe tribe = selectable.getOwnerNoCheck().getTribeInfo().getTribe();
+    Tribe tribe = selectable.getTribe();
     return switch (selectable) {
       case Unit unit -> assets.getUnitSprite(tribe, unit.getTemplate().getUnitType());
       case Building building -> {
@@ -137,7 +137,7 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
     return switch (selectable) {
       case Unit _ -> 1.0f;
       case Building building -> {
-        Tribe tribe = selectable.getOwnerNoCheck().getTribeInfo().getTribe();
+        Tribe tribe = selectable.getTribe();
         yield assets.getBuildingVisuals(tribe, building.getTemplate().getBuildingType()).noDetailSize();
       }
     };

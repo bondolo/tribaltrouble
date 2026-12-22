@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.player;
 
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.base.model.GameSpeed;
+import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.LandscapeTarget;
 import com.oddlabs.tt.simulation.landscape.SpawnLocation;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -34,6 +35,7 @@ public final class Player implements PlayerInterface {
   private @Nullable PlayerCommandExecutor commandExecutor;
   private final World world;
   private final SimulationRules.PlayerRules playerRules;
+  private final TribeInfo tribeInfo;
   private final PlayerInfo player_info;
   private final Army units = new Army();
   private final SupplyContainer unit_count;
@@ -82,6 +84,7 @@ public final class Player implements PlayerInterface {
     this.playerRules = world.getRules().player();
     this.config = config;
     this.player_info = config.info();
+    this.tribeInfo = world.getTribeData().getTribeInfo(player_info.tribe());
     this.unit_count = new SupplyContainer(world.getMaxUnitCount());
     this.building_count = new SupplyContainer(playerRules.maxBuildingCount());
     this.commandExecutor = config.commandExecutor();
@@ -509,8 +512,12 @@ public final class Player implements PlayerInterface {
     return findNearestEnemy(start_x, start_y, null, Building.class);
   }
 
+  public Tribe getTribe() {
+    return player_info.tribe();
+  }
+
   public TribeInfo getTribeInfo() {
-    return world.getTribeData().getTribeInfo(player_info.tribe());
+    return tribeInfo;
   }
 
   public SupplyContainer getUnitCountContainer() {

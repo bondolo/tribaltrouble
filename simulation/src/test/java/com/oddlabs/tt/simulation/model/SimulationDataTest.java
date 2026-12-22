@@ -2,6 +2,7 @@ package com.oddlabs.tt.simulation.model;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.io.IOException;
 import org.jspecify.annotations.NullMarked;
@@ -25,5 +26,6 @@ final class SimulationDataTest {
     assertNotNull(first.tribeData());
     assertNotNull(first.rules());
     assertNotNull(first.supplyGeometry());
+    assertSame(first.tribeData().buildingFootprints(), first.buildingFootprints());
   }
 }

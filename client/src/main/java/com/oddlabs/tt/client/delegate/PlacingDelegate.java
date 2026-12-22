@@ -139,7 +139,7 @@ public final class PlacingDelegate extends ControllableCameraDelegate<GameCamera
     SpriteKey built_key =
         getViewer()
             .getAssets()
-            .getBuildingVisuals(getViewer().getLocalPlayer().getTribeInfo().getTribe(), getTemplate().getBuildingType())
+            .getBuildingVisuals(getViewer().getLocalPlayer().getTribe(), getTemplate().getBuildingType())
             .built();
     SpriteRenderer built_renderer = queues.getRenderer(built_key);
     Sprite sprite = built_renderer.getSpriteList().getSprite();

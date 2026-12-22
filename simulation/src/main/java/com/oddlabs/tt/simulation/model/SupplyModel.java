@@ -10,6 +10,7 @@ import java.util.List;
 /// Base class for non-tree harvestable resources in the world such as rocks and iron.
 public abstract sealed class SupplyModel extends Model implements Supply, Target
     permits IronSupply, RubberSupply, RockSupply {
+  private final SupplyType supplyType;
   private final List<FixedBounds> localBounds;
   private final SimulationRules.SupplyRules supplyRules;
 
@@ -19,21 +20,14 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
   private int num_supplies;
   private int hit_counter = 0;
 
-  SupplyModel(
-      World world,
-      int grid_x,
-      int grid_y,
-      float x,
-      float y,
-      int num_supplies,
-      boolean increase_count,
-      List<FixedBounds> localBounds) {
+  SupplyModel(World world, SupplyType supplyType, int grid_x, int grid_y, float x, float y, boolean increase_count) {
     super(world);
-    this.localBounds = List.copyOf(localBounds);
+    this.supplyType = supplyType;
+    this.localBounds = world.getSupplyBounds(supplyType);
     this.supplyRules = world.getRules().supplies();
     this.grid_x = grid_x;
     this.grid_y = grid_y;
-    this.num_supplies = num_supplies;
+    this.num_supplies = supplyRules.initialCount(supplyType);
     super.setPosition(x, y); // Set raw coordinates without triggering height lookup yet
     world.registerTarget(this);
     UnitGrid unit_grid = world.getUnitGrid();
@@ -41,11 +35,13 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
     Region region = unit_grid.getRegion(grid_x, grid_y);
     region.registerSupply(this);
     register();
-    if (increase_count) world.getSupplyManager(getSupplyType()).newSupply();
+    if (increase_count) world.getSupplyManager(supplyType).newSupply();
   }
 
   @Override
-  public abstract SupplyType getSupplyType();
+  public final SupplyType getSupplyType() {
+    return supplyType;
+  }
 
   @Override
   public final boolean isEmpty() {

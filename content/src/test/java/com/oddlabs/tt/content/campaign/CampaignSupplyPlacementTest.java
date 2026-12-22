@@ -22,7 +22,7 @@ final class CampaignSupplyPlacementTest {
   private final BuildingFootprints footprints;
 
   CampaignSupplyPlacementTest() throws IOException {
-    this.footprints = SimulationData.load().tribeData().buildingFootprints();
+    this.footprints = SimulationData.load().buildingFootprints();
   }
 
   private static CampaignInGameInfo createCampaignInfo() {

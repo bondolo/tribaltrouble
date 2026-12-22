@@ -36,9 +36,7 @@ public final class MatchLauncher {
 
   public static void completeGameSetup(WorldViewer worldViewer) {
     worldViewer.getGUIRoot().pushDelegate(worldViewer.getDelegate());
-    worldViewer
-        .getAudioManager()
-        .setMusic(AudioRegistry.getMusic(worldViewer.getLocalPlayer().getPlayerInfo().tribe()), 10f);
+    worldViewer.getAudioManager().setMusic(AudioRegistry.getMusic(worldViewer.getLocalPlayer().getTribe()), 10f);
   }
 
   /// Default world initialization action attaching standard game-over triggers and setting up presentation.
@@ -152,7 +150,7 @@ public final class MatchLauncher {
       Peer peer,
       ScreenManager screenManager) {
     boolean legacySupplyPlacement = inGameInfo.useLegacySupplyPlacement() || AppConfig.LEGACY_DETERMINISTIC;
-    BuildingFootprints footprints = peer.getSimulationData().tribeData().buildingFootprints();
+    BuildingFootprints footprints = peer.getBuildingFootprints();
     return (session_id, config, player_slots, unit_infos, player_slot) ->
         new WorldStarter(
             session_id,

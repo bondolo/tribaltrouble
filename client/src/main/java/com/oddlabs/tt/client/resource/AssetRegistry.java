@@ -292,7 +292,7 @@ public final class AssetRegistry {
   }
 
   public ShadowListKey<SelectableShadowRenderer> getSelectableShadow(Selectable<?> selectable) {
-    Tribe tribe = selectable.getOwnerNoCheck().getTribeInfo().getTribe();
+    Tribe tribe = selectable.getTribe();
     return switch (selectable) {
       case Unit _ -> getDefaultShadow();
       case Building building -> getBuildingVisuals(tribe, building.getTemplate().getBuildingType()).shadow();

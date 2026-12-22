@@ -129,7 +129,7 @@ public final class AdvancedAI extends AI {
     nodeAssignIdlePeons();
     getOwner()
         .getChieftain()
-        .ifPresent(chieftain -> ChieftainAI.forTribe(getOwner().getPlayerInfo().tribe()).decide(chieftain, getOwner()));
+        .ifPresent(chieftain -> ChieftainAI.forTribe(getOwner().getTribe()).decide(chieftain, getOwner()));
   }
 
   private void nodeDefendBase() {
