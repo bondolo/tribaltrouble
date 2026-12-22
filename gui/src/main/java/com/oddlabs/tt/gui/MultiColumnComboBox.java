@@ -161,10 +161,17 @@ public final class MultiColumnComboBox<T> extends GUIObject implements Scrollabl
 
   void rightClickedRow(int x, int y) {
     if (pulldown_menu != null) {
-      int pulldown_x = Math.clamp(x, 0, gui_root.getWidth() - pulldown_menu.getWidth());
-      int pulldown_y = Math.clamp(y - pulldown_menu.getHeight(), 0, gui_root.getHeight() - pulldown_menu.getHeight());
-      pulldown_menu.setPos(pulldown_x, pulldown_y);
-      gui_root.addChild(pulldown_menu);
+      pulldown_menu.capToViewport(gui_root.getHeight());
+      PulldownLayout.Position pos =
+          PulldownLayout.positionForContextClick(
+              x, y, pulldown_menu.getWidth(), pulldown_menu.getHeight(), gui_root.getWidth(), gui_root.getHeight());
+      pulldown_menu.setPos(pos.x(), pos.y());
+      var modal_delegate = gui_root.getModalDelegate();
+      if (modal_delegate != null) {
+        modal_delegate.addChild(pulldown_menu);
+      } else {
+        gui_root.addChild(pulldown_menu);
+      }
       pulldown_menu.setFocus();
       right_clicked_row_data = getSelected();
     }
@@ -246,12 +253,14 @@ public final class MultiColumnComboBox<T> extends GUIObject implements Scrollabl
   @Override
   public float getScrollBarOffset() {
     int length = Math.max(rows.getContentHeight(), offset_y + rows.getHeight());
-    return offset_y / (float) (length - rows.getHeight());
+    int max_offset = length - rows.getHeight();
+    return max_offset <= 0 ? 0.0f : offset_y / (float) max_offset;
   }
 
   @Override
   public void setScrollBarOffset(float offset) {
     int length = Math.max(rows.getContentHeight(), offset_y + rows.getHeight());
-    setOffsetY((int) (offset * (length - rows.getHeight())));
+    int max_offset = Math.max(0, length - rows.getHeight());
+    setOffsetY(Float.isFinite(offset) ? (int) (offset * max_offset) : 0);
   }
 }

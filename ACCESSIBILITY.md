@@ -71,9 +71,7 @@ As a classic 3D real-time strategy game modernized on a custom hardware-accelera
    * Compatibility with full-screen magnifier software has not been verified. Hardware mouse capture during tactical edge-scrolling may interfere with magnifier cursor tracking.
 4. **Mouse Dependency in 3D Gameplay**:
    * Menus support keyboard navigation and key bindings are rebindable, but selecting and commanding units on the 3D battlefield still requires a pointing device (no gamepad or keyboard-only cursor is available yet).
-5. **Dropdown Overflow at High UI Scales**:
-   * `PulldownMenu` does not yet cap height or scroll when enlarged interface scales exceed the viewport height.
-6. **Mono & Dynamic-Range Audio**:
+5. **Mono & Dynamic-Range Audio**:
    * No mono downmix (for single-sided hearing) or dynamic range compression ("Night Mode" audio) is available yet.
 
 The feature list above was checked against the current game options and source. This page is an overview, not a complete accessibility audit; settings have not been tested on every screen or with every assistive technology.

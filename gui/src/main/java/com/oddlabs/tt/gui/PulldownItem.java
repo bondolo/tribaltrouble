@@ -57,16 +57,20 @@ public final class PulldownItem<T> extends ButtonObject {
   }
 
   boolean isHighlighted() {
-    if (isDisabled()) {
-      return false;
+    PulldownLayout.HighlightSource source =
+        menu != null ? menu.getHighlightSource() : PulldownLayout.HighlightSource.POINTER;
+    boolean hasHovered = menu != null && menu.hasHoveredItem();
+    boolean hasActive = menu != null && menu.hasActiveItem();
+    return PulldownLayout.isItemHighlighted(
+        isDisabled(), source, hasHovered, isHovered(), hasActive, isActive(), isChosen());
+  }
+
+  @Override
+  protected void mouseMoved(int x, int y) {
+    if (menu != null) {
+      menu.onPointerMoved();
     }
-    if (menu != null && menu.hasHoveredItem()) {
-      return isHovered();
-    }
-    if (menu != null && menu.hasActiveItem()) {
-      return isActive();
-    }
-    return isChosen();
+    super.mouseMoved(x, y);
   }
 
   @Override

@@ -77,6 +77,8 @@ public final class ScrollBar extends GUIObject {
   @Override
   public ScrollBar setDim(int width, int height) {
     super.setDim(width, height);
+    more_button.setPos(0, Math.max(0, height - more_button.getHeight()));
+    focus_group.setDim(getWidth(), getHeight());
     scroll_button.setupPos(this);
     return this;
   }
@@ -105,25 +107,25 @@ public final class ScrollBar extends GUIObject {
     return scrollBarData.leftOffset();
   }
 
-  public int getButtonY() {
-    int max_height =
+  private int getTrackHeight() {
+    return Math.max(
+        0,
         getHeight()
             - less_button.getHeight()
             - more_button.getHeight()
             - scrollBarData.bottomOffset()
-            - scrollBarData.topOffset();
+            - scrollBarData.topOffset());
+  }
+
+  public int getButtonY() {
+    int max_height = getTrackHeight();
     int size = getButtonHeight();
     int offset = max_height - size - (int) ((max_height - size) * owner.getScrollBarOffset());
     return less_button.getHeight() + scrollBarData.bottomOffset() + offset;
   }
 
   public int getButtonHeight() {
-    int max_height =
-        getHeight()
-            - less_button.getHeight()
-            - more_button.getHeight()
-            - scrollBarData.bottomOffset()
-            - scrollBarData.topOffset();
+    int max_height = getTrackHeight();
     float ratio = Math.min(owner.getScrollBarRatio(), 1.0f);
     int size = Math.max((int) (ratio * max_height), scrollBarData.scrollButton().getMinHeight());
     return Math.clamp(size, 0, max_height);
@@ -181,8 +183,7 @@ public final class ScrollBar extends GUIObject {
 
     @Override
     public void mouseDragged(MouseButton button, int x, int y, int rel_x, int rel_y, int abs_x, int abs_y) {
-      int max_height =
-          getHeight() - less_button.getHeight() - more_button.getHeight() - data.bottomOffset() - data.topOffset();
+      int max_height = getTrackHeight();
       int size = getButtonHeight();
       int scroll_button_space = max_height - size;
       if (scroll_button_space > 0) {

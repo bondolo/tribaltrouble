@@ -103,15 +103,23 @@ public final class PulldownButton<T> extends GUIObject {
   }
 
   private void activateMenu() {
+    menu.capToViewport(gui_root.getHeight());
     PulldownItem<T> currentItem = menu.getChosenItem().orElse(menu.getSize() > 0 ? menu.getItem(0).orElse(null) : null);
     openedItem = currentItem;
-    int item_y = currentItem != null ? currentItem.getY() : 0;
+    int item_y = menu.getItemYInMenu(currentItem);
     int item_height = currentItem != null ? currentItem.getHeight() : getHeight();
-    int menu_x = Math.round(getRootX());
-    int menu_y = Math.round(getRootY() + (getHeight() - item_height) / 2f - item_y);
-    int max_x = Math.max(0, gui_root.getWidth() - menu.getWidth());
-    int max_y = Math.max(0, gui_root.getHeight() - menu.getHeight());
-    menu.setPos(Math.clamp(menu_x, 0, max_x), Math.clamp(menu_y, 0, max_y));
+    PulldownLayout.Position pos =
+        PulldownLayout.positionForButton(
+            Math.round(getRootX()),
+            Math.round(getRootY()),
+            getHeight(),
+            menu.getWidth(),
+            menu.getHeight(),
+            item_y,
+            item_height,
+            gui_root.getWidth(),
+            gui_root.getHeight());
+    menu.setPos(pos.x(), pos.y());
     menu.setReturnFocusTarget(this);
     var modal_delegate = gui_root.getModalDelegate();
     if (modal_delegate != null) {
@@ -119,7 +127,7 @@ public final class PulldownButton<T> extends GUIObject {
     } else {
       gui_root.addChild(menu);
     }
-    menu.getChosenItem().ifPresentOrElse(GUIObject::setFocus, menu::setFocus);
+    menu.setFocus();
   }
 
   private void deactivateMenu() {
