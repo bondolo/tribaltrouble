@@ -193,6 +193,7 @@ subprojects {
     tasks.withType<Javadoc>().configureEach {
         (options as StandardJavadocDocletOptions).apply {
             encoding = "UTF-8"
+            addBooleanOption("Xdoclint:all,-missing", true)
             tags(
                 "apiNote:a:API Note:",
                 "implSpec:a:Implementation Requirements:",
