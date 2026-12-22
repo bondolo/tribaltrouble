@@ -15,9 +15,9 @@ public abstract class ShadowRenderer {
   private @Nullable DecalRenderer sharedRenderer;
 
   public ScopedState setupShadows(
-      RenderContext context, RenderQueues queues, float worldSize, Texture heightTexture, Matrix4fc modelView) {
+      RenderContext context, RenderQueues queues, Texture heightTexture, Matrix4fc modelView) {
     this.sharedRenderer = queues.getDecalRenderer();
-    var decalState = sharedRenderer.setup(context, worldSize, heightTexture, modelView);
+    var decalState = sharedRenderer.setup(context, heightTexture, modelView);
 
     return () -> {
       decalState.close();

@@ -30,11 +30,10 @@ final class TargetRespondRenderer extends ShadowListRenderer {
   }
 
   @Override
-  public void renderShadows(
-      RenderContext context, RenderQueues queues, float worldSize, Texture heightTexture, Matrix4fc modelView) {
+  public void renderShadows(RenderContext context, RenderQueues queues, Texture heightTexture, Matrix4fc modelView) {
     if (target_list.isEmpty()) return;
 
-    try (var _ = setupShadows(context, queues, worldSize, heightTexture, modelView)) {
+    try (var _ = setupShadows(context, queues, heightTexture, modelView)) {
       setShadowColor(Color.Linear.GREEN);
       setPattern(VisualPattern.FRIENDLY);
       bindShadowTexture(ring);

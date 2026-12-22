@@ -31,13 +31,12 @@ public final class CrackDecalRenderer extends ShadowListRenderer {
   }
 
   @Override
-  public void renderShadows(
-      RenderContext context, RenderQueues queues, float worldSize, Texture heightTexture, Matrix4fc modelView) {
+  public void renderShadows(RenderContext context, RenderQueues queues, Texture heightTexture, Matrix4fc modelView) {
     if (crack_list.isEmpty()) {
       return;
     }
 
-    try (var _ = setupShadows(context, queues, worldSize, heightTexture, modelView)) {
+    try (var _ = setupShadows(context, queues, heightTexture, modelView)) {
       setPattern(VisualPattern.NONE);
       bindShadowTexture(crackTexture);
       while (!crack_list.isEmpty()) {

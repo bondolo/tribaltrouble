@@ -6,5 +6,5 @@ import org.joml.Matrix4fc;
 /// Renders batches of shadows stored in lists or queues.
 public abstract class ShadowListRenderer extends ShadowRenderer {
   public abstract void renderShadows(
-      RenderContext context, RenderQueues queues, float worldSize, Texture heightTexture, Matrix4fc modelView);
+      RenderContext context, RenderQueues queues, Texture heightTexture, Matrix4fc modelView);
 }

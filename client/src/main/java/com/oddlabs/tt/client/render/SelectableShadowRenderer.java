@@ -69,9 +69,8 @@ public final class SelectableShadowRenderer extends ShadowListRenderer {
   }
 
   @Override
-  public void renderShadows(
-      RenderContext context, RenderQueues queues, float worldSize, Texture heightTexture, Matrix4fc modelView) {
-    try (var _ = setupShadows(context, queues, worldSize, heightTexture, modelView)) {
+  public void renderShadows(RenderContext context, RenderQueues queues, Texture heightTexture, Matrix4fc modelView) {
+    try (var _ = setupShadows(context, queues, heightTexture, modelView)) {
       setShadowColor(Color.Linear.WHITE);
       setPattern(VisualPattern.NONE);
       bindShadowTexture(halos.get(GeneratorHalos.HaloType.SHADOWED));

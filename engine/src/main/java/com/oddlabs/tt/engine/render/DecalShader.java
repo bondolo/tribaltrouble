@@ -9,9 +9,9 @@ final class DecalShader extends ShaderProgram implements FogShader {
 
   private interface Uniforms {
     String MODEL_VIEW_MATRIX = Shader.Uniforms.MODEL_VIEW_MATRIX;
-    String TEXTURES = "u_textures";
+    String RADIAL_ARRAY = "u_radialArray";
+    String DECAL_ARRAY = "u_decalArray";
     String HEIGHT_MAP = "u_HeightMap";
-    String WORLD_SIZE = "u_WorldSize";
     String DEPTH_BIAS = "u_DepthBias";
   }
 
@@ -25,12 +25,11 @@ final class DecalShader extends ShaderProgram implements FogShader {
           layout(location = 3) in vec4 in_InstanceColor; // RGBA
           layout(location = 6) in float in_InstancePattern; // Pattern ID
           layout(location = 7) in float in_InstanceOffsetScale; // Offset scale
-          layout(location = 8) in float in_InstanceTextureSlot; // Texture unit (0..15)
+          layout(location = 8) in float in_InstanceTextureLayer; // Texture array layer index
           layout(location = 9) in float in_InstanceFlags; // bit 0: radial
           layout(location = 10) in float in_InstanceShadowOpacity;
 
           uniform mat4 u_modelViewMatrix;
-          uniform float u_WorldSize;
           uniform float u_DepthBias;
           uniform sampler2D u_HeightMap;
 
@@ -39,7 +38,7 @@ final class DecalShader extends ShaderProgram implements FogShader {
               flat vec2 ShadowOffset;
               vec4 Color;
               float Pattern;
-              flat int TexSlot;
+              flat int TexLayer;
               flat int Flags;
               float ShadowOpacity;
               float fogDist;
@@ -85,7 +84,7 @@ final class DecalShader extends ShaderProgram implements FogShader {
               vs_out.TexCoord = in_Position;
               vs_out.Color = in_InstanceColor;
               vs_out.Pattern = in_InstancePattern;
-              vs_out.TexSlot = int(in_InstanceTextureSlot + 0.5);
+              vs_out.TexLayer = int(in_InstanceTextureLayer + 0.5);
               vs_out.Flags = int(in_InstanceFlags + 0.5);
               vs_out.ShadowOpacity = in_InstanceShadowOpacity;
 
@@ -104,14 +103,15 @@ final class DecalShader extends ShaderProgram implements FogShader {
           + GLOBAL_STATE_BLOCK
           + FOG_FUNCTION
           + """
-          uniform sampler2D u_textures[14];
+          uniform sampler2DArray u_radialArray;
+          uniform sampler2DArray u_decalArray;
 
           in VS_OUT {
               vec2 TexCoord;
               flat vec2 ShadowOffset;
               vec4 Color;
               float Pattern;
-              flat int TexSlot;
+              flat int TexLayer;
               flat int Flags;
               float ShadowOpacity;
               float fogDist;
@@ -120,24 +120,12 @@ final class DecalShader extends ShaderProgram implements FogShader {
           layout(location = 0) out vec4 out_FragColor;
           layout(location = 1) out vec4 out_MaskColor;
 
-          vec4 sampleDecal(vec2 uv) {
-              switch (fs_in.TexSlot) {
-                  case 0: return texture(u_textures[0], uv);
-                  case 1: return texture(u_textures[1], uv);
-                  case 2: return texture(u_textures[2], uv);
-                  case 3: return texture(u_textures[3], uv);
-                  case 4: return texture(u_textures[4], uv);
-                  case 5: return texture(u_textures[5], uv);
-                  case 6: return texture(u_textures[6], uv);
-                  case 7: return texture(u_textures[7], uv);
-                  case 8: return texture(u_textures[8], uv);
-                  case 9: return texture(u_textures[9], uv);
-                  case 10: return texture(u_textures[10], uv);
-                  case 11: return texture(u_textures[11], uv);
-                  case 12: return texture(u_textures[12], uv);
-                  case 13: return texture(u_textures[13], uv);
-                  default: return texture(u_textures[0], uv);
-              }
+          vec4 sampleRadial(float u) {
+              return texture(u_radialArray, vec3(u, 0.5, float(fs_in.TexLayer)));
+          }
+
+          vec4 sampleDecal2D(vec2 uv) {
+              return texture(u_decalArray, vec3(uv, float(fs_in.TexLayer)));
           }
 
           void main() {
@@ -149,8 +137,8 @@ final class DecalShader extends ShaderProgram implements FogShader {
                   // Shadow: sampled at a position offset opposite the light direction
                   // so the blob falls behind the unit while the ring stays centred.
                   float shadowDist = length(fs_in.TexCoord - fs_in.ShadowOffset) * 2.5;
-                  float shadowAlpha = sampleDecal(vec2(shadowDist * 2.0, 0.5)).g;
-                  vec4 baseSample = sampleDecal(vec2(dist * 2.0, 0.5));
+                  float shadowAlpha = sampleRadial(shadowDist * 2.0).g;
+                  vec4 baseSample = sampleRadial(dist * 2.0);
 
                   float ringAlpha = 0.0;
 
@@ -158,7 +146,7 @@ final class DecalShader extends ShaderProgram implements FogShader {
                       float angle = atan(fs_in.TexCoord.y, fs_in.TexCoord.x);
                       if (fs_in.Pattern < 1.5) { // Pattern 1: Friendly (Throb)
                           float offset = 0.03 * sin(u_globalTime * 4.0);
-                          ringAlpha = sampleDecal(vec2((dist - offset) * 2.0, 0.5)).r;
+                          ringAlpha = sampleRadial((dist - offset) * 2.0).r;
                       }
                       else if (fs_in.Pattern < 2.5) { // Pattern 2: Neutral/Ally (Marching Ants)
                           float ants = step(0.5, fract(angle * 10.0 / 6.28318 + u_globalTime * 2.0));
@@ -166,13 +154,13 @@ final class DecalShader extends ShaderProgram implements FogShader {
                       }
                       else if (fs_in.Pattern < 3.5) { // Pattern 3: Enemy (Aggressive Double Ring)
                           float o1 = 0.03 * sin(u_globalTime * 12.0);
-                          float r1 = sampleDecal(vec2((dist - o1) * 2.0, 0.5)).r;
-                          float r2 = sampleDecal(vec2((dist + 0.12) * 2.0, 0.5)).r;
+                          float r1 = sampleRadial((dist - o1) * 2.0).r;
+                          float r2 = sampleRadial((dist + 0.12) * 2.0).r;
                           ringAlpha = max(r1, r2);
                       }
                       else if (fs_in.Pattern < 4.5) { // Pattern 4: Friendly Building (Minimal Throb)
                           float offset = 0.01 * sin(u_globalTime * 2.0);
-                          ringAlpha = sampleDecal(vec2((dist - offset) * 2.0, 0.5)).r;
+                          ringAlpha = sampleRadial((dist - offset) * 2.0).r;
                       }
                       else if (fs_in.Pattern < 5.5) { // Pattern 5: Neutral Building (Static Ring + Marching Ants)
                           float ants = step(0.5, fract(angle * 15.0 / 6.28318 + u_globalTime * 1.0));
@@ -180,8 +168,8 @@ final class DecalShader extends ShaderProgram implements FogShader {
                       }
                       else { // Pattern 6: Enemy Building (Double Ring + Minimal Throb)
                           float o1 = 0.01 * sin(u_globalTime * 2.0);
-                          float r1 = sampleDecal(vec2((dist - o1) * 2.0, 0.5)).r;
-                          float r2 = sampleDecal(vec2((dist + 0.12) * 2.0, 0.5)).r;
+                          float r1 = sampleRadial((dist - o1) * 2.0).r;
+                          float r2 = sampleRadial((dist + 0.12) * 2.0).r;
                           ringAlpha = max(r1, r2);
                       }
                   } else {
@@ -208,7 +196,7 @@ final class DecalShader extends ShaderProgram implements FogShader {
                   baseColor = vec4(ringRgb + shadowRgb, finalAlpha);
               } else {
                   // Standard 2D sampling (Square Building Sites and Impact Cracks)
-                  baseColor = sampleDecal(fs_in.TexCoord + 0.5) * fs_in.Color;
+                  baseColor = sampleDecal2D(fs_in.TexCoord + 0.5) * fs_in.Color;
                   if (fs_in.Pattern > 9.5) {
                       float dist = length(fs_in.TexCoord);
                       float maskRadius = fs_in.Pattern - 10.0;
@@ -239,18 +227,18 @@ final class DecalShader extends ShaderProgram implements FogShader {
           """;
 
   final int locModelViewMatrix;
-  final int locWorldSize;
   final int locDepthBias;
   final int locHeightMap;
-  final int locTextures;
+  final int locRadialArray;
+  final int locDecalArray;
 
   DecalShader() {
     super(VERTEX_SHADER, FRAGMENT_SHADER);
     link();
     locModelViewMatrix = getUniformLocation(Uniforms.MODEL_VIEW_MATRIX);
-    locWorldSize = getUniformLocation(Uniforms.WORLD_SIZE);
     locDepthBias = getUniformLocation(Uniforms.DEPTH_BIAS);
     locHeightMap = getUniformLocation(Uniforms.HEIGHT_MAP);
-    locTextures = getUniformLocation(Uniforms.TEXTURES);
+    locRadialArray = getUniformLocation(Uniforms.RADIAL_ARRAY);
+    locDecalArray = getUniformLocation(Uniforms.DECAL_ARRAY);
   }
 }

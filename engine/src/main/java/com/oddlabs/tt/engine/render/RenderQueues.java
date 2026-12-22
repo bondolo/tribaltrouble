@@ -119,15 +119,6 @@ public final class RenderQueues implements AutoCloseable {
             GL11.GL_LINEAR,
             GL12.GL_CLAMP_TO_EDGE);
 
-    // Pre-scale all sources to match array dimensions
-    for (var entry : pending_array_uploads.entrySet()) {
-      GLImage[] mipmaps = entry.getValue();
-      if (mipmaps[0].getWidth() != slotWidth || mipmaps[0].getHeight() != slotHeight) {
-        GLImage scaled = mipmaps[0].scale(slotWidth, slotHeight);
-        entry.setValue(scaled.createMipMaps());
-      }
-    }
-
     effect_texture_array.build(pending_array_uploads, GL11.GL_RGBA8);
     pending_array_uploads.clear();
 
@@ -235,11 +226,11 @@ public final class RenderQueues implements AutoCloseable {
     mapDotRenderer.render();
   }
 
-  public void renderShadows(RenderContext context, float worldSize, Texture heightTexture, Matrix4fc modelView) {
+  public void renderShadows(RenderContext context, Texture heightTexture, Matrix4fc modelView) {
     decalRenderer.clear();
-    try (var _ = decalRenderer.setup(context, worldSize, heightTexture, modelView)) {
+    try (var _ = decalRenderer.setup(context, heightTexture, modelView)) {
       for (ShadowListRenderer shadowListRenderer : shadowRenderers.renderers()) {
-        shadowListRenderer.renderShadows(context, this, worldSize, heightTexture, modelView);
+        shadowListRenderer.renderShadows(context, this, heightTexture, modelView);
       }
     }
   }

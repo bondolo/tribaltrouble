@@ -10,17 +10,18 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.joml.Matrix4fc;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /// Headless unit tests for [ShadowRendererRegistry] typed registration, lookup, and disposal.
+@NullMarked
 final class ShadowRendererRegistryTest {
   /// Minimal headless [ShadowListRenderer] stub tracking close calls.
   private static final class PrimaryShadowRenderer extends ShadowListRenderer {
     private int closeCount;
 
     @Override
-    public void renderShadows(
-        RenderContext context, RenderQueues queues, float worldSize, Texture heightTexture, Matrix4fc modelView) {}
+    public void renderShadows(RenderContext context, RenderQueues queues, Texture heightTexture, Matrix4fc modelView) {}
 
     @Override
     public void close() {
@@ -33,8 +34,7 @@ final class ShadowRendererRegistryTest {
     private int closeCount;
 
     @Override
-    public void renderShadows(
-        RenderContext context, RenderQueues queues, float worldSize, Texture heightTexture, Matrix4fc modelView) {}
+    public void renderShadows(RenderContext context, RenderQueues queues, Texture heightTexture, Matrix4fc modelView) {}
 
     @Override
     public void close() {

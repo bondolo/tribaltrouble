@@ -12,6 +12,7 @@ import com.oddlabs.util.Color;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
 import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
@@ -32,16 +33,20 @@ public final class DecalRenderer implements AutoCloseable {
 
   private static final int MAX_INSTANCES = 2048;
   private static final int FLOATS_PER_INSTANCE =
-      2 + 1 + 4 + 1 + 1 + 1 + 1 + 1; // Pos(2)+Size(1)+Color(4)+Pat(1)+Off(1)+Slot(1)+Flags(1)+ShadowOp(1)
+      2 + 1 + 4 + 1 + 1 + 1 + 1 + 1; // Pos(2)+Size(1)+Color(4)+Pat(1)+Off(1)+Layer(1)+Flags(1)+ShadowOp(1)
   private final FloatBuffer instanceBuffer;
 
   private int instanceCount = 0;
-  private final TextureBatcher textureBatcher = new TextureBatcher(14);
 
+  private static final int HEIGHT_MAP_UNIT = 1;
+  private static final int RADIAL_ARRAY_UNIT = 2;
+  private static final int DECAL_2D_ARRAY_UNIT = 3;
   private static final int GRID_SIZE = 16; // 16x16 grid (tight terrain conforming, 450 triangles vs 1,922)
   private static final int VERTEX_COUNT = GRID_SIZE * GRID_SIZE;
   private static final int INDEX_COUNT = (GRID_SIZE - 1) * (GRID_SIZE - 1) * 6;
-  private static final int[] TEXTURE_UNITS = new int[] {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+
+  private final DecalTextureArray radialTextures = new DecalTextureArray(RADIAL_ARRAY_UNIT);
+  private final DecalTextureArray decalTextures = new DecalTextureArray(DECAL_2D_ARRAY_UNIT);
 
   public DecalRenderer() {
     this.vao = new VertexArray();
@@ -113,7 +118,7 @@ public final class DecalRenderer implements AutoCloseable {
     GL20.glVertexAttribPointer(7, 1, GL11.GL_FLOAT, false, stride, 8 * Float.BYTES);
     GL33.glVertexAttribDivisor(7, 1);
 
-    // in_InstanceTextureSlot (Loc 8, 1 float)
+    // in_InstanceTextureLayer (Loc 8, 1 float)
     GL20.glEnableVertexAttribArray(8);
     GL20.glVertexAttribPointer(8, 1, GL11.GL_FLOAT, false, stride, 9 * Float.BYTES);
     GL33.glVertexAttribDivisor(8, 1);
@@ -133,29 +138,28 @@ public final class DecalRenderer implements AutoCloseable {
 
   public void clear() {
     instanceCount = 0;
-    textureBatcher.clear();
     instanceBuffer.clear();
   }
 
   private int setupCount = 0;
-  private ScopedState shaderState = null;
-  private ScopedState blendState = null;
-  private ScopedState depthState = null;
-  private ScopedState cullState = null;
+  private @Nullable ScopedState shaderState = null;
+  private @Nullable ScopedState blendState = null;
+  private @Nullable ScopedState depthState = null;
+  private @Nullable ScopedState cullState = null;
 
-  public ScopedState setup(RenderContext context, float worldSize, Texture heightTexture, Matrix4fc modelView) {
+  public ScopedState setup(RenderContext context, Texture heightTexture, Matrix4fc modelView) {
     if (setupCount == 0) {
       shaderState = shader.use();
 
       shader.setUniform(shader.locModelViewMatrix, modelView);
 
-      shader.setUniform(shader.locWorldSize, worldSize);
       shader.setUniform(shader.locDepthBias, 0.08f);
 
-      context.setTexture(1, heightTexture);
-      shader.setUniform(shader.locHeightMap, 1);
+      context.setTexture(HEIGHT_MAP_UNIT, heightTexture);
+      shader.setUniform(shader.locHeightMap, HEIGHT_MAP_UNIT);
 
-      shader.setUniform(shader.locTextures, TEXTURE_UNITS);
+      shader.setUniform(shader.locRadialArray, RADIAL_ARRAY_UNIT);
+      shader.setUniform(shader.locDecalArray, DECAL_2D_ARRAY_UNIT);
       // Render State: Use Premultiplied blending for stable color/shadow combination.
       blendState = context.withBlendMode(BlendMode.PREMULTIPLIED);
       depthState = context.withDepthMode(DepthMode.READ_ONLY);
@@ -171,12 +175,27 @@ public final class DecalRenderer implements AutoCloseable {
       setupCount--;
       if (setupCount == 0) {
         flush(context);
-        shaderState.close();
+        context.setTexture(RADIAL_ARRAY_UNIT, null);
+        context.setTexture(DECAL_2D_ARRAY_UNIT, null);
+        context.setTexture(HEIGHT_MAP_UNIT, null);
+        if (shaderState != null) {
+          shaderState.close();
+          shaderState = null;
+        }
         GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
 
-        cullState.close();
-        depthState.close();
-        blendState.close();
+        if (cullState != null) {
+          cullState.close();
+          cullState = null;
+        }
+        if (depthState != null) {
+          depthState.close();
+          depthState = null;
+        }
+        if (blendState != null) {
+          blendState.close();
+          blendState = null;
+        }
       }
     };
   }
@@ -193,11 +212,10 @@ public final class DecalRenderer implements AutoCloseable {
       float shadowOffsetScale,
       boolean radial,
       float shadowOpacity) {
-    int slot = textureBatcher.getOrAssignSlot(texture);
-    if (slot == -1 || instanceCount >= MAX_INSTANCES) {
+    if (instanceCount >= MAX_INSTANCES) {
       flush(context);
-      slot = textureBatcher.getOrAssignSlot(texture);
     }
+    int layer = (radial ? radialTextures : decalTextures).getOrAssignLayer(texture);
 
     instanceBuffer.put(x);
     instanceBuffer.put(y);
@@ -208,7 +226,7 @@ public final class DecalRenderer implements AutoCloseable {
     instanceBuffer.put(color.a());
     instanceBuffer.put(patternVal);
     instanceBuffer.put(shadowOffsetScale);
-    instanceBuffer.put((float) slot);
+    instanceBuffer.put((float) layer);
     instanceBuffer.put(radial ? 1.0f : 0.0f);
     instanceBuffer.put(shadowOpacity);
     instanceCount++;
@@ -217,7 +235,8 @@ public final class DecalRenderer implements AutoCloseable {
   private void flush(RenderContext context) {
     if (instanceCount == 0) return;
 
-    textureBatcher.bindTextures(context, 2);
+    radialTextures.bind(context);
+    decalTextures.bind(context);
 
     vao.bind();
     instanceVBO.bind();
@@ -230,12 +249,13 @@ public final class DecalRenderer implements AutoCloseable {
 
     // Reset for next batch
     instanceCount = 0;
-    textureBatcher.clear();
     instanceBuffer.clear();
   }
 
   @Override
   public void close() {
+    radialTextures.close();
+    decalTextures.close();
     shader.close(); // Dispose shader program
     vao.close();
     meshVBO.close();

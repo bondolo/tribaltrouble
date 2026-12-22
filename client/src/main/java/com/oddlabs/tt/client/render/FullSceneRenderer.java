@@ -384,10 +384,7 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
         tree_renderer.renderShadows(renderState.getDefaultShadowRenderer(), currentTime);
       }
       render_queues.renderShadows(
-          context,
-          (float) world.getHeightMap().getMetersPerWorld(),
-          landscape_renderer.getHeightMapVisual().getHeightTexture(),
-          frustum_state.getModelView());
+          context, landscape_renderer.getHeightMapVisual().getHeightTexture(), frustum_state.getModelView());
       gpu.end();
     }
 
