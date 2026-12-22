@@ -36,7 +36,7 @@ Open the **Options** menu and select the relevant panel:
   * **Protanopia** (red-weak/blind)
   * **Deuteranopia** (green-weak/blind)
   * **Tritanopia** (blue-weak/blind)
-* **Adjustable Filter Intensity**: Fine-tune correction strength. The effective correction reaches its maximum before the slider's endpoint, so the remaining range adds no further effect.
+* **Adjustable Filter Intensity**: Fine-tune correction strength from 0% to 100%.
 * **Custom Player Colors & Team Overlay**: Choose player colors and enable a team-color overlay to make ownership easier to identify.
 
 ### Interface Scaling & Layout

@@ -51,6 +51,9 @@ public final class AccessibilitySettings implements PropertiesSerializer {
 
   private static final Logger logger = Logger.getLogger(AccessibilitySettings.class.getName());
 
+  private static final float MIN_CVD_INTENSITY = 0.0f;
+  private static final float MAX_CVD_INTENSITY = 1.0f;
+
   private static final CVDMode DEFAULT_CVD_MODE = CVDMode.NONE;
   private static final float DEFAULT_CVD_INTENSITY = 1.0f;
   private static final boolean DEFAULT_HIGH_CONTRAST = false;
@@ -136,7 +139,11 @@ public final class AccessibilitySettings implements PropertiesSerializer {
   @Override
   public void loadFromProperties(Properties props) {
     cvd_mode = CVDMode.fromValue(getInt(props, "cvd_mode", cvd_mode.getValue()));
-    cvd_intensity = getFloat(props, "cvd_intensity", cvd_intensity);
+    float loadedCvdIntensity = getFloat(props, "cvd_intensity", cvd_intensity);
+    cvd_intensity =
+        Float.isFinite(loadedCvdIntensity)
+            ? Math.clamp(loadedCvdIntensity, MIN_CVD_INTENSITY, MAX_CVD_INTENSITY)
+            : DEFAULT_CVD_INTENSITY;
     high_contrast = getBoolean(props, "high_contrast", high_contrast);
     contrast_intensity = getFloat(props, "contrast_intensity", contrast_intensity);
     invert_colours = getBoolean(props, "invert_colours", invert_colours);

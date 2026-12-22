@@ -113,4 +113,35 @@ final class AccessibilitySettingsTest {
 
     assertEquals(CVDMode.NONE, loaded.cvd_mode);
   }
+
+  @Test
+  void testCvdIntensityClampedOnLoad() {
+    AccessibilitySettings settings = new AccessibilitySettings();
+    Properties props = new Properties();
+
+    props.setProperty("cvd_intensity", "2.0");
+    settings.loadFromProperties(props);
+    assertEquals(1.0f, settings.cvd_intensity, 0.0001f);
+
+    props.setProperty("cvd_intensity", "1.5");
+    settings.loadFromProperties(props);
+    assertEquals(1.0f, settings.cvd_intensity, 0.0001f);
+
+    props.setProperty("cvd_intensity", "-0.5");
+    settings.loadFromProperties(props);
+    assertEquals(0.0f, settings.cvd_intensity, 0.0001f);
+
+    props.setProperty("cvd_intensity", "0.35");
+    settings.loadFromProperties(props);
+    assertEquals(0.35f, settings.cvd_intensity, 0.0001f);
+
+    props.setProperty("cvd_intensity", "NaN");
+    settings.loadFromProperties(props);
+    assertEquals(1.0f, settings.cvd_intensity, 0.0001f);
+
+    settings.cvd_intensity = 0.2f;
+    props.setProperty("cvd_intensity", "Infinity");
+    settings.loadFromProperties(props);
+    assertEquals(1.0f, settings.cvd_intensity, 0.0001f);
+  }
 }

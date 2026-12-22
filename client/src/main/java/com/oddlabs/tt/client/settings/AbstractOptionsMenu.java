@@ -56,8 +56,8 @@ public abstract class AbstractOptionsMenu extends Form {
     addChild(button_close);
 
     HorizButton button_about = new HorizButton(gui_root, i18n("about"), BUTTON_WIDTH);
-    button_about.addMouseClickListener((_, _, _, _) ->
-        gui_root.addModalForm(new CreditsForm(gui_root, BuildInfo.displayVersion())));
+    button_about.addMouseClickListener(
+        (_, _, _, _) -> gui_root.addModalForm(new CreditsForm(gui_root, BuildInfo.displayVersion())));
     addChild(button_about);
 
     // Place objects

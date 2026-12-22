@@ -152,9 +152,9 @@ public final class AccessibilityPanel extends Panel {
     label_cvd_intensity.setDim(label_area_width, label_cvd_intensity.getHeight());
     group_cvd.addChild(label_cvd_intensity);
 
-    // Support up to 2.0 intensity (40 steps)
-    Slider slider_cvd =
-        new Slider(gui_root, contrast_slider_width, 0, 2 * MAX_VALUE, (int) (accessibility.cvd_intensity * MAX_VALUE));
+    // Support 0.0..1.0 cone-deficiency severity matching PostProcessShader's clamp (20 steps)
+    int initialCvdStep = Math.clamp(Math.round(accessibility.cvd_intensity * MAX_VALUE), 0, MAX_VALUE);
+    Slider slider_cvd = new Slider(gui_root, contrast_slider_width, 0, MAX_VALUE, initialCvdStep);
     boolean cvdDisabled = accessibility.cvd_mode == CVDMode.NONE;
     slider_cvd.setDisabled(cvdDisabled);
     label_cvd_intensity.setDisabled(cvdDisabled);
