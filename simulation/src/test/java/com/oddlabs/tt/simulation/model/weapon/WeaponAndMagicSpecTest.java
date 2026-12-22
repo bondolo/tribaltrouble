@@ -249,7 +249,8 @@ final class WeaponAndMagicSpecTest {
       ThrowingWeaponSpec overrideSpec =
           new ThrowingWeaponSpec(WeaponTier.RUBBER, 2, 0.46f, 0.02f, 1.44f, new BounceSpec(3, 1.0f, 10f));
       overrideWeapon = new RotatingThrowingWeapon(true, attacker, firstTarget, overrideSpec);
-      assertFloatBits(WeaponTier.RUBBER.getMetersPerSecond(), overrideWeapon.getMetersPerSecond());
+      float rubberSpeed = world.getRules().weaponTier(WeaponTier.RUBBER).flightMetersPerSecond();
+      assertFloatBits(rubberSpeed, overrideWeapon.getMetersPerSecond());
 
       overrideWeapon.animate(overrideWeapon.getTimeLimit() + 0.01f);
       overrideWeapon.animate(0.01f);
@@ -271,12 +272,13 @@ final class WeaponAndMagicSpecTest {
       ThrowingWeaponSpec defaultSpeedSpec =
           new ThrowingWeaponSpec(WeaponTier.RUBBER, 2, 1.25f, -0.35f, 1.9f, new BounceSpec(3, 1.0f, null));
       defaultSpeedWeapon = new DirectedThrowingWeapon(true, nativeAttacker, vikingFirst, defaultSpeedSpec);
-      assertFloatBits(WeaponTier.RUBBER.getMetersPerSecond(), defaultSpeedWeapon.getMetersPerSecond());
+      float rubberSpeed = world.getRules().weaponTier(WeaponTier.RUBBER).flightMetersPerSecond();
+      assertFloatBits(rubberSpeed, defaultSpeedWeapon.getMetersPerSecond());
 
       defaultSpeedWeapon.animate(defaultSpeedWeapon.getTimeLimit() + 0.01f);
       defaultSpeedWeapon.animate(0.01f);
       assertFloatBits(0f, defaultSpeedWeapon.getTime());
-      assertFloatBits(WeaponTier.RUBBER.getMetersPerSecond(), defaultSpeedWeapon.getMetersPerSecond());
+      assertFloatBits(rubberSpeed, defaultSpeedWeapon.getMetersPerSecond());
     } finally {
       if (defaultSpeedWeapon != null) defaultSpeedWeapon.remove();
       if (!nativeAttacker.isDead()) nativeAttacker.remove();

@@ -1,6 +1,7 @@
 package com.oddlabs.tt.simulation.landscape;
 
 import com.oddlabs.tt.simulation.model.Distributable;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.Supply;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
@@ -11,8 +12,6 @@ import org.jspecify.annotations.Nullable;
 
 /// A harvestable tree resource in the game world. Provides wood supplies when harvested by peon units.
 public final class TreeSupply extends AbstractTreeGroup implements Supply, Target, Distributable {
-  private static final int INITIAL_SUPPLIES = 10;
-
   private final TreeType tree_type;
   private final float x;
   private final float y;
@@ -21,8 +20,9 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
   private final int grid_size;
   private final float size;
   private final World world;
+  private final SimulationRules.SupplyRules supplyRules;
 
-  private int num_supplies = INITIAL_SUPPLIES;
+  private int num_supplies;
   private int hit_counter = 0;
   private int distributable_id = Distributable.NO_ID;
 
@@ -38,6 +38,8 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
       TreeType tree_type) {
     super(parent);
     this.world = world;
+    this.supplyRules = world.getRules().supplies();
+    this.num_supplies = supplyRules.initialCount(SupplyType.WOOD);
     this.x = x;
     this.y = y;
     this.grid_x = grid_x;
@@ -74,7 +76,7 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
 
   @Override
   public TreeSupply respawn() {
-    num_supplies = INITIAL_SUPPLIES;
+    num_supplies = supplyRules.initialCount(SupplyType.WOOD);
     occupyTree();
     return this;
   }
@@ -147,7 +149,7 @@ public final class TreeSupply extends AbstractTreeGroup implements Supply, Targe
   @Override
   public boolean hit() {
     hit_counter++;
-    if (hit_counter == Supply.HITS_PER_HARVEST) {
+    if (hit_counter == supplyRules.hitsPerHarvest()) {
       hit_counter = 0;
       decreaseSupply();
       return true;

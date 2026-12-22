@@ -75,11 +75,8 @@ public final class Repairing implements UnitState {
     giveUpTracker.resetAll();
   }
 
-  /// Consumes 1 wood upfront and executes up to `REPAIRS_PER_SUPPLY` 1-second repair cycles.
+  /// Consumes 1 wood upfront and executes repair cycles up to `repairsPerWood`.
   static final class RepairCyclePhase {
-    static final int REPAIRS_PER_SUPPLY = 5;
-    private static final float SECONDS_PER_CYCLE = 1f;
-
     private boolean active;
     private float cycleTime;
     private int repairs;
@@ -104,16 +101,18 @@ public final class Repairing implements UnitState {
     private void restartCycle(UnitContext context) {
       cycleTime = 0f;
       sound = false;
-      context.startAction(Unit.Pose.ACTING, SECONDS_PER_CYCLE);
+      context.startAction(Unit.Pose.ACTING, context.getRules().units().repairCycleSeconds());
     }
 
     TickResult tick(float dt, UnitContext context, Building building) {
+      float secondsPerCycle = context.getRules().units().repairCycleSeconds();
+      int repairsPerSupply = context.getRules().units().repairsPerWood();
       cycleTime += dt;
-      if (cycleTime > context.getWeaponSecondsPerRelease(1f / SECONDS_PER_CYCLE) && !sound) {
+      if (cycleTime > context.getWeaponSecondsPerRelease(1f / secondsPerCycle) && !sound) {
         sound = true;
         context.onRepairSwing();
       }
-      if (cycleTime > SECONDS_PER_CYCLE) {
+      if (cycleTime > secondsPerCycle) {
         restartCycle(context);
         repairs++;
         if (building.isDead() || (building.isBuilt() && !building.isDamaged())) {
@@ -121,7 +120,7 @@ public final class Repairing implements UnitState {
         }
         context.applyRepairPoint(building);
       }
-      return repairs == REPAIRS_PER_SUPPLY ? TickResult.DONE : TickResult.INTERRUPTIBLE;
+      return repairs == repairsPerSupply ? TickResult.DONE : TickResult.INTERRUPTIBLE;
     }
   }
 }

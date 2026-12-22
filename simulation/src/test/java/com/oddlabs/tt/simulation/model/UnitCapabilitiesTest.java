@@ -37,7 +37,7 @@ final class UnitCapabilitiesTest {
     }
 
     @Override
-    public float attackSpeedMultiplier() {
+    public float attackHitChanceMultiplier() {
       return 1f;
     }
 
@@ -48,7 +48,7 @@ final class UnitCapabilitiesTest {
 
     @Override
     public UnitState mountedDefaultState() {
-      return new Idling(AttackScanFilter.UNIT_RANGE, false);
+      return new Idling(host.getWorld().getRules().combat().unitScanRangeGridTiles(), false);
     }
 
     @Override
@@ -64,15 +64,16 @@ final class UnitCapabilitiesTest {
 
   @Test
   void testMagicTypeMaxEnergyValues() {
-    assertEquals(40f, MagicType.POISON_FOG.getMaxEnergy());
-    assertEquals(70f, MagicType.LIGHTNING_CLOUD.getMaxEnergy());
-    assertEquals(40f, MagicType.STUN.getMaxEnergy());
-    assertEquals(70f, MagicType.SONIC_BLAST.getMaxEnergy());
+    SimulationRules.MagicRules magicRules = TestWorlds.loadSimulationData().rules().magic();
+    assertEquals(40f, magicRules.maxEnergySeconds(MagicType.POISON_FOG));
+    assertEquals(70f, magicRules.maxEnergySeconds(MagicType.LIGHTNING_CLOUD));
+    assertEquals(40f, magicRules.maxEnergySeconds(MagicType.STUN));
+    assertEquals(70f, magicRules.maxEnergySeconds(MagicType.SONIC_BLAST));
   }
 
   @Test
   void testMagicCapabilityRechargeClampingAndCastConsumption() {
-    MagicCapability capability = new MagicCapability();
+    MagicCapability capability = new MagicCapability(TestWorlds.loadSimulationData().rules().magic());
     assertEquals(0f, capability.getEnergy(MagicType.STUN));
     assertEquals(0f, capability.getProgress(MagicType.STUN));
     assertFalse(capability.isReady(MagicType.STUN));
@@ -171,8 +172,9 @@ final class UnitCapabilitiesTest {
     assertEquals(tower, mount.host());
     assertEquals(tower.getTemplate().getMountOffset(), warrior.getMountOffset());
     assertEquals(tower.getOffsetZ() + tower.getTemplate().getMountOffset(), warrior.getOffsetZ());
-    assertEquals(baseStatus * TowerMount.STATUS_VALUE_MULTIPLIER, warrior.getStatusValue());
-    assertEquals(baseRange + MountUnitContainer.ATTACK_RANGE_INCREASE, warrior.getRange(target), 1e-4f);
+    SimulationRules.TowerRules towerRules = world.getRules().tower();
+    assertEquals(baseStatus * towerRules.statusValueMultiplier(), warrior.getStatusValue());
+    assertEquals(baseRange + towerRules.rangeBonusMeters(), warrior.getRange(target), 1e-4f);
 
     int initialTowerHp = tower.getHitPoints();
     warrior.hit(10, 1f, 0f, enemy);

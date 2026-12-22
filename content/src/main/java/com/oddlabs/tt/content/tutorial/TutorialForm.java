@@ -156,15 +156,26 @@ public final class TutorialForm extends Form {
     TutorialInGameInfo ingame_info = new TutorialInGameInfo();
     GameNetwork game_network =
         doStartNewGame(
-            peer,
-            gui_root,
-            screenManager,
-            ingame_info,
-            new TutorialAction(factory, ingame_info),
-            Player.INITIAL_UNIT_COUNT,
-            tutorial_num);
+            peer, gui_root, screenManager, ingame_info, new TutorialAction(factory, ingame_info), tutorial_num);
     game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
     game_network.getClient().startServer();
+  }
+
+  private static GameNetwork doStartNewGame(
+      Peer peer,
+      GUIRoot gui_root,
+      ScreenManager screenManager,
+      TutorialInGameInfo ingame_info,
+      final @Nullable WorldInitAction initial_action,
+      int tutorial_num) {
+    return doStartNewGame(
+        peer,
+        gui_root,
+        screenManager,
+        ingame_info,
+        initial_action,
+        peer.getRules().player().initialUnitCount(),
+        tutorial_num);
   }
 
   private static GameNetwork doStartNewGame(
@@ -187,7 +198,7 @@ public final class TutorialForm extends Form {
         };
     var islandConfig = new IslandConfig(Terrain.NATIVE, size, hills, trees, 0f, seed);
     var worldParameters =
-        new WorldParameters("Tutorial" + tutorial_num, initial_unit_count, Player.DEFAULT_MAX_UNIT_COUNT);
+        WorldParameters.withInitialUnits("Tutorial" + tutorial_num, initial_unit_count, peer.getRules());
     return MatchLauncher.startNewGame(
         peer,
         gui_root,
@@ -255,7 +266,6 @@ public final class TutorialForm extends Form {
                 ingame_info,
                 new TutorialAction(
                     (WorldViewer viewer) -> new BuildingChieftainTrigger(viewer.getLocalPlayer()), ingame_info),
-                Player.INITIAL_UNIT_COUNT,
                 5);
         game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
         game_network.getClient().setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.CHIEFTAIN_TUTORIAL);
@@ -271,7 +281,6 @@ public final class TutorialForm extends Form {
                 screenManager,
                 ingame_info,
                 new TutorialAction((WorldViewer _) -> new TutorialOverTrigger(), ingame_info),
-                Player.INITIAL_UNIT_COUNT,
                 6);
         game_network.getClient().setPlayerSlot(0, SlotType.HUMAN, Tribe.NATIVES, 0, true, AIDifficulty.NONE);
         game_network.getClient().setPlayerSlot(1, SlotType.AI, Tribe.VIKINGS, 1, true, AIDifficulty.BATTLE_TUTORIAL);

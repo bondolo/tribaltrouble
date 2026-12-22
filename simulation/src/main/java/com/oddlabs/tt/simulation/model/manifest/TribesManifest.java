@@ -1,14 +1,20 @@
-package com.oddlabs.tt.simulation.model;
+package com.oddlabs.tt.simulation.model.manifest;
+
+import static com.oddlabs.tt.simulation.model.manifest.ManifestValidation.evaluateRatio;
+import static com.oddlabs.tt.simulation.model.manifest.ManifestValidation.immutableEnumMap;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.oddlabs.tt.base.model.Tribe;
+import com.oddlabs.tt.simulation.model.Ability;
+import com.oddlabs.tt.simulation.model.BuildingType;
+import com.oddlabs.tt.simulation.model.MagicType;
+import com.oddlabs.tt.simulation.model.UnitType;
+import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.tt.simulation.model.weapon.ThrowingMotion;
 import io.micronaut.serde.annotation.Serdeable;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Collections;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,27 +31,13 @@ public record TribesManifest(int version, Map<Tribe, TribeEntry> tribes) {
   }
 
   /// Loads and validates a fresh {@link TribesManifest} from {@link #RESOURCE_PATH}.
-  static TribesManifest load() throws IOException {
+  public static TribesManifest load() throws IOException {
     try (InputStream in = TribesManifest.class.getResourceAsStream(RESOURCE_PATH)) {
       if (in == null) {
         throw new IOException("Tribes manifest resource not found: " + RESOURCE_PATH);
       }
       return TribesCodec.read(in, RESOURCE_PATH);
     }
-  }
-
-  /// Evaluates a `[numerator, denominator]` frame ratio in IEEE-754 binary32 precision.
-  static float evaluateRatio(List<Integer> ratio) {
-    return (float) ratio.get(0) / (float) ratio.get(1);
-  }
-
-  private static <K extends Enum<K>, V> Map<K, V> immutableEnumMap(Class<K> keyType, Map<K, V> source) {
-    if (source.isEmpty()) {
-      return Map.of();
-    }
-    EnumMap<K, V> copy = new EnumMap<>(keyType);
-    copy.putAll(source);
-    return Collections.unmodifiableMap(copy);
   }
 
   /// Static definition for a single playable tribe.

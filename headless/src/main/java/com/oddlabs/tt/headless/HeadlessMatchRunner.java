@@ -24,6 +24,15 @@ import java.util.logging.Logger;
 /// Orchestrator that provisions procedural islands, initializes peer instances, and runs simulation matches to victory.
 public final class HeadlessMatchRunner {
   private static final Logger logger = Logger.getLogger(HeadlessMatchRunner.class.getName());
+  private final SimulationData simulationData;
+
+  public HeadlessMatchRunner() throws IOException {
+    this(SimulationData.load());
+  }
+
+  public HeadlessMatchRunner(SimulationData simulationData) {
+    this.simulationData = simulationData;
+  }
 
   /// Executes a headless match until one team remains alive or `config.maxTicks()` is reached.
   public HeadlessMatchResult run(HeadlessMatchConfig config)
@@ -44,7 +53,6 @@ public final class HeadlessMatchRunner {
       unitInfos.add(playerConfig.unitInfo());
     }
 
-    SimulationData simulationData = SimulationData.load();
     BuildingFootprints footprints = simulationData.tribeData().buildingFootprints();
     IslandGenerator generator = new IslandGenerator(config.islandConfig(), footprints);
     Landscape landscape = generator.generate(numPlayers, config.worldParameters().initialUnitCount(), 0.0f);

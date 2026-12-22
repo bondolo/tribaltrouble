@@ -110,7 +110,7 @@ public abstract class Island {
         gui_root,
         campaign.getScreenManager(),
         null,
-        new WorldParameters("Campaign" + campaign_num, initial_units, Player.DEFAULT_MAX_UNIT_COUNT),
+        WorldParameters.withInitialUnits("Campaign" + campaign_num, initial_units, campaign.getPeer().getRules()),
         ingame_info,
         init_action,
         islandConfig,

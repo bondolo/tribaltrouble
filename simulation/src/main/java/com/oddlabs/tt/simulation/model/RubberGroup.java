@@ -9,10 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
+/// Flock of rubber chickens spawned near a tree and tracked as a single group by {@link RubberSupplyManager}.
 public final class RubberGroup {
-  private static final int MIN_CHICKENS_PER_GROUP = 3;
-  private static final int MAX_CHICKENS_PER_GROUP = 7;
-
   private final World world;
   private final List<Supply> supplies = new ArrayList<>();
 
@@ -20,7 +18,9 @@ public final class RubberGroup {
     this.world = world;
     TreePlacement group_position = getGroupPosition();
     if (group_position != null) {
-      int num_supplies = world.getRandom().nextInt(MIN_CHICKENS_PER_GROUP, MAX_CHICKENS_PER_GROUP + 1);
+      SimulationRules.RubberRules rubberRules = world.getRules().rubber();
+      int num_supplies =
+          world.getRandom().nextInt(rubberRules.minChickensPerGroup(), rubberRules.maxChickensPerGroup() + 1);
       var supply_positions =
           world.getUnitGrid().findGridTargets(group_position.x(), group_position.y(), num_supplies, true);
       float spawn_x = UnitGrid.coordinateFromGrid(group_position.x());

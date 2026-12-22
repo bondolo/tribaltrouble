@@ -11,7 +11,6 @@ import com.oddlabs.tt.base.model.AIDifficulty;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
-import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -47,23 +46,42 @@ public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEv
   private short player_slot = -1;
   private @Nullable ConfigurationListener configuration_listener;
 
+  /// Endpoint and starting unit configuration for a pre-game lobby [Client].
+  public record LobbyConfig(int hostId, int port, int initialUnitCount) {
+    public LobbyConfig {
+      if (hostId < -1) {
+        throw new IllegalArgumentException("hostId must be >= -1, got " + hostId);
+      }
+      if (port < 0) {
+        throw new IllegalArgumentException("port must be >= 0, got " + port);
+      }
+      if (initialUnitCount <= 0) {
+        throw new IllegalArgumentException("initialUnitCount must be > 0, got " + initialUnitCount);
+      }
+    }
+
+    public static LobbyConfig local(int initialUnitCount) {
+      return local(NetConfig.DEFAULT_NET_PORT, initialUnitCount);
+    }
+
+    static LobbyConfig local(int port, int initialUnitCount) {
+      return new LobbyConfig(-1, port, initialUnitCount);
+    }
+
+    public static LobbyConfig tunnelled(int hostId, int initialUnitCount) {
+      if (hostId < 0) {
+        throw new IllegalArgumentException("tunnelled hostId must be >= 0, got " + hostId);
+      }
+      return new LobbyConfig(hostId, NetConfig.DEFAULT_NET_PORT, initialUnitCount);
+    }
+  }
+
   public Client(
       @Nullable Runnable cleanup_action,
       NetworkSelector network,
       MatchmakingClient matchmaking_client,
       @Nullable ChatHub chat_hub,
-      int host_id,
-      @Nullable LoadCallbackFactory starter_factory) {
-    this(cleanup_action, network, matchmaking_client, chat_hub, host_id, NetConfig.DEFAULT_NET_PORT, starter_factory);
-  }
-
-  Client(
-      @Nullable Runnable cleanup_action,
-      NetworkSelector network,
-      MatchmakingClient matchmaking_client,
-      @Nullable ChatHub chat_hub,
-      int host_id,
-      int port,
+      LobbyConfig config,
       @Nullable LoadCallbackFactory starter_factory) {
     this.cleanup_action = cleanup_action;
     this.network = network;
@@ -71,14 +89,14 @@ public final class Client implements MessageChannelHandler<LobbyCommand, LobbyEv
     this.starter_factory = starter_factory;
     this.unit_infos = new UnitInfo[MatchmakingConstants.MAX_PLAYERS];
     for (int i = 0; i < unit_infos.length; i++) {
-      unit_infos[i] = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+      unit_infos[i] = new UnitInfo(false, false, 0, false, config.initialUnitCount(), 0, 0, 0);
     }
     this.connection =
-        host_id != -1
-            ? new TunnelledConnection<>(matchmaking_client, host_id, COMMAND_CODEC, EVENT_CODEC, this)
+        config.hostId() != -1
+            ? new TunnelledConnection<>(matchmaking_client, config.hostId(), COMMAND_CODEC, EVENT_CODEC, this)
             : new FramedConnection<>(
                 network,
-                new InetSocketAddress(Utils.getLoopbackAddress(), port),
+                new InetSocketAddress(Utils.getLoopbackAddress(), config.port()),
                 COMMAND_CODEC,
                 EVENT_CODEC,
                 this,

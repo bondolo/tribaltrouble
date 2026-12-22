@@ -1,4 +1,4 @@
-package com.oddlabs.tt.simulation.model;
+package com.oddlabs.tt.simulation.model.manifest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -6,17 +6,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.oddlabs.tt.base.model.Tribe;
-import com.oddlabs.tt.simulation.model.TribesManifest.BounceSpecEntry;
-import com.oddlabs.tt.simulation.model.TribesManifest.BuildingEntry;
-import com.oddlabs.tt.simulation.model.TribesManifest.InstantHitSpec;
-import com.oddlabs.tt.simulation.model.TribesManifest.LightningCloudSpec;
-import com.oddlabs.tt.simulation.model.TribesManifest.MagicSpec;
-import com.oddlabs.tt.simulation.model.TribesManifest.PoisonFogSpec;
-import com.oddlabs.tt.simulation.model.TribesManifest.SonicBlastSpec;
-import com.oddlabs.tt.simulation.model.TribesManifest.StunSpec;
-import com.oddlabs.tt.simulation.model.TribesManifest.ThrowingSpec;
-import com.oddlabs.tt.simulation.model.TribesManifest.TribeEntry;
-import com.oddlabs.tt.simulation.model.TribesManifest.UnitEntry;
+import com.oddlabs.tt.simulation.model.BuildingType;
+import com.oddlabs.tt.simulation.model.UnitType;
+import com.oddlabs.tt.simulation.model.WeaponTier;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.BounceSpecEntry;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.BuildingEntry;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.InstantHitSpec;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.LightningCloudSpec;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.MagicSpec;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.PoisonFogSpec;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.SonicBlastSpec;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.StunSpec;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.ThrowingSpec;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.TribeEntry;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest.UnitEntry;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -82,7 +85,7 @@ final class TribesCodecTest {
   }
 
   private static void assertRatioBits(float expected, int numerator, int denominator) {
-    float actual = TribesManifest.evaluateRatio(List.of(numerator, denominator));
+    float actual = ManifestValidation.evaluateRatio(List.of(numerator, denominator));
     assertEquals(Float.floatToRawIntBits(expected), Float.floatToRawIntBits(actual));
   }
 

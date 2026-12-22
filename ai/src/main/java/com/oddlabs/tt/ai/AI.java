@@ -12,7 +12,6 @@ import com.oddlabs.tt.base.model.Difficulty;
 import com.oddlabs.tt.simulation.SimulationConfig;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.Action;
-import com.oddlabs.tt.simulation.model.BuildProductionContainer;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Target;
@@ -170,9 +169,10 @@ public abstract class AI {
     if (!armories.isEmpty()) {
       armory_under_construction = false;
       Building armoryBuilding = armories.getFirst();
-      owner.buildWeapons(armoryBuilding, WeaponTier.ROCK, BuildProductionContainer.INFINITE_LIMIT, true);
-      owner.buildWeapons(armoryBuilding, WeaponTier.IRON, BuildProductionContainer.INFINITE_LIMIT, true);
-      owner.buildWeapons(armoryBuilding, WeaponTier.RUBBER, BuildProductionContainer.INFINITE_LIMIT, true);
+      int infiniteLimit = owner.getWorld().getRules().production().infiniteLimit();
+      owner.buildWeapons(armoryBuilding, WeaponTier.ROCK, infiniteLimit, true);
+      owner.buildWeapons(armoryBuilding, WeaponTier.IRON, infiniteLimit, true);
+      owner.buildWeapons(armoryBuilding, WeaponTier.RUBBER, infiniteLimit, true);
     }
     if (!quarters.isEmpty()) {
       quarters_under_construction = false;

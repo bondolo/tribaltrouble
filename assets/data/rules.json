@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "world": {
+    "tickMilliseconds": 20,
+    "metersPerGridUnit": 2,
+    "gridUnitsPerPatchExp": 4,
+    "seaLevelFraction": 0.1,
+    "gameSpeedMultipliers": {
+      "PAUSE": 0.0,
+      "SLOW": 0.5,
+      "NORMAL": 1.0,
+      "FAST": 1.75,
+      "LUDICROUS": 4.0
+    }
+  },
+  "player": {
+    "initialUnitCount": 20,
+    "defaultMaxUnitCount": 250,
+    "maxBuildingCount": 20,
+    "radialSpawnRadiusMeters": 30.0
+  },
+  "building": {
+    "removeDelaySeconds": [1, 10],
+    "placingBorderGridTiles": 1,
+    "armoryMaxSupplyCount": 200,
+    "chieftainProgressPerTick": [1, 40],
+    "reproductionMinEffectiveUnits": 0.5,
+    "reproductionBaseRatePerSecond": [1, 11],
+    "reproductionExponent": [1, 3]
+  },
+  "production": {
+    "infiniteLimit": 30,
+    "forgeMaxBreakSeconds": 0.25,
+    "forgeBreakProbability": [1, 5],
+    "peonDeploySeconds": 0.5
+  },
+  "weaponTiers": {
+    "ROCK": {
+      "cost": {
+        "WOOD": 2,
+        "ROCK": 1
+      },
+      "buildManSeconds": 40.0,
+      "statusMultiplier": 1,
+      "flightMetersPerSecond": 20.0,
+      "deploySeconds": 1.0
+    },
+    "IRON": {
+      "cost": {
+        "WOOD": 2,
+        "IRON": 1
+      },
+      "buildManSeconds": 80.0,
+      "statusMultiplier": 3,
+      "flightMetersPerSecond": 25.0,
+      "deploySeconds": 1.5
+    },
+    "RUBBER": {
+      "cost": {
+        "WOOD": 2,
+        "ROCK": 1,
+        "IRON": 1,
+        "RUBBER": 1
+      },
+      "buildManSeconds": 120.0,
+      "statusMultiplier": 8,
+      "flightMetersPerSecond": 30.0,
+      "deploySeconds": 2.0
+    }
+  },
+  "supplies": {
+    "hitsPerHarvest": 10,
+    "initialCounts": {
+      "WOOD": 10,
+      "ROCK": 10,
+      "IRON": 10,
+      "RUBBER": 1
+    },
+    "respawnCheckIntervalSeconds": 10.0,
+    "maxEmptyFraction": 0.75,
+    "rubber": {
+      "spawnCheckIntervalSeconds": 60.0,
+      "maxGroups": 3,
+      "minChickensPerGroup": 3,
+      "maxChickensPerGroup": 7,
+      "speedMetersPerSecond": 8.0,
+      "maxMoveGridRadius": 5
+    }
+  },
+  "combat": {
+    "unitScanRangeGridTiles": 8,
+    "terrainMaxHitBonus": 0.25,
+    "terrainBonusHeightSpanMeters": 20.0,
+    "tower": {
+      "rangeBonusMeters": 8.0,
+      "attackHitChanceMultiplier": 3.0,
+      "statusValueMultiplier": 3
+    }
+  },
+  "units": {
+    "transportSpeedScale": [4, 5],
+    "attackCycleSeconds": 2.0,
+    "harvestCycleSeconds": 1.0,
+    "repairCycleSeconds": 1.0,
+    "repairsPerWood": 5,
+    "idleScanDelayMinSeconds": 1.0,
+    "idleScanDelayMaxSeconds": 2.0,
+    "deathAnimationSeconds": 3.0,
+    "deathLyingSeconds": 1.0,
+    "deathCorpsePersistenceSeconds": 60.0
+  },
+  "magic": {
+    "maxEnergySeconds": {
+      "POISON_FOG": 40.0,
+      "LIGHTNING_CLOUD": 70.0,
+      "STUN": 40.0,
+      "SONIC_BLAST": 70.0
+    }
+  }
+}

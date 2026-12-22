@@ -41,9 +41,6 @@ import org.jspecify.annotations.Nullable;
 /// Represents a mobile unit in the game world.
 public final class Unit extends Selectable<UnitTemplate> implements Occupant, Movable, UnitContext {
 
-  // Unit speed scale when transporting resources.
-  private static final float TRANSPORT_SPEED_SCALE = 4f / 5f;
-
   private static final int PENALTY_INCREMENT = 3;
   private static final int INITIAL_PATH_PENALTY = 5;
 
@@ -62,6 +59,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
 
   private final @Nullable String name;
   private final PathTracker path_tracker;
+  private final SimulationRules rules;
 
   private int hit_points;
   private Pose pose = Pose.IDLE;
@@ -73,7 +71,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   private boolean legacyDeferMountRangeBonus;
   private @Nullable FinderTrackerAlgorithm<? extends Supply> activeSupplyFinderTracker;
   private @Nullable FinderTrackerAlgorithm<Building> activeBuildingFinderTracker;
-  private UnitState defaultState = new Idling(AttackScanFilter.UNIT_RANGE, true);
+  private UnitState defaultState;
   private final UnitStateMachine stateMachine;
 
   public Unit(Player owner, float x, float y, @Nullable Target rally_point, UnitTemplate unit_template) {
@@ -101,6 +99,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
       boolean notify_by_chieftain,
       boolean grid_targets_only) {
     super(owner, unit_template);
+    this.rules = owner.getWorld().getRules();
     this.name = name;
     getAbilities().addAll(unit_template.getAbilities());
     register();
@@ -108,8 +107,9 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
     this.path_tracker = new PathTracker(getUnitGrid(), this);
     UnitSupplyContainerFactory factory = unit_template.getUnitSupplyContainerFactory();
     supply_container = factory != null ? (UnitSupplyContainer) factory.createContainer(this) : null;
-    magicCapability = unit_template.hasMagic() ? new MagicCapability() : null;
+    magicCapability = unit_template.hasMagic() ? new MagicCapability(rules.magic()) : null;
 
+    defaultState = new Idling(rules.combat().unitScanRangeGridTiles(), true);
     findInitialPosition(x, y, grid_targets_only);
     this.stateMachine = new UnitStateMachine(defaultState, this);
     if (!isChieftain()) {
@@ -244,12 +244,13 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
     UnitMount previous = mount;
     float exitX = previous.unmountPositionX();
     float exitY = previous.unmountPositionY();
+    int scanRange = rules.combat().unitScanRangeGridTiles();
     if (AppConfig.LEGACY_DETERMINISTIC) {
-      replaceDefaultAndRequestOrder(new Idling(AttackScanFilter.UNIT_RANGE, true));
+      replaceDefaultAndRequestOrder(new Idling(scanRange, true));
       mount = null;
     } else {
       mount = null;
-      replaceDefaultAndRequestOrder(new Idling(AttackScanFilter.UNIT_RANGE, true));
+      replaceDefaultAndRequestOrder(new Idling(scanRange, true));
     }
     enable();
     findInitialPosition(exitX, exitY, true);
@@ -295,7 +296,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   public float getMetersPerSecond() {
     assert !isDead();
     return supply_container != null && supply_container.getNumSupplies() > 0
-        ? TRANSPORT_SPEED_SCALE * getTemplate().getMetersPerSecond()
+        ? rules.units().transportSpeedScale() * getTemplate().getMetersPerSecond()
         : getTemplate().getMetersPerSecond();
   }
 
@@ -451,7 +452,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
 
         getWorld().getNotificationListener().onUnitDeath(this);
 
-        forceStateTransition(new Dying());
+        forceStateTransition(new Dying(rules.death()));
         if (AppConfig.LEGACY_DETERMINISTIC) {
           getWorld().getRandom().nextFloat();
         }
@@ -803,6 +804,11 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   }
 
   @Override
+  public SimulationRules getRules() {
+    return rules;
+  }
+
+  @Override
   public boolean isLegacyDeterministic() {
     return AppConfig.LEGACY_DETERMINISTIC;
   }
@@ -859,7 +865,7 @@ public final class Unit extends Selectable<UnitTemplate> implements Occupant, Mo
   @Override
   public void launchWeaponAttack(Selectable<?> target) {
     if (mount != null) {
-      getWeaponFactory().attack(this, target, mount.attackSpeedMultiplier());
+      getWeaponFactory().attack(this, target, mount.attackHitChanceMultiplier());
     } else {
       getWeaponFactory().attack(this, target);
     }

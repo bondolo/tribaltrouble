@@ -7,19 +7,24 @@ import java.util.List;
 
 /// Manages periodic replenishment and respawning of world resources and supplies.
 public class SupplyManager implements Animated {
-  private static final float SLEEP_TIME = 10f;
-  private static final float MAX_EMPTY_SUPPLIES = .75f;
-
   private final List<Supply> empty_supplies = new ArrayList<>();
   private final World world;
+  private final SimulationRules.SupplyRules supplyRules;
+  private final float sleepTime;
 
   private int total_num_supplies = 0;
   private float time;
 
   public SupplyManager(World world) {
+    this(world, world.getRules().supplies().respawnCheckIntervalSeconds());
+  }
+
+  protected SupplyManager(World world, float sleepTime) {
     this.world = world;
+    this.supplyRules = world.getRules().supplies();
+    this.sleepTime = sleepTime;
+    this.time = sleepTime;
     world.getAnimationManagerGameTime().registerAnimation(this);
-    resetCounter();
   }
 
   protected final World getWorld() {
@@ -27,11 +32,7 @@ public class SupplyManager implements Animated {
   }
 
   private void resetCounter() {
-    time = getSleepTime();
-  }
-
-  protected float getSleepTime() {
-    return SLEEP_TIME;
+    time = sleepTime;
   }
 
   public final void debugSpawnSupply() {
@@ -56,7 +57,7 @@ public class SupplyManager implements Animated {
   }
 
   protected boolean shouldSpawn() {
-    return (int) (total_num_supplies * MAX_EMPTY_SUPPLIES) < empty_supplies.size();
+    return (int) (total_num_supplies * supplyRules.maxEmptyFraction()) < empty_supplies.size();
   }
 
   protected void insertSupply() {

@@ -19,9 +19,11 @@ final class SimulationDataTest {
     assertNotSame(first, second);
     assertNotSame(first.geometryBounds(), second.geometryBounds());
     assertNotSame(first.tribeData(), second.tribeData());
+    assertNotSame(first.rules(), second.rules());
     assertNotSame(first.supplyGeometry(), second.supplyGeometry());
     assertNotNull(first.geometryBounds());
     assertNotNull(first.tribeData());
+    assertNotNull(first.rules());
     assertNotNull(first.supplyGeometry());
   }
 }

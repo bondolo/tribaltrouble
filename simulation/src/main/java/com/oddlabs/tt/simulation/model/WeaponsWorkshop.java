@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 /// Capability managing weapon stockpiles, build orders, and worker weapon production for a building.
 public final class WeaponsWorkshop {
   private final Building building;
+  private final SimulationRules rules;
   private final EnumMap<WeaponTier, SupplyContainer> weaponContainers = new EnumMap<>(WeaponTier.class);
   private final EnumMap<WeaponTier, BuildProductionContainer> buildContainers = new EnumMap<>(WeaponTier.class);
   private final WeaponsForge forge;
@@ -14,13 +15,18 @@ public final class WeaponsWorkshop {
   public WeaponsWorkshop(
       Building building, WorkerUnitContainer workerContainer, SupplyStorage supplyStorage, int maxSupplyCount) {
     this.building = building;
+    this.rules = building.getWorld().getRules();
+    SimulationRules.ProductionRules productionRules = rules.production();
     for (WeaponTier tier : WeaponTier.values()) {
       SupplyContainer weaponContainer = new SupplyContainer(maxSupplyCount);
       weaponContainers.put(tier, weaponContainer);
-      buildContainers.put(tier, new BuildProductionContainer(weaponContainer, supplyStorage, tier));
+      buildContainers.put(
+          tier,
+          new BuildProductionContainer(
+              productionRules.infiniteLimit(), weaponContainer, supplyStorage, tier, rules.weaponTier(tier)));
     }
     BuildProductionContainer[] productionContainers = buildContainers.values().toArray(BuildProductionContainer[]::new);
-    this.forge = new WeaponsForge(building, workerContainer, productionContainers);
+    this.forge = new WeaponsForge(building, workerContainer, productionContainers, productionRules);
   }
 
   public Optional<SupplyContainer> getWeaponContainer(WeaponTier tier) {
@@ -71,7 +77,7 @@ public final class WeaponsWorkshop {
   public int getWeaponStatusValue() {
     int total = 0;
     for (WeaponTier tier : WeaponTier.values()) {
-      total += getWeaponSupplyCount(tier) * tier.getStatusMultiplier();
+      total += getWeaponSupplyCount(tier) * rules.weaponTier(tier).statusMultiplier();
     }
     return total;
   }

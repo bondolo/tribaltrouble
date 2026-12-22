@@ -1,6 +1,5 @@
 package com.oddlabs.tt.simulation.state;
 
-import com.oddlabs.tt.simulation.model.AttackScanFilter;
 import com.oddlabs.tt.simulation.model.Selectable;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.pathfinder.Movable;
@@ -96,7 +95,7 @@ final class WalkingPhase {
 
   private UnitState.TickResult scanOrContinue(UnitContext context, UnitState ownerState) {
     if (scanAttack) {
-      Selectable<?> enemy = context.scanForEnemy(AttackScanFilter.UNIT_RANGE);
+      Selectable<?> enemy = context.scanForEnemy(context.getRules().combat().unitScanRangeGridTiles());
       if (enemy != null) {
         return UnitState.TickResult.interruptible(new Hunting(enemy, ownerState));
       }

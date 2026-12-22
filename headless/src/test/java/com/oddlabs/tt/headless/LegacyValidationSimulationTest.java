@@ -8,7 +8,6 @@ import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -16,6 +15,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
@@ -24,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /// Integration tests verifying bit-exact deterministic parity with legacy game execution.
+@NullMarked
 @Tag("integration")
 @Execution(ExecutionMode.CONCURRENT)
 final class LegacyValidationSimulationTest {
@@ -58,10 +59,11 @@ final class LegacyValidationSimulationTest {
     int seed = 42;
     IslandConfig islandConfig = new IslandConfig(Terrain.NATIVE, 256, 0.5f, 0.5f, 0.5f, seed);
 
-    WorldParameters worldParameters =
-        new WorldParameters("42", Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+    LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
+    var rules = runner.getSimulationData().rules();
+    WorldParameters worldParameters = WorldParameters.withDefaults("42", rules);
 
-    UnitInfo battleUnits = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo battleUnits = new UnitInfo(false, false, 0, false, rules.player().initialUnitCount(), 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players =
         List.of(
@@ -70,7 +72,6 @@ final class LegacyValidationSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 50_000, 50);
 
-    LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner();
     HeadlessMatchResult result = runner.run(config);
 
     System.out.println(

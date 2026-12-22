@@ -14,14 +14,12 @@ import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.TreeSupply;
 import com.oddlabs.tt.simulation.landscape.World;
-import com.oddlabs.tt.simulation.model.AttackScanFilter;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.EntityActivity;
 import com.oddlabs.tt.simulation.model.Model;
-import com.oddlabs.tt.simulation.model.MountUnitContainer;
 import com.oddlabs.tt.simulation.model.RockSupply;
-import com.oddlabs.tt.simulation.model.Supply;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.TowerMount;
@@ -80,9 +78,13 @@ final class UnitStatesTest {
     return world.spawnTree(UnitGrid.coordinateFromGrid(gridX), UnitGrid.coordinateFromGrid(gridY));
   }
 
+  private int unitScanRange() {
+    return world.getRules().combat().unitScanRangeGridTiles();
+  }
+
   @Test
   void testDyingStateLifecycleTimer() {
-    Dying dying = new Dying();
+    Dying dying = new Dying(world.getRules().death());
     UnitStateMachine machine = new UnitStateMachine(dying, context);
 
     assertEquals(EntityActivity.DEAD, machine.getActivity());
@@ -123,7 +125,7 @@ final class UnitStatesTest {
 
   @Test
   void testStunnedStateCountdownAndPreemptZeroDuration() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     UnitStateMachine machine = new UnitStateMachine(idle, context);
 
     // Zero-duration stun pops back immediately in zero ticks
@@ -154,7 +156,7 @@ final class UnitStatesTest {
   @Test
   void testStunnedStateLegacyAdditiveVsModernMaxDuration() {
     Target post = new LandscapeTarget(5, 5);
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Defending defending = new Defending(post, idle);
 
     // Primary-order query delegation while stunned over Defending
@@ -203,7 +205,7 @@ final class UnitStatesTest {
 
   @Test
   void testCastingMagicStatePhasesAndForceInterrupt() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     FakeMagicFactory factory = new FakeMagicFactory(1.0f, 2.0f, 3.0f);
     CastingMagic casting = new CastingMagic(factory, idle);
 
@@ -273,7 +275,7 @@ final class UnitStatesTest {
       UnitStateMachine interruptMachine = new UnitStateMachine(new CastingMagic(factory, idle), interruptContext);
       interruptMachine.animate(1.0f, interruptContext); // enters CASTING with magic != null
       assertFalse(removedOnInterrupt.get());
-      interruptMachine.forceTransition(new Dying(), interruptContext);
+      interruptMachine.forceTransition(new Dying(world.getRules().death()), interruptContext);
       assertTrue(removedOnInterrupt.get(), "onForceInterrupted must call magic.interrupt()");
     } finally {
       world.setNotificationListener(NotificationListener.EMPTY);
@@ -289,10 +291,10 @@ final class UnitStatesTest {
     context.setRandomSeed(12345L);
     Random modernMirror = new Random(12345L);
 
-    Idling modernPeonIdle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling modernPeonIdle = new Idling(unitScanRange(), true);
     UnitStateMachine modernPeonMachine = new UnitStateMachine(modernPeonIdle, context);
     assertTrue(modernPeonMachine.isIdle());
-    assertFalse(context.getEvents().contains("scanForEnemy:" + AttackScanFilter.UNIT_RANGE));
+    assertFalse(context.getEvents().contains("scanForEnemy:" + unitScanRange()));
     modernPeonMachine.animate(2.05f, context);
     assertEquals(modernMirror.nextFloat(), context.nextRandomFloat(), 1e-6f);
 
@@ -303,10 +305,10 @@ final class UnitStatesTest {
     Random mirror = new Random(12345L);
     float expectedDelay = 1f + mirror.nextFloat();
 
-    Idling peonIdle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling peonIdle = new Idling(unitScanRange(), true);
     UnitStateMachine peonMachine = new UnitStateMachine(peonIdle, legacyContext);
     assertTrue(peonMachine.isIdle());
-    assertFalse(legacyContext.getEvents().contains("scanForEnemy:" + AttackScanFilter.UNIT_RANGE));
+    assertFalse(legacyContext.getEvents().contains("scanForEnemy:" + unitScanRange()));
 
     // Sleep until just before expectedDelay expires
     peonMachine.animate(expectedDelay - 0.05f, legacyContext);
@@ -324,7 +326,7 @@ final class UnitStatesTest {
       warriorContext.setGridPosition(10, 10);
       warriorContext.setScannedEnemy(enemy);
 
-      Idling warriorIdle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+      Idling warriorIdle = new Idling(unitScanRange(), true);
       UnitStateMachine warriorMachine = new UnitStateMachine(warriorIdle, warriorContext);
 
       Hunting hunting = assertInstanceOf(Hunting.class, warriorMachine.getCurrentState());
@@ -361,7 +363,9 @@ final class UnitStatesTest {
       towerContext.setScannedEnemy(towerEnemy);
 
       int towerRange =
-          (int) (vikingPlayer.getWorld().getTribeData().maxThrowRange() + MountUnitContainer.ATTACK_RANGE_INCREASE);
+          (int)
+              (vikingPlayer.getWorld().getTribeData().maxThrowRange()
+                  + vikingPlayer.getWorld().getRules().tower().rangeBonusMeters());
       Idling towerIdle = new Idling(towerRange, false);
       UnitStateMachine towerMachine = new UnitStateMachine(towerIdle, towerContext);
       assertInstanceOf(Hunting.class, towerMachine.getCurrentState());
@@ -379,14 +383,14 @@ final class UnitStatesTest {
     TowerMount mount = new TowerMount(tower);
 
     Idling state = assertInstanceOf(Idling.class, mount.mountedDefaultState());
-    int expectedRange = (int) (world.getTribeData().maxThrowRange() + MountUnitContainer.ATTACK_RANGE_INCREASE);
+    int expectedRange = (int) (world.getTribeData().maxThrowRange() + world.getRules().tower().rangeBonusMeters());
     assertEquals(14, expectedRange);
     assertEquals(expectedRange, state.getScanRange());
   }
 
   @Test
   void testWalkingPhaseBackoffBlockerWakeAndOrders() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Target destination = new LandscapeTarget(20, 20);
     Walking walkOrder = new Walking(destination, false, idle);
 
@@ -458,7 +462,7 @@ final class UnitStatesTest {
 
   @Test
   void testDefendingStateAndScanAttackGiveUpReset() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Target guardPost = new LandscapeTarget(15, 15);
     Defending defending = new Defending(guardPost, idle);
 
@@ -497,7 +501,7 @@ final class UnitStatesTest {
 
   @Test
   void testHuntingStateStationaryAndPursuitCombatCycle() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, false);
+    Idling idle = new Idling(unitScanRange(), false);
     Unit enemy = spawnUnit(nativePlayer, 12, 10, UnitType.WARRIOR_ROCK);
     try {
       context.setGridPosition(10, 10);
@@ -538,7 +542,7 @@ final class UnitStatesTest {
       assertSame(idle, attackMachine.getCurrentState());
 
       // 2. Hunting pursuit <-> attack switching and give-up reset
-      Idling mobileIdle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+      Idling mobileIdle = new Idling(unitScanRange(), true);
       context.setGridPosition(0, 0);
       context.setDefaultWalkState(PathTracker.State.OK_INTERRUPTIBLE);
       Hunting hunting = new Hunting(enemy, mobileIdle);
@@ -579,7 +583,7 @@ final class UnitStatesTest {
 
   @Test
   void testWalkScanAttackWithPendingOrderPreservesPendingFallback() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Unit enemy = spawnUnit(nativePlayer, 18, 18, UnitType.WARRIOR_ROCK);
     try {
       // 1. Modern mode: explicit latched pending order takes precedence over stale walk scan
@@ -646,7 +650,7 @@ final class UnitStatesTest {
 
   @Test
   void testCastingMagicStateRestartsPreparationWhenPreemptedByStunAndResumed() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     FakeMagicFactory factory = new FakeMagicFactory(1.0f, 2.0f, 3.0f);
     CastingMagic casting = new CastingMagic(factory, idle);
 
@@ -681,7 +685,7 @@ final class UnitStatesTest {
 
   @Test
   void testPendingOrderQueryParityForStunAndAttack() {
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Unit enemy = spawnUnit(nativePlayer, 16, 15, UnitType.WARRIOR_ROCK);
     try {
       context.setGridPosition(15, 15);
@@ -723,11 +727,11 @@ final class UnitStatesTest {
   void testHarvestingStateFinderWalkSwingTimingAndExitConditions() {
     TreeSupply tree = spawnTree(20, 20);
     // Advance tree to 9 hits so the first swing harvests 1 wood
-    for (int i = 0; i < Supply.HITS_PER_HARVEST - 1; i++) {
+    for (int i = 0; i < world.getRules().supplies().hitsPerHarvest() - 1; i++) {
       assertFalse(tree.hit());
     }
 
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Gathering gatheringFallback = new Gathering(null, SupplyType.WOOD, idle);
 
     context.setHasSupplyContainer(true);
@@ -800,7 +804,7 @@ final class UnitStatesTest {
     }
     assertFalse(rock.isEmpty());
 
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Harvesting harvesting = new Harvesting(rock, SupplyType.ROCK, idle);
     context.setHasSupplyContainer(true);
     context.setMaxCarriedSupplyCount(5);
@@ -833,12 +837,12 @@ final class UnitStatesTest {
   @Test
   void testGatheringStateFullLoopDropoffOverflowAndGiveUpTransfer() {
     TreeSupply tree = spawnTree(15, 15);
-    for (int i = 0; i < Supply.HITS_PER_HARVEST - 1; i++) {
+    for (int i = 0; i < world.getRules().supplies().hitsPerHarvest() - 1; i++) {
       tree.hit();
     }
     Building armory = placeBuiltBuilding(vikingPlayer, BuildingType.ARMORY, 30, 30);
 
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Gathering gathering = new Gathering(tree, SupplyType.WOOD, idle);
 
     context.setHasSupplyContainer(true);
@@ -916,14 +920,14 @@ final class UnitStatesTest {
   @Test
   void testPlacingBuildingToRepairingToHarvestingZeroTickCascade() {
     TreeSupply tree = spawnTree(25, 16);
-    for (int i = 0; i < Supply.HITS_PER_HARVEST - 1; i++) {
+    for (int i = 0; i < world.getRules().supplies().hitsPerHarvest() - 1; i++) {
       tree.hit();
     }
     Building tower =
         new Building(vikingPlayer, vikingPlayer.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 16, 16);
     assertFalse(tower.isPlaced());
 
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     PlacingBuilding placing = new PlacingBuilding(tower, idle);
 
     // Position peon within tower.getSize() (~2.93) with 0 carried wood
@@ -962,7 +966,7 @@ final class UnitStatesTest {
   void testPlacingBuildingWalksAndHandlesIllegalOrDeadSites() {
     Building tower =
         new Building(vikingPlayer, vikingPlayer.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 20, 20);
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     PlacingBuilding placing = new PlacingBuilding(tower, idle);
 
     // Out of range -> walks with PLACING_BUILDING activity
@@ -993,7 +997,7 @@ final class UnitStatesTest {
     armory.repair(maxHp - 8); // 7 HP remaining to full
     int hpBefore = armory.getHitPoints();
 
-    Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling idle = new Idling(unitScanRange(), true);
     Repairing repairArmory = new Repairing(armory, idle);
 
     context.setHasSupplyContainer(true);
@@ -1015,7 +1019,7 @@ final class UnitStatesTest {
     assertTrue(context.getEvents().contains("consumeOneWoodForRepair"));
 
     // Execute 4 full 1-second repair cycles -> still in RepairCyclePhase
-    for (int i = 0; i < Repairing.RepairCyclePhase.REPAIRS_PER_SUPPLY - 1; i++) {
+    for (int i = 0; i < world.getRules().units().repairsPerWood() - 1; i++) {
       machine.animate(0.6f, context);
       machine.animate(0.45f, context);
       assertSame(repairArmory, machine.getCurrentState());
@@ -1072,7 +1076,7 @@ final class UnitStatesTest {
     Building tower = placeBuiltBuilding(vikingPlayer, BuildingType.TOWER, 18, 18);
     Building armory = placeBuiltBuilding(vikingPlayer, BuildingType.ARMORY, 28, 28);
 
-    Idling fallbackIdle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+    Idling fallbackIdle = new Idling(unitScanRange(), true);
 
     // 1. EnteringBuilding walks to building and handles re-entrant mount forceTransition
     context.setGridPosition(5, 5);
@@ -1084,7 +1088,9 @@ final class UnitStatesTest {
     assertEquals(EntityActivity.OTHER, enterMachine.getActivity());
 
     int towerRange =
-        (int) (vikingPlayer.getWorld().getTribeData().maxThrowRange() + MountUnitContainer.ATTACK_RANGE_INCREASE);
+        (int)
+            (vikingPlayer.getWorld().getTribeData().maxThrowRange()
+                + vikingPlayer.getWorld().getRules().tower().rangeBonusMeters());
     Idling towerIdle = new Idling(towerRange, false);
     context.setEnterBuildingHook(_ -> enterMachine.forceTransition(towerIdle, context));
     context.setGridPosition(19, 18);
@@ -1108,7 +1114,7 @@ final class UnitStatesTest {
     assertTrue(transferMachine.isMoving());
     assertTrue(transferContext.getEvents().contains("initSupplyBuildingFinderWalk"));
 
-    Dying terminalDying = new Dying();
+    Dying terminalDying = new Dying(world.getRules().death());
     transferContext.setEnterBuildingHook(_ -> transferMachine.forceTransition(terminalDying, transferContext));
     transferContext.setGridPosition(29, 28);
     transferContext.setDefaultWalkState(PathTracker.State.DONE);
@@ -1128,7 +1134,7 @@ final class UnitStatesTest {
     TreeSupply tree = spawnTree(15, 15);
     Unit enemy = spawnUnit(nativePlayer, 32, 30, UnitType.PEON);
     try {
-      Idling idle = new Idling(AttackScanFilter.UNIT_RANGE, true);
+      Idling idle = new Idling(unitScanRange(), true);
       Hunting fallbackHunt = new Hunting(enemy, idle);
 
       context.setGridPosition(31, 30);
@@ -1160,6 +1166,81 @@ final class UnitStatesTest {
         enemy.remove();
       }
     }
+  }
+
+  @Test
+  void testNonDefaultRulesDriveStateTimingsAndScanRange() {
+    SimulationRules base = world.getRules();
+    SimulationRules.UnitRules u = base.units();
+    SimulationRules.DeathRules customDeath = new SimulationRules.DeathRules(1.5f, 0.5f, 2.0f);
+    SimulationRules customRules =
+        new SimulationRules(
+            base.world(),
+            base.player(),
+            base.building(),
+            base.production(),
+            base.weaponTiers(),
+            base.supplies(),
+            base.rubber(),
+            new SimulationRules.CombatRules(
+                12, base.combat().terrainMaxHitBonus(), base.combat().terrainBonusHeightSpanMeters()),
+            base.tower(),
+            new SimulationRules.UnitRules(
+                u.transportSpeedScale(), 1.0f, 0.5f, 0.5f, 2, u.idleScanDelayMinSeconds(), u.idleScanDelayMaxSeconds()),
+            customDeath,
+            base.magic());
+    context.setRules(customRules);
+
+    // Hunting uses custom attackCycleSeconds (1.0s)
+    Unit enemy = spawnUnit(nativePlayer, 10, 10, UnitType.PEON);
+    try {
+      context.setGridPosition(10, 10);
+      Hunting hunting = new Hunting(enemy, new Idling(12, true));
+      new UnitStateMachine(hunting, context);
+      assertEquals(1.0f, context.getLastActionDuration(), 1e-6f);
+    } finally {
+      if (!enemy.isDead()) {
+        enemy.remove();
+      }
+    }
+
+    // Repairing completes after custom repairsPerWood (2) cycles of 0.5s each
+    Building damaged =
+        new Building(vikingPlayer, vikingPlayer.getTribeInfo().getBuildingTemplate(BuildingType.TOWER), 20, 20);
+    damaged.place();
+    context.setGridPosition(20, 21);
+    context.setCarriedSupplyType(SupplyType.WOOD);
+    context.setCarriedSupplyCount(1);
+    context.setWeaponSecondsPerRelease(0.25f);
+    Repairing repairing = new Repairing(damaged, new Idling(12, true));
+    UnitStateMachine repairMachine = new UnitStateMachine(repairing, context);
+    assertEquals(0.5f, context.getLastActionDuration(), 1e-6f);
+    repairMachine.animate(0.55f, context);
+    assertEquals(UnitState.StepStatus.INTERRUPTIBLE, repairMachine.getLastStepStatus());
+    repairMachine.animate(0.55f, context);
+    assertEquals(UnitState.StepStatus.DONE, repairMachine.getLastStepStatus());
+
+    // Dying removes unit after 1.5 + 0.5 + 2.0 = 4.0s
+    FakeUnitContext deathContext = new FakeUnitContext();
+    deathContext.setRules(customRules);
+    Dying dying = new Dying(customDeath);
+    UnitStateMachine deathMachine = new UnitStateMachine(dying, deathContext);
+    assertEquals(1.5f, deathContext.getLastActionDuration(), 1e-6f);
+    for (int i = 0; i < 199; i++) {
+      deathMachine.animate(0.02f, deathContext);
+    }
+    assertFalse(deathContext.isDead());
+    deathMachine.animate(0.1f, deathContext);
+    assertTrue(deathContext.isDead());
+
+    // WalkingPhase aggressive scan passes custom unitScanRangeGridTiles (12)
+    FakeUnitContext walkContext = new FakeUnitContext();
+    walkContext.setRules(customRules);
+    walkContext.setDefaultWalkState(PathTracker.State.OK_INTERRUPTIBLE);
+    WalkingPhase phase = new WalkingPhase();
+    phase.start(true);
+    phase.step(0.02f, walkContext, new Idling(12, true));
+    assertTrue(walkContext.getEvents().contains("scanForEnemy:12"));
   }
 
   private static final class FakeMagicFactory implements MagicFactory {

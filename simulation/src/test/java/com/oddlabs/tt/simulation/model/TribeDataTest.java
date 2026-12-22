@@ -11,6 +11,7 @@ import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.global.AppConfig;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest;
 import com.oddlabs.tt.simulation.model.weapon.MagicFactory;
 import com.oddlabs.tt.simulation.model.weapon.WeaponFactory;
 import java.io.IOException;

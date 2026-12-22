@@ -34,6 +34,7 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.DeployType;
 import com.oddlabs.tt.simulation.model.MagicType;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.SupplyCounter;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Unit;
@@ -427,13 +428,14 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
     harvest_back_button.place(harvest_rubber_button, Placement.BOTTOM_MID);
     harvest_group.compileCanvas(GROUP_LEFT_OFFSET, GROUP_BOTTOM_OFFSET, GROUP_RIGHT_OFFSET, GROUP_TOP_OFFSET);
 
+    SimulationRules rules = viewer.getWorld().getRules();
     build_weapon_rock_button =
         new BuildSpinner(
             viewer,
             player_interface,
             tribeIcons.buildWeaponRockIcon(),
             i18n("build_rock_tip"),
-            icons.toIconList(WeaponTier.ROCK.getCost()),
+            icons.toIconList(rules.weaponTier(WeaponTier.ROCK).cost()),
             GameAction.RES_ROCK,
             GameAction.RES_ROCK_DEC,
             WeaponTier.ROCK);
@@ -444,7 +446,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             tribeIcons.buildWeaponIronIcon(),
             i18n("build_iron_tip"),
-            icons.toIconList(WeaponTier.IRON.getCost()),
+            icons.toIconList(rules.weaponTier(WeaponTier.IRON).cost()),
             GameAction.RES_IRON,
             GameAction.RES_IRON_DEC,
             WeaponTier.IRON);
@@ -455,7 +457,7 @@ public final class ActionButtonPanel extends GUIObject implements Animated, Acti
             player_interface,
             tribeIcons.buildWeaponRubberIcon(),
             i18n("build_chicken_tip"),
-            icons.toIconList(WeaponTier.RUBBER.getCost()),
+            icons.toIconList(rules.weaponTier(WeaponTier.RUBBER).cost()),
             GameAction.RES_CHICKEN,
             GameAction.RES_CHICKEN_DEC,
             WeaponTier.RUBBER);

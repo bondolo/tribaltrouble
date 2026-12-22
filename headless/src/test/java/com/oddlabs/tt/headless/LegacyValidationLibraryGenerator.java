@@ -10,7 +10,6 @@ import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.SimulationData;
-import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -99,7 +98,7 @@ final class LegacyValidationLibraryGenerator {
 
     inputs.parallelStream()
         .forEach(input -> {
-          HeadlessMatchConfig config = toMatchConfig(input);
+          HeadlessMatchConfig config = toMatchConfig(input, simulationData);
           LegacyValidationMatchRunner runner = new LegacyValidationMatchRunner(simulationData);
           HeadlessMatchResult result = runner.run(config);
           verifyBaselineParity(input, result, allowBaselineChange);
@@ -136,17 +135,17 @@ final class LegacyValidationLibraryGenerator {
     System.out.println("Successfully regenerated " + targetCsv);
   }
 
-  private static HeadlessMatchConfig toMatchConfig(RunInput input) {
+  private static HeadlessMatchConfig toMatchConfig(RunInput input, SimulationData simulationData) {
     IslandConfig islandConfig =
         new IslandConfig(
             input.terrain(), input.metersPerWorld(), input.hills(), input.vegetation(), input.supplies(), input.seed());
 
-    WorldParameters worldParameters =
-        new WorldParameters("MAP", Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+    var rules = simulationData.rules();
+    WorldParameters worldParameters = WorldParameters.withDefaults("MAP", rules);
 
     String[] playerTokens = input.playersStr().split(";");
     List<HeadlessMatchConfig.PlayerConfig> players = new ArrayList<>();
-    UnitInfo unitInfo = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo unitInfo = new UnitInfo(false, false, 0, false, rules.player().initialUnitCount(), 0, 0, 0);
 
     for (int i = 0; i < playerTokens.length; i++) {
       String[] parts = playerTokens[i].split(":");

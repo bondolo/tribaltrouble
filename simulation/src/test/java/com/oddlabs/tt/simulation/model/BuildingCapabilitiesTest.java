@@ -76,9 +76,10 @@ final class BuildingCapabilitiesTest {
 
   @Test
   void testDeployTypeDurations() {
-    assertEquals(1f, DeployType.ROCK_WARRIOR.getDeploySeconds());
-    assertEquals(1.5f, DeployType.IRON_WARRIOR.getDeploySeconds());
-    assertEquals(2f, DeployType.RUBBER_WARRIOR.getDeploySeconds());
+    SimulationRules rules = TestWorlds.loadSimulationData().rules();
+    assertEquals(1f, rules.deploySeconds(DeployType.ROCK_WARRIOR));
+    assertEquals(1.5f, rules.deploySeconds(DeployType.IRON_WARRIOR));
+    assertEquals(2f, rules.deploySeconds(DeployType.RUBBER_WARRIOR));
     for (DeployType peonType :
         List.of(
             DeployType.PEON,
@@ -90,7 +91,7 @@ final class BuildingCapabilitiesTest {
             DeployType.PEON_TRANSPORT_IRON,
             DeployType.PEON_HARVEST_RUBBER,
             DeployType.PEON_TRANSPORT_RUBBER)) {
-      assertEquals(0.5f, peonType.getDeploySeconds());
+      assertEquals(0.5f, rules.deploySeconds(peonType));
     }
   }
 

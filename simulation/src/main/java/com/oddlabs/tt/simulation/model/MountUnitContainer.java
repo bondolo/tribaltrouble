@@ -7,8 +7,6 @@ import org.jspecify.annotations.Nullable;
 
 /// Unit container mounted atop a defensive tower holding a single ranged warrior.
 public final class MountUnitContainer extends UnitContainer {
-  public static final float ATTACK_RANGE_INCREASE = 8f;
-
   private final Building building;
   private @Nullable Unit unit;
 

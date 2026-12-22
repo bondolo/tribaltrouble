@@ -2,15 +2,14 @@ package com.oddlabs.tt.simulation.model.weapon;
 
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.model.Selectable;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.Target;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.WeaponTier;
 import org.jspecify.annotations.Nullable;
 
+/// Base factory resolving hit rolls, terrain elevation bonuses, and attack execution for unit weapons.
 public abstract sealed class WeaponFactory permits InstantHitFactory, ThrowingFactory {
-  private static final float TERRAIN_MAX_BONUS = .25f;
-  private static final float TERRAIN_BONUS_PER_HEIGHT = TERRAIN_MAX_BONUS / 20f;
-
   private final float hit_chance;
   private final float range;
   private final float release_ratio;
@@ -42,17 +41,18 @@ public abstract sealed class WeaponFactory permits InstantHitFactory, ThrowingFa
     return release_ratio;
   }
 
-  private static float computeTerrainBonus(HeightMap heightmap, Target src, Target dst) {
+  private static float computeTerrainBonus(
+      HeightMap heightmap, SimulationRules.CombatRules combatRules, Target src, Target dst) {
     float src_z = heightmap.getNearestHeight(src.getPositionX(), src.getPositionY());
     float dst_z = heightmap.getNearestHeight(dst.getPositionX(), dst.getPositionY());
-    float bonus = (src_z - dst_z) * TERRAIN_BONUS_PER_HEIGHT;
-    bonus = Math.clamp(bonus, -TERRAIN_MAX_BONUS, TERRAIN_MAX_BONUS);
+    float bonus = (src_z - dst_z) * combatRules.terrainBonusPerMeter();
+    bonus = Math.clamp(bonus, -combatRules.terrainMaxHitBonus(), combatRules.terrainMaxHitBonus());
     return bonus;
   }
 
   public final void attack(Unit src, Selectable<?> target, float factor) {
     /* GAMEPLAY: Terrain bonus, according to who is positioned highest */
-    float terrain_bonus = computeTerrainBonus(src.getOwner().getWorld().getHeightMap(), src, target);
+    float terrain_bonus = computeTerrainBonus(src.getWorld().getHeightMap(), src.getRules().combat(), src, target);
     float difficulty_bonus = src.getOwner().getHitBonus();
     boolean hit =
         target.getOwner().getWorld().getRandom().nextFloat()

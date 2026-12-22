@@ -1,10 +1,14 @@
 package com.oddlabs.tt.simulation.model;
 
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
-/// Captures the supply types and amounts needed for a production.
-public record Cost(Map<SupplyType, Integer> costs, int[] amounts) {
+/// Immutable supply types and amounts needed for a production.
+public final class Cost {
+  private final Map<SupplyType, Integer> costs;
+  private final int[] amounts;
 
   /// Functional consumer for iterating supply costs without allocation.
   @FunctionalInterface
@@ -13,7 +17,8 @@ public record Cost(Map<SupplyType, Integer> costs, int[] amounts) {
   }
 
   public Cost(Map<SupplyType, Integer> costs) {
-    this(new EnumMap<>(costs), createAmounts(costs));
+    this.costs = costs.isEmpty() ? Map.of() : Collections.unmodifiableMap(new EnumMap<>(costs));
+    this.amounts = createAmounts(this.costs);
   }
 
   private static int[] createAmounts(Map<SupplyType, Integer> map) {
@@ -23,6 +28,10 @@ public record Cost(Map<SupplyType, Integer> costs, int[] amounts) {
       arr[type.ordinal()] = map.getOrDefault(type, 0);
     }
     return arr;
+  }
+
+  public Map<SupplyType, Integer> costs() {
+    return costs;
   }
 
   public int getCost(SupplyType supplyType) {
@@ -38,5 +47,20 @@ public record Cost(Map<SupplyType, Integer> costs, int[] amounts) {
         action.accept(type, amount);
       }
     }
+  }
+
+  @Override
+  public boolean equals(@Nullable Object obj) {
+    return this == obj || (obj instanceof Cost other && costs.equals(other.costs));
+  }
+
+  @Override
+  public int hashCode() {
+    return costs.hashCode();
+  }
+
+  @Override
+  public String toString() {
+    return "Cost" + costs;
   }
 }

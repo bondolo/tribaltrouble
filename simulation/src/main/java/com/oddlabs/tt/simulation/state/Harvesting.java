@@ -61,10 +61,8 @@ public final class Harvesting implements UnitState {
     giveUpTracker.reset();
   }
 
-  /// Reusable 1-second harvesting swing cycle striking a supply node at the weapon release point.
+  /// Reusable harvesting swing cycle striking a supply node at the weapon release point.
   private static final class HarvestCyclePhase {
-    private static final float SECONDS_PER_CYCLE = 1f;
-
     private @Nullable Supply supply;
     private float cycleTime;
     private boolean sound;
@@ -84,7 +82,7 @@ public final class Harvesting implements UnitState {
     }
 
     private void restartCycle(UnitContext context) {
-      context.startAction(Unit.Pose.ACTING, SECONDS_PER_CYCLE);
+      context.startAction(Unit.Pose.ACTING, context.getRules().units().harvestCycleSeconds());
       cycleTime = 0f;
       sound = false;
     }
@@ -94,12 +92,13 @@ public final class Harvesting implements UnitState {
       if (activeSupply == null) {
         return TickResult.DONE;
       }
+      float secondsPerCycle = context.getRules().units().harvestCycleSeconds();
       cycleTime += dt;
-      if (cycleTime > context.getWeaponSecondsPerRelease(1f / SECONDS_PER_CYCLE) && !sound) {
+      if (cycleTime > context.getWeaponSecondsPerRelease(1f / secondsPerCycle) && !sound) {
         sound = true;
         context.onHarvestSwing(activeSupply);
       }
-      if (cycleTime > SECONDS_PER_CYCLE) {
+      if (cycleTime > secondsPerCycle) {
         restartCycle(context);
         if (context.isSupplyFull() || activeSupply.isEmpty()) {
           return TickResult.DONE;

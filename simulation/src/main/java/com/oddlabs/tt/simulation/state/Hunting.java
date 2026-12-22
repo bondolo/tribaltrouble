@@ -6,8 +6,6 @@ import org.jspecify.annotations.Nullable;
 
 /// Combat state alternating between `AttackThrowPhase` strikes and optional `WalkingPhase` pursuit into attack range.
 public final class Hunting implements UnitState {
-  private static final float SECONDS_PER_ATTACK = 2f;
-
   private final Selectable<?> target;
   private final boolean canMove;
   private final UnitState fallbackState;
@@ -93,10 +91,11 @@ public final class Hunting implements UnitState {
     }
 
     void start(UnitContext context) {
-      float attackRate = 1f / SECONDS_PER_ATTACK;
+      float secondsPerAttack = context.getRules().units().attackCycleSeconds();
+      float attackRate = 1f / secondsPerAttack;
       stageTimeRemaining = context.getWeaponSecondsPerRelease(attackRate);
       stage = ThrowStage.THROWING;
-      context.startAction(Unit.Pose.ACTING, SECONDS_PER_ATTACK);
+      context.startAction(Unit.Pose.ACTING, secondsPerAttack);
     }
 
     boolean isActive() {
@@ -110,8 +109,9 @@ public final class Hunting implements UnitState {
         case IDLE -> TickResult.DONE;
         case THROWING -> {
           if (stageTimeRemaining <= 0) {
+            float secondsPerAttack = context.getRules().units().attackCycleSeconds();
             context.launchWeaponAttack(target);
-            stageTimeRemaining += SECONDS_PER_ATTACK - context.getWeaponSecondsPerRelease(1f / SECONDS_PER_ATTACK);
+            stageTimeRemaining += secondsPerAttack - context.getWeaponSecondsPerRelease(1f / secondsPerAttack);
             stage = ThrowStage.RELEASED;
           }
           yield TickResult.UNINTERRUPTIBLE;

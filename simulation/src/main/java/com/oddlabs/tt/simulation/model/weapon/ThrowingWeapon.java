@@ -16,6 +16,7 @@ import java.util.List;
 public abstract sealed class ThrowingWeapon extends Model implements Animated
     permits RotatingThrowingWeapon, DirectedThrowingWeapon {
   private final ThrowingWeaponSpec spec;
+  private final float flightMetersPerSecond;
   private final boolean hit;
   private final Unit src;
 
@@ -37,6 +38,7 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
   ThrowingWeapon(boolean hit, Unit src, Selectable<?> target, ThrowingWeaponSpec spec) {
     super(src.getOwner().getWorld());
     this.spec = spec;
+    this.flightMetersPerSecond = src.getRules().weaponTier(spec.tier()).flightMetersPerSecond();
     this.src = src;
     this.hit = hit;
 
@@ -124,7 +126,7 @@ public abstract sealed class ThrowingWeapon extends Model implements Animated
     if (bouncing && bounce != null && bounce.bouncingMetersPerSecond() != null) {
       return bounce.bouncingMetersPerSecond();
     }
-    return spec.tier().getMetersPerSecond();
+    return flightMetersPerSecond;
   }
 
   private void updateTarget() {

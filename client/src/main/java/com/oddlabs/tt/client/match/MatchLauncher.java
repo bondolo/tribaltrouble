@@ -23,7 +23,6 @@ import com.oddlabs.tt.procedural.landscape.IslandGenerator;
 import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.util.Utils;
 import java.net.InetAddress;
@@ -59,13 +58,21 @@ public final class MatchLauncher {
       MultiplayerLobby owner,
       MultiplayerGameInfo inGameInfo) {
     Game game = inGameInfo.getGame();
-    WorldParameters worldParams = new WorldParameters(game.mapcode(), Player.INITIAL_UNIT_COUNT, game.maxUnitCount());
+    int initialUnitCount = peer.getRules().player().initialUnitCount();
+    WorldParameters worldParams = new WorldParameters(game.mapcode(), initialUnitCount, game.maxUnitCount());
     var matchmakingClient = peer.getNetwork().getMatchmakingClient();
     var chatHub = peer.getNetwork().getChatHub();
     var networkSelector = peer.getNetwork().getSelector();
     LoadCallbackFactory starterFactory =
         createStarterFactory(worldParams, inGameInfo, new DefaultWorldInitAction(), peer, screenManager);
-    Client client = new Client(null, networkSelector, matchmakingClient, chatHub, hostId, starterFactory);
+    Client client =
+        new Client(
+            null,
+            networkSelector,
+            matchmakingClient,
+            chatHub,
+            Client.LobbyConfig.tunnelled(hostId, initialUnitCount),
+            starterFactory);
     GameNetwork gameNetwork = new GameNetwork(null, client);
     ConnectingForm connectingForm =
         new ConnectingForm(gameNetwork, guiRoot, owner, screenManager, peer.getAudioManager());
@@ -95,7 +102,15 @@ public final class MatchLauncher {
         new Server(
             networkSelector, matchmakingClient, game, address, islandConfig, multiplayer, aiNames, deterministicSeed);
     LoadCallbackFactory starterFactory = createStarterFactory(worldParams, inGameInfo, initAction, peer, screenManager);
-    Client client = new Client(server::close, networkSelector, matchmakingClient, chatHub, -1, starterFactory);
+    int initialUnitCount = peer.getRules().player().initialUnitCount();
+    Client client =
+        new Client(
+            server::close,
+            networkSelector,
+            matchmakingClient,
+            chatHub,
+            Client.LobbyConfig.local(initialUnitCount),
+            starterFactory);
     GameNetwork gameNetwork = new GameNetwork(server, client);
     if (multiplayer) {
       ConnectingForm connectingForm =

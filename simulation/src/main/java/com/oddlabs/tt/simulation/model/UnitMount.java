@@ -12,7 +12,7 @@ public interface UnitMount {
 
   boolean forwardsDamageToHost();
 
-  float attackSpeedMultiplier();
+  float attackHitChanceMultiplier();
 
   int statusValueMultiplier();
 

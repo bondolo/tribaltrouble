@@ -16,6 +16,7 @@ import com.oddlabs.tt.base.matchmaking.Game;
 import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.util.Utils;
@@ -25,6 +26,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,8 +34,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /// Exercises pre-game lobby synchronization, chat, and disconnect handling over matchmaking tunnels.
+@NullMarked
 @Timeout(20)
 final class TunnelledLobbyIntegrationTest {
+  private static final int INITIAL_UNIT_COUNT = TestWorlds.loadSimulationData().rules().player().initialUnitCount();
   private static final String[] AI_NAMES = {"Bot0", "Bot1", "Bot2", "Bot3", "Bot4", "Bot5"};
   private final DBUtils dbUtils;
   private final DBInterface database;
@@ -105,15 +109,20 @@ final class TunnelledLobbyIntegrationTest {
       Server lobbyServer =
           new Server(selector, host, game, Utils.getLoopbackAddress(), 0, expectedConfig, true, AI_NAMES, 1234L);
       Client hostClient =
-          new Client(lobbyServer::close, selector, host, network.getChatHub(), -1, lobbyServer.getPort(), null);
+          new Client(
+              lobbyServer::close,
+              selector,
+              host,
+              network.getChatHub(),
+              Client.LobbyConfig.local(lobbyServer.getPort(), INITIAL_UNIT_COUNT),
+              null);
       Client guestClient =
           new Client(
               null,
               selector,
               guest,
               network.getChatHub(),
-              Objects.requireNonNull(host.getHostId()),
-              lobbyServer.getPort(),
+              Client.LobbyConfig.tunnelled(Objects.requireNonNull(host.getHostId()), INITIAL_UNIT_COUNT),
               null);
       RecordingConfigurationListener hostConfiguration = new RecordingConfigurationListener();
       RecordingConfigurationListener guestConfiguration = new RecordingConfigurationListener();

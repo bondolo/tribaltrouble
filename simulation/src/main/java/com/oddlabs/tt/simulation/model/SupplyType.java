@@ -1,6 +1,9 @@
 package com.oddlabs.tt.simulation.model;
 
+import io.micronaut.serde.annotation.Serdeable;
+
 /// Logical identifiers for resource supply types in the simulation.
+@Serdeable
 public enum SupplyType {
   WOOD,
   ROCK,

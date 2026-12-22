@@ -140,7 +140,7 @@ final class WeaponAccessory implements StaticAccessory {
 
   private float getSpearMetersPerSecond() {
     WeaponTier tier = unit.getTemplate().getUnitType().getWeaponTier();
-    return tier != null ? tier.getMetersPerSecond() : WeaponTier.ROCK.getMetersPerSecond();
+    return unit.getRules().weaponTier(tier != null ? tier : WeaponTier.ROCK).flightMetersPerSecond();
   }
 
   private float computeSpearTargetPitch() {

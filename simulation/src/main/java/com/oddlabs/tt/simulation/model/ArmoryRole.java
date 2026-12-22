@@ -5,21 +5,18 @@ import java.util.Optional;
 
 /// Operational role for armory buildings storing resources, crafting weapons, and deploying workers or warriors.
 public final class ArmoryRole implements BuildingRole, SupplyStorage {
-  private static final int MAX_SUPPLY_COUNT = 200;
-
-  private final Building building;
   private final WorkerUnitContainer workerContainer;
   private final EnumMap<SupplyType, SupplyContainer> resourceContainers = new EnumMap<>(SupplyType.class);
   private final WeaponsWorkshop weaponsWorkshop;
   private final UnitDeployment deployment;
 
   public ArmoryRole(Building building) {
-    this.building = building;
+    int maxSupplyCount = building.getBuildingRules().armoryMaxSupplyCount();
     this.workerContainer = new WorkerUnitContainer(building);
     for (SupplyType type : SupplyType.getValues()) {
-      resourceContainers.put(type, new SupplyContainer(MAX_SUPPLY_COUNT));
+      resourceContainers.put(type, new SupplyContainer(maxSupplyCount));
     }
-    this.weaponsWorkshop = new WeaponsWorkshop(building, workerContainer, this, MAX_SUPPLY_COUNT);
+    this.weaponsWorkshop = new WeaponsWorkshop(building, workerContainer, this, maxSupplyCount);
 
     EnumMap<DeployType, DeployContainer> deployContainers = new EnumMap<>(DeployType.class);
     deployContainers.put(

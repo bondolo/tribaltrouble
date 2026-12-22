@@ -4,20 +4,31 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import java.io.IOException;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/// Unit tests verifying {@link WeaponTier} costs, build times, multipliers, and mappings.
+/// Unit tests verifying {@link WeaponTier} mappings and externalized {@link SimulationRules.WeaponTierRules} values.
+@NullMarked
 final class WeaponTierTest {
+  private static SimulationRules rules;
+
+  @BeforeAll
+  static void loadRules() throws IOException {
+    rules = SimulationData.load().rules();
+  }
 
   @Test
   void testRockWeaponProperties() {
     WeaponTier tier = WeaponTier.ROCK;
+    SimulationRules.WeaponTierRules tierRules = rules.weaponTier(tier);
     assertSame(SupplyType.ROCK, tier.getSupplyType());
     assertSame(DeployType.ROCK_WARRIOR, tier.getDeployType());
-    assertEquals(40f, tier.getBuildTime());
-    assertEquals(1, tier.getStatusMultiplier());
+    assertEquals(40f, tierRules.buildManSeconds());
+    assertEquals(1, tierRules.statusMultiplier());
 
-    Cost cost = tier.getCost();
+    Cost cost = tierRules.cost();
     assertEquals(2, cost.getCost(SupplyType.WOOD));
     assertEquals(1, cost.getCost(SupplyType.ROCK));
     assertEquals(0, cost.getCost(SupplyType.IRON));
@@ -27,12 +38,13 @@ final class WeaponTierTest {
   @Test
   void testIronWeaponProperties() {
     WeaponTier tier = WeaponTier.IRON;
+    SimulationRules.WeaponTierRules tierRules = rules.weaponTier(tier);
     assertSame(SupplyType.IRON, tier.getSupplyType());
     assertSame(DeployType.IRON_WARRIOR, tier.getDeployType());
-    assertEquals(80f, tier.getBuildTime());
-    assertEquals(3, tier.getStatusMultiplier());
+    assertEquals(80f, tierRules.buildManSeconds());
+    assertEquals(3, tierRules.statusMultiplier());
 
-    Cost cost = tier.getCost();
+    Cost cost = tierRules.cost();
     assertEquals(2, cost.getCost(SupplyType.WOOD));
     assertEquals(0, cost.getCost(SupplyType.ROCK));
     assertEquals(1, cost.getCost(SupplyType.IRON));
@@ -42,12 +54,13 @@ final class WeaponTierTest {
   @Test
   void testRubberWeaponProperties() {
     WeaponTier tier = WeaponTier.RUBBER;
+    SimulationRules.WeaponTierRules tierRules = rules.weaponTier(tier);
     assertSame(SupplyType.RUBBER, tier.getSupplyType());
     assertSame(DeployType.RUBBER_WARRIOR, tier.getDeployType());
-    assertEquals(120f, tier.getBuildTime());
-    assertEquals(8, tier.getStatusMultiplier());
+    assertEquals(120f, tierRules.buildManSeconds());
+    assertEquals(8, tierRules.statusMultiplier());
 
-    Cost cost = tier.getCost();
+    Cost cost = tierRules.cost();
     assertEquals(2, cost.getCost(SupplyType.WOOD));
     assertEquals(1, cost.getCost(SupplyType.ROCK));
     assertEquals(1, cost.getCost(SupplyType.IRON));
@@ -72,8 +85,8 @@ final class WeaponTierTest {
     }
     assertNull(UnitType.PEON.getWeaponTier());
     assertNull(UnitType.CHIEFTAIN.getWeaponTier());
-    assertEquals(20f, WeaponTier.ROCK.getMetersPerSecond());
-    assertEquals(25f, WeaponTier.IRON.getMetersPerSecond());
-    assertEquals(30f, WeaponTier.RUBBER.getMetersPerSecond());
+    assertEquals(20f, rules.weaponTier(WeaponTier.ROCK).flightMetersPerSecond());
+    assertEquals(25f, rules.weaponTier(WeaponTier.IRON).flightMetersPerSecond());
+    assertEquals(30f, rules.weaponTier(WeaponTier.RUBBER).flightMetersPerSecond());
   }
 }

@@ -10,22 +10,24 @@ import org.jspecify.annotations.Nullable;
 
 /// Manages the production of weapons in an armory building.
 final class WeaponsForge {
-  private static final float MAX_BREAK_TIME = .25f;
-  private static final float BREAK_PROBABILITY = .2f;
-
   private final Building building;
   private final WorkerUnitContainer unit_container;
   private final BuildProductionContainer[] production_containers;
+  private final SimulationRules.ProductionRules productionRules;
   private final @Nullable LegacySmokeEmitter legacySmokeEmitter;
 
   private float break_time = 0f;
   private boolean producing;
 
   WeaponsForge(
-      Building building, WorkerUnitContainer unit_container, BuildProductionContainer[] production_containers) {
+      Building building,
+      WorkerUnitContainer unit_container,
+      BuildProductionContainer[] production_containers,
+      SimulationRules.ProductionRules productionRules) {
     this.building = building;
     this.unit_container = unit_container;
     this.production_containers = production_containers;
+    this.productionRules = productionRules;
     if (AppConfig.LEGACY_DETERMINISTIC) {
       this.legacySmokeEmitter = new LegacySmokeEmitter(building.getOwner().getWorld());
       building.getOwner().getWorld().getAnimationManagerRealTime().registerAnimation(legacySmokeEmitter);
@@ -54,8 +56,8 @@ final class WeaponsForge {
 
     if (!build_list.isEmpty()) {
       if (break_time <= 0) {
-        if (building.getOwner().getWorld().getRandom().nextFloat() < BREAK_PROBABILITY) {
-          break_time = building.getOwner().getWorld().getRandom().nextFloat() * MAX_BREAK_TIME;
+        if (building.getOwner().getWorld().getRandom().nextFloat() < productionRules.forgeBreakProbability()) {
+          break_time = building.getOwner().getWorld().getRandom().nextFloat() * productionRules.forgeMaxBreakSeconds();
           producing = false;
           if (legacySmokeEmitter != null) {
             legacySmokeEmitter.stop();

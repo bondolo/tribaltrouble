@@ -2,26 +2,26 @@ package com.oddlabs.tt.simulation.model;
 
 /// Manages production and resource consumption for manufactured goods in a building.
 public final class BuildProductionContainer extends SupplyContainer {
-  public static final int INFINITE_LIMIT = 30;
-
   private final SupplyContainer dest_container;
   private final SupplyStorage supplyStorage;
   private final WeaponTier tier;
+  private final SimulationRules.WeaponTierRules tierRules;
 
   private float man_seconds = 0;
   private boolean infinite = false;
   private int num_orders = 0;
 
   BuildProductionContainer(
-      int max_supply_count, SupplyContainer dest_container, SupplyStorage supplyStorage, WeaponTier tier) {
+      int max_supply_count,
+      SupplyContainer dest_container,
+      SupplyStorage supplyStorage,
+      WeaponTier tier,
+      SimulationRules.WeaponTierRules tierRules) {
     super(max_supply_count);
     this.dest_container = dest_container;
     this.supplyStorage = supplyStorage;
     this.tier = tier;
-  }
-
-  BuildProductionContainer(SupplyContainer dest_container, SupplyStorage supplyStorage, WeaponTier tier) {
-    this(INFINITE_LIMIT, dest_container, supplyStorage, tier);
+    this.tierRules = tierRules;
   }
 
   public WeaponTier getTier() {
@@ -50,14 +50,14 @@ public final class BuildProductionContainer extends SupplyContainer {
 
   public void orderSupply(int amount, boolean infinite) {
     this.infinite = infinite;
-    if (infinite) orderSupply(INFINITE_LIMIT - getNumSupplies(), amount);
+    if (infinite) orderSupply(getMaxSupplyCount() - getNumSupplies(), amount);
     else orderSupply(amount);
   }
 
   public boolean hasEnoughSupplies() {
     SupplyType[] types = SupplyType.getValues();
     for (SupplyType type : types) {
-      int needed = tier.getCost().getCost(type);
+      int needed = tierRules.cost().getCost(type);
       if (needed > 0) {
         SupplyContainer sc = supplyStorage.getSupplyContainerDirect(type);
         if (sc == null || sc.getNumSupplies() < needed) {
@@ -70,10 +70,11 @@ public final class BuildProductionContainer extends SupplyContainer {
 
   public void build(float delta) {
     man_seconds += delta;
-    if (man_seconds >= tier.getBuildTime()) {
+    if (man_seconds >= tierRules.buildManSeconds()) {
       man_seconds = 0;
       if (!dest_container.isSupplyFull()) {
-        tier.getCost()
+        tierRules
+            .cost()
             .forEachCost((type, amount) -> {
               SupplyContainer sc = supplyStorage.getSupplyContainerDirect(type);
               if (sc != null) {
@@ -89,7 +90,7 @@ public final class BuildProductionContainer extends SupplyContainer {
   }
 
   public float getBuildProgress() {
-    return man_seconds / tier.getBuildTime();
+    return man_seconds / tierRules.buildManSeconds();
   }
 
   private void stopProduction() {

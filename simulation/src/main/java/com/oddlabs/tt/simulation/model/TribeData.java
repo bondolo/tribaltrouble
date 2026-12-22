@@ -3,6 +3,8 @@ package com.oddlabs.tt.simulation.model;
 import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.BuildingFootprints;
+import com.oddlabs.tt.simulation.model.manifest.ManifestValidation;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest;
 import com.oddlabs.tt.simulation.model.weapon.BounceSpec;
 import com.oddlabs.tt.simulation.model.weapon.MagicCastTiming;
 import com.oddlabs.tt.simulation.model.weapon.MagicFactory;
@@ -170,8 +172,8 @@ public final class TribeData {
             offset.get(1),
             offset.get(2),
             spec.secondsPerAnim(),
-            TribesManifest.evaluateRatio(spec.initRatio()),
-            TribesManifest.evaluateRatio(spec.releaseRatio()));
+            ManifestValidation.evaluateRatio(spec.initRatio()),
+            ManifestValidation.evaluateRatio(spec.releaseRatio()));
     return switch (spec) {
       case TribesManifest.StunSpec stun ->
           MagicFactory.stun(timing, stun.hitRadius(), stun.stunTimeClosest(), stun.stunTimeFarthest());

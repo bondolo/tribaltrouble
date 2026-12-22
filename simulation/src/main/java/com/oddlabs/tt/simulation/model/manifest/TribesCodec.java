@@ -1,6 +1,15 @@
-package com.oddlabs.tt.simulation.model;
+package com.oddlabs.tt.simulation.model.manifest;
+
+import static com.oddlabs.tt.simulation.model.manifest.ManifestValidation.validatePositiveFinite;
+import static com.oddlabs.tt.simulation.model.manifest.ManifestValidation.validateProbabilityInclusive;
+import static com.oddlabs.tt.simulation.model.manifest.ManifestValidation.validateProbabilityPositive;
+import static com.oddlabs.tt.simulation.model.manifest.ManifestValidation.validateRatio;
 
 import com.oddlabs.tt.base.model.Tribe;
+import com.oddlabs.tt.simulation.model.BuildingType;
+import com.oddlabs.tt.simulation.model.MagicType;
+import com.oddlabs.tt.simulation.model.UnitType;
+import com.oddlabs.tt.simulation.model.WeaponTier;
 import com.oddlabs.util.SerdeMappers;
 import io.micronaut.serde.ObjectMapper;
 import java.io.IOException;
@@ -17,7 +26,6 @@ import org.jspecify.annotations.Nullable;
 final class TribesCodec {
   private static final int VEC3_LENGTH = 3;
   private static final int UNIT_HIT_OFFSET_LENGTH = 1;
-  private static final int RATIO_LENGTH = 2;
   private static final Pattern LOGICAL_ID_PATTERN = Pattern.compile("^[a-z0-9_]+(/[a-z0-9_]+)+$");
   private static final ObjectMapper MAPPER = SerdeMappers.strictJsonMapper();
 
@@ -276,42 +284,6 @@ final class TribesCodec {
       if (!Float.isFinite(v)) {
         throw new IOException(prefix + fieldName + "[" + i + "] must be finite, got " + v);
       }
-    }
-  }
-
-  private static void validatePositiveFinite(float value, String fieldName, String prefix) throws IOException {
-    if (!Float.isFinite(value) || value <= 0f) {
-      throw new IOException(prefix + fieldName + " must be finite and > 0, got " + value);
-    }
-  }
-
-  private static void validateProbabilityInclusive(float value, String fieldName, String prefix) throws IOException {
-    if (!Float.isFinite(value) || value < 0f || value > 1f) {
-      throw new IOException(prefix + fieldName + " must be finite and in [0, 1], got " + value);
-    }
-  }
-
-  private static void validateProbabilityPositive(float value, String fieldName, String prefix) throws IOException {
-    if (!Float.isFinite(value) || value <= 0f || value > 1f) {
-      throw new IOException(prefix + fieldName + " must be finite and in (0, 1], got " + value);
-    }
-  }
-
-  private static void validateRatio(List<Integer> ratio, String fieldName, String prefix) throws IOException {
-    if (ratio.size() != RATIO_LENGTH) {
-      throw new IOException(prefix + fieldName + " must have length " + RATIO_LENGTH + ", got " + ratio.size());
-    }
-    int numerator = ratio.get(0);
-    int denominator = ratio.get(1);
-    if (numerator < 0 || denominator <= 0 || numerator > denominator) {
-      throw new IOException(
-          prefix
-              + fieldName
-              + " must satisfy 0 <= num <= den and den > 0, got ["
-              + numerator
-              + ", "
-              + denominator
-              + "]");
     }
   }
 }

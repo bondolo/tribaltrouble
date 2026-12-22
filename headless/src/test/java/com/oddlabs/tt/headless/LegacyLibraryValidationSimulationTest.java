@@ -9,7 +9,6 @@ import com.oddlabs.tt.base.util.IntRangeFilter;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
 import com.oddlabs.tt.simulation.model.SimulationData;
-import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -94,7 +93,9 @@ final class LegacyLibraryValidationSimulationTest {
         failureCount,
         maxFailures,
         record,
-        cancelled -> new LegacyValidationMatchRunner(simulationData).runCancellable(toMatchConfig(record), cancelled));
+        cancelled ->
+            new LegacyValidationMatchRunner(simulationData)
+                .runCancellable(toMatchConfig(record, simulationData), cancelled));
   }
 
   static int parseMaxFailures(@Nullable String raw) {
@@ -126,7 +127,7 @@ final class LegacyLibraryValidationSimulationTest {
   }
 
   static void runAndAssert(LegacyValidationMatchRunner runner, LegacyRunRecord record) {
-    assertResult(record, runner.run(toMatchConfig(record)));
+    assertResult(record, runner.run(toMatchConfig(record, runner.getSimulationData())));
   }
 
   static void assertResult(LegacyRunRecord record, HeadlessMatchResult result) {
@@ -150,7 +151,7 @@ final class LegacyLibraryValidationSimulationTest {
     return String.format(Locale.ROOT, "0x%016x", hash);
   }
 
-  static HeadlessMatchConfig toMatchConfig(LegacyRunRecord record) {
+  static HeadlessMatchConfig toMatchConfig(LegacyRunRecord record, SimulationData simulationData) {
     IslandConfig islandConfig =
         new IslandConfig(
             record.terrain(),
@@ -160,12 +161,12 @@ final class LegacyLibraryValidationSimulationTest {
             record.supplies(),
             record.seed());
 
-    WorldParameters worldParameters =
-        new WorldParameters("MAP", Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+    var rules = simulationData.rules();
+    WorldParameters worldParameters = WorldParameters.withDefaults("MAP", rules);
 
     String[] playerTokens = record.playersStr().split(";");
     List<HeadlessMatchConfig.PlayerConfig> players = new ArrayList<>();
-    UnitInfo unitInfo = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo unitInfo = new UnitInfo(false, false, 0, false, rules.player().initialUnitCount(), 0, 0, 0);
 
     for (int i = 0; i < playerTokens.length; i++) {
       String[] parts = playerTokens[i].split(":");

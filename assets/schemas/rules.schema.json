@@ -1,0 +1,516 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tribaltrouble.org/schemas/rules.schema.json",
+  "title": "Tribal Trouble Simulation Rules Manifest",
+  "description": "Format-independent shared simulation rules, caps, timings, supply rules, weapon tiers, and magic energies.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "world",
+    "player",
+    "building",
+    "production",
+    "weaponTiers",
+    "supplies",
+    "combat",
+    "units",
+    "magic"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "world": {
+      "$ref": "#/$defs/worldRules"
+    },
+    "player": {
+      "$ref": "#/$defs/playerRules"
+    },
+    "building": {
+      "$ref": "#/$defs/buildingRules"
+    },
+    "production": {
+      "$ref": "#/$defs/productionRules"
+    },
+    "weaponTiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ROCK", "IRON", "RUBBER"],
+      "properties": {
+        "ROCK": {
+          "$ref": "#/$defs/weaponTierEntry"
+        },
+        "IRON": {
+          "$ref": "#/$defs/weaponTierEntry"
+        },
+        "RUBBER": {
+          "$ref": "#/$defs/weaponTierEntry"
+        }
+      }
+    },
+    "supplies": {
+      "$ref": "#/$defs/supplyRules"
+    },
+    "combat": {
+      "$ref": "#/$defs/combatRules"
+    },
+    "units": {
+      "$ref": "#/$defs/unitRules"
+    },
+    "magic": {
+      "$ref": "#/$defs/magicRules"
+    }
+  },
+  "$defs": {
+    "positiveRatio": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ],
+      "items": false
+    },
+    "worldRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tickMilliseconds",
+        "metersPerGridUnit",
+        "gridUnitsPerPatchExp",
+        "seaLevelFraction",
+        "gameSpeedMultipliers"
+      ],
+      "properties": {
+        "tickMilliseconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "metersPerGridUnit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gridUnitsPerPatchExp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seaLevelFraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gameSpeedMultipliers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["PAUSE", "SLOW", "NORMAL", "FAST", "LUDICROUS"],
+          "properties": {
+            "PAUSE": {
+              "const": 0
+            },
+            "SLOW": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "NORMAL": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "FAST": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "LUDICROUS": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    },
+    "playerRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "initialUnitCount",
+        "defaultMaxUnitCount",
+        "maxBuildingCount",
+        "radialSpawnRadiusMeters"
+      ],
+      "properties": {
+        "initialUnitCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "defaultMaxUnitCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxBuildingCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "radialSpawnRadiusMeters": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "buildingRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "removeDelaySeconds",
+        "placingBorderGridTiles",
+        "armoryMaxSupplyCount",
+        "chieftainProgressPerTick",
+        "reproductionMinEffectiveUnits",
+        "reproductionBaseRatePerSecond",
+        "reproductionExponent"
+      ],
+      "properties": {
+        "removeDelaySeconds": {
+          "$ref": "#/$defs/positiveRatio"
+        },
+        "placingBorderGridTiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "armoryMaxSupplyCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "chieftainProgressPerTick": {
+          "$ref": "#/$defs/positiveRatio"
+        },
+        "reproductionMinEffectiveUnits": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "reproductionBaseRatePerSecond": {
+          "$ref": "#/$defs/positiveRatio"
+        },
+        "reproductionExponent": {
+          "$ref": "#/$defs/positiveRatio"
+        }
+      }
+    },
+    "productionRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "infiniteLimit",
+        "forgeMaxBreakSeconds",
+        "forgeBreakProbability",
+        "peonDeploySeconds"
+      ],
+      "properties": {
+        "infiniteLimit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "forgeMaxBreakSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "forgeBreakProbability": {
+          "$ref": "#/$defs/positiveRatio"
+        },
+        "peonDeploySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "weaponCost": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "WOOD": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ROCK": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "IRON": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "RUBBER": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "weaponTierEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cost",
+        "buildManSeconds",
+        "statusMultiplier",
+        "flightMetersPerSecond",
+        "deploySeconds"
+      ],
+      "properties": {
+        "cost": {
+          "$ref": "#/$defs/weaponCost"
+        },
+        "buildManSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "statusMultiplier": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "flightMetersPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "deploySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "supplyRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hitsPerHarvest",
+        "initialCounts",
+        "respawnCheckIntervalSeconds",
+        "maxEmptyFraction",
+        "rubber"
+      ],
+      "properties": {
+        "hitsPerHarvest": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "initialCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["WOOD", "ROCK", "IRON", "RUBBER"],
+          "properties": {
+            "WOOD": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "ROCK": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "IRON": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "RUBBER": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "respawnCheckIntervalSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxEmptyFraction": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "rubber": {
+          "$ref": "#/$defs/rubberRules"
+        }
+      }
+    },
+    "rubberRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spawnCheckIntervalSeconds",
+        "maxGroups",
+        "minChickensPerGroup",
+        "maxChickensPerGroup",
+        "speedMetersPerSecond",
+        "maxMoveGridRadius"
+      ],
+      "properties": {
+        "spawnCheckIntervalSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxGroups": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minChickensPerGroup": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxChickensPerGroup": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "speedMetersPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxMoveGridRadius": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "combatRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unitScanRangeGridTiles",
+        "terrainMaxHitBonus",
+        "terrainBonusHeightSpanMeters",
+        "tower"
+      ],
+      "properties": {
+        "unitScanRangeGridTiles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "terrainMaxHitBonus": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "terrainBonusHeightSpanMeters": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tower": {
+          "$ref": "#/$defs/towerRules"
+        }
+      }
+    },
+    "towerRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rangeBonusMeters",
+        "attackHitChanceMultiplier",
+        "statusValueMultiplier"
+      ],
+      "properties": {
+        "rangeBonusMeters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "attackHitChanceMultiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "statusValueMultiplier": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "unitRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "transportSpeedScale",
+        "attackCycleSeconds",
+        "harvestCycleSeconds",
+        "repairCycleSeconds",
+        "repairsPerWood",
+        "idleScanDelayMinSeconds",
+        "idleScanDelayMaxSeconds",
+        "deathAnimationSeconds",
+        "deathLyingSeconds",
+        "deathCorpsePersistenceSeconds"
+      ],
+      "properties": {
+        "transportSpeedScale": {
+          "$ref": "#/$defs/positiveRatio"
+        },
+        "attackCycleSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "harvestCycleSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "repairCycleSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "repairsPerWood": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "idleScanDelayMinSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "idleScanDelayMaxSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "deathAnimationSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "deathLyingSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "deathCorpsePersistenceSeconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "magicRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxEnergySeconds"],
+      "properties": {
+        "maxEnergySeconds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["POISON_FOG", "LIGHTNING_CLOUD", "STUN", "SONIC_BLAST"],
+          "properties": {
+            "POISON_FOG": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "LIGHTNING_CLOUD": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "STUN": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "SONIC_BLAST": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

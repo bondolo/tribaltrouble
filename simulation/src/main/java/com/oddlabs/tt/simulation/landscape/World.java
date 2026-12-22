@@ -11,6 +11,7 @@ import com.oddlabs.tt.simulation.model.Distributable;
 import com.oddlabs.tt.simulation.model.DistributableTable;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.SimulationData;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.SupplyManager;
 import com.oddlabs.tt.simulation.model.SupplyManagers;
 import com.oddlabs.tt.simulation.model.SupplyType;
@@ -24,7 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
-import org.jspecify.annotations.Nullable;
 
 /// Represents the game world, orchestrating the height map, resources, dynamic entities, and players within a
 /// simulation environment.
@@ -68,6 +68,10 @@ public final class World implements SimulationClock {
     return simulationData.tribeData();
   }
 
+  public SimulationRules getRules() {
+    return simulationData.rules();
+  }
+
   public int getChecksum() {
     return global_checksum;
   }
@@ -82,19 +86,13 @@ public final class World implements SimulationClock {
 
   @Override
   public float getSecondsPerTick() {
-    return switch (gamespeed) {
-      case PAUSE -> 0f;
-      case SLOW -> AnimationManager.ANIMATION_SECONDS_PER_TICK / 2;
-      case NORMAL -> AnimationManager.ANIMATION_SECONDS_PER_TICK;
-      case FAST -> AnimationManager.ANIMATION_SECONDS_PER_TICK * 1.75f;
-      case LUDICROUS -> AnimationManager.ANIMATION_SECONDS_PER_TICK * 4;
-    };
+    return AnimationManager.ANIMATION_SECONDS_PER_TICK * getRules().world().gameSpeedMultiplier(gamespeed);
   }
 
   public void gamespeedChanged() {
-    @Nullable GameSpeed new_gamespeed = null;
+    GameSpeed new_gamespeed = null;
     for (Player player : players) {
-      @Nullable GameSpeed preferredGamespeed = player.getPreferredGamespeed();
+      GameSpeed preferredGamespeed = player.getPreferredGamespeed();
       if (preferredGamespeed != null) {
         if (new_gamespeed != null && preferredGamespeed != new_gamespeed) return;
         new_gamespeed = preferredGamespeed;

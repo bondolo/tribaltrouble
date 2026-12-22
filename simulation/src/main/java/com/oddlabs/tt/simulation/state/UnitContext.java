@@ -3,6 +3,7 @@ package com.oddlabs.tt.simulation.state;
 import com.oddlabs.tt.simulation.model.Ability;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Selectable;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.Supply;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
@@ -35,6 +36,8 @@ public interface UnitContext {
   @Nullable SupplyType getCarriedSupplyType();
 
   boolean isSupplyFull();
+
+  SimulationRules getRules();
 
   boolean isLegacyDeterministic();
 

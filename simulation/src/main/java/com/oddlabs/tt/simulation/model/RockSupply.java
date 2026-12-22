@@ -4,8 +4,6 @@ import com.oddlabs.tt.simulation.landscape.World;
 
 /// A rock boulder supply that erupts from the ground.
 public final class RockSupply extends SupplyModel {
-  private static final int INITIAL_SUPPLIES = 10;
-
   public RockSupply(World world, int grid_x, int grid_y, float x, float y, boolean increase) {
     super(
         world,
@@ -13,7 +11,7 @@ public final class RockSupply extends SupplyModel {
         grid_y,
         x,
         y,
-        INITIAL_SUPPLIES,
+        world.getRules().supplies().initialCount(SupplyType.ROCK),
         increase,
         world.getSimulationData().supplyGeometry().rockBounds());
   }

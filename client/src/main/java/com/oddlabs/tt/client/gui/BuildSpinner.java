@@ -14,8 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 /// A spinner GUI control for queuing weapon and item production orders in a building.
 public final class BuildSpinner extends IconSpinner {
-  public static final int INFINITE_LIMIT = BuildProductionContainer.INFINITE_LIMIT;
-
   private final PlayerInterface player_interface;
   private final WeaponTier tier;
 
@@ -55,7 +53,7 @@ public final class BuildSpinner extends IconSpinner {
         return 0;
       }
       int count = Math.clamp(build_container.getNumSupplies() + getOrderDiff(), 0, build_container.getMaxSupplyCount());
-      infinite = count >= INFINITE_LIMIT;
+      infinite = count >= build_container.getMaxSupplyCount();
       return count;
     } else {
       return 0;

@@ -10,7 +10,7 @@ import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.headless.LegacyLibraryValidationSimulationTest.LegacyRunRecord;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.tt.simulation.model.SimulationData;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.io.IOException;
 import java.util.List;
@@ -170,8 +170,9 @@ final class LegacyLibraryFailFastTest {
   @Test
   void runCancellableStopsPromptlyWhenCancelled() throws IOException {
     IslandConfig island = new IslandConfig(Terrain.NATIVE, 256, 0.5f, 0.5f, 0.5f, 42);
-    WorldParameters params = new WorldParameters("42", Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
-    UnitInfo units = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    var rules = SimulationData.load().rules();
+    WorldParameters params = WorldParameters.withDefaults("42", rules);
+    UnitInfo units = new UnitInfo(false, false, 0, false, rules.player().initialUnitCount(), 0, 0, 0);
     HeadlessMatchConfig config =
         new HeadlessMatchConfig(
             island,

@@ -15,6 +15,7 @@ import com.oddlabs.tt.base.model.Terrain;
 import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.base.util.LoadCallback;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.player.PlayerSlot;
 import com.oddlabs.tt.simulation.player.SlotType;
 import com.oddlabs.tt.simulation.player.UnitInfo;
@@ -25,14 +26,17 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /// Verifies pre-game lobby [Server] and [Client] negotiation, slot configuration, chat, and start-game handoff.
+@NullMarked
 @Timeout(15)
 final class LobbySessionTest {
   private static final long IO_TIMEOUT_NANOS = 5_000_000_000L;
+  private static final int INITIAL_UNIT_COUNT = TestWorlds.loadSimulationData().rules().player().initialUnitCount();
   private static final String[] AI_NAMES = {"Bot0", "Bot1", "Bot2", "Bot3", "Bot4", "Bot5"};
 
   private static void tickUntil(NetworkSelector network, BooleanSupplier condition)
@@ -90,8 +94,7 @@ final class LobbySessionTest {
               selector,
               network.getMatchmakingClient(),
               network.getChatHub(),
-              -1,
-              server.getPort(),
+              Client.LobbyConfig.local(server.getPort(), INITIAL_UNIT_COUNT),
               factory);
       try {
         client.setConfigurationListener(
@@ -201,8 +204,7 @@ final class LobbySessionTest {
               selector,
               network.getMatchmakingClient(),
               network.getChatHub(),
-              -1,
-              server.getPort(),
+              Client.LobbyConfig.local(server.getPort(), INITIAL_UNIT_COUNT),
               factory);
       try {
         client.setConfigurationListener(

@@ -1,27 +1,30 @@
 package com.oddlabs.tt.simulation.state;
 
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.Unit;
 
 /// Death, corpse pause, and body persistence timer before removing a unit from the world.
 public final class Dying implements UnitState {
-  private static final float SECONDS_PER_DEATH = 3f;
-  private static final float LYING_SECONDS = 1f;
-  private static final float MOVING_SECONDS = 60f;
-
   private enum Phase {
     DYING,
     LYING,
     MOVING
   }
 
-  private float phaseTime = SECONDS_PER_DEATH;
+  private final SimulationRules.DeathRules deathRules;
+  private float phaseTime;
   private Phase phase = Phase.DYING;
   private boolean initialized;
+
+  public Dying(SimulationRules.DeathRules deathRules) {
+    this.deathRules = deathRules;
+    this.phaseTime = deathRules.animationSeconds();
+  }
 
   @Override
   public Transition decide(UnitContext context) {
     if (!initialized) {
-      context.startAction(Unit.Pose.DYING, SECONDS_PER_DEATH);
+      context.startAction(Unit.Pose.DYING, deathRules.animationSeconds());
       initialized = true;
     }
     return Transition.stay();
@@ -33,11 +36,11 @@ public final class Dying implements UnitState {
     if (phaseTime < 0) {
       switch (phase) {
         case DYING -> {
-          phaseTime += LYING_SECONDS;
+          phaseTime += deathRules.lyingSeconds();
           phase = Phase.LYING;
         }
         case LYING -> {
-          phaseTime += MOVING_SECONDS;
+          phaseTime += deathRules.corpsePersistenceSeconds();
           phase = Phase.MOVING;
         }
         case MOVING -> context.removeFromWorld();
@@ -47,10 +50,12 @@ public final class Dying implements UnitState {
   }
 
   public float getElapsedTime() {
+    float animationSeconds = deathRules.animationSeconds();
+    float lyingSeconds = deathRules.lyingSeconds();
     return switch (phase) {
-      case DYING -> SECONDS_PER_DEATH - phaseTime;
-      case LYING -> SECONDS_PER_DEATH + (LYING_SECONDS - phaseTime);
-      case MOVING -> SECONDS_PER_DEATH + LYING_SECONDS + (MOVING_SECONDS - phaseTime);
+      case DYING -> animationSeconds - phaseTime;
+      case LYING -> animationSeconds + (lyingSeconds - phaseTime);
+      case MOVING -> animationSeconds + lyingSeconds + (deathRules.corpsePersistenceSeconds() - phaseTime);
     };
   }
 }

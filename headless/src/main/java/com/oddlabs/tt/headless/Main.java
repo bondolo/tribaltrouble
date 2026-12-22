@@ -8,7 +8,8 @@ import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.tt.simulation.model.SimulationData;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.player.UnitInfo;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ public final class Main {
   private Main() {}
 
   /// Decodes an encoded map code into a [HeadlessMatchConfig].
-  public static HeadlessMatchConfig parseMapKey(String mapCode, int maxTicks) {
+  public static HeadlessMatchConfig parseMapKey(String mapCode, int maxTicks, SimulationRules rules) {
     var params = MapCode.decode(mapCode);
 
     Terrain terrain = params.terrainType();
@@ -33,8 +34,8 @@ public final class Main {
     float supplies = params.supplies() / (float) SLIDER_MAX_VALUE;
 
     IslandConfig islandConfig = new IslandConfig(terrain, metersPerWorld, hills, vegetation, supplies, params.seed());
-    WorldParameters worldParameters = new WorldParameters("mapkey_" + mapCode, Player.INITIAL_UNIT_COUNT, 100);
-    UnitInfo defaultUnits = new UnitInfo(true, true, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    WorldParameters worldParameters = WorldParameters.withDefaults("mapkey_" + mapCode, rules);
+    UnitInfo defaultUnits = new UnitInfo(true, true, 0, false, rules.player().initialUnitCount(), 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players = new ArrayList<>();
     Tribe tribe0 = params.player0Tribe();
@@ -107,9 +108,11 @@ public final class Main {
       }
     }
 
+    SimulationData simulationData = SimulationData.load();
+    SimulationRules rules = simulationData.rules();
     HeadlessMatchConfig config;
     if (mapKey != null) {
-      HeadlessMatchConfig parsed = parseMapKey(mapKey, maxTicks);
+      HeadlessMatchConfig parsed = parseMapKey(mapKey, maxTicks, rules);
       config =
           new HeadlessMatchConfig(
               parsed.islandConfig(),
@@ -123,9 +126,9 @@ public final class Main {
       IslandConfig islandConfig =
           new IslandConfig(terrain, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
-      WorldParameters worldParameters = new WorldParameters("headless_seed_" + seed, Player.INITIAL_UNIT_COUNT, 100);
+      WorldParameters worldParameters = WorldParameters.withDefaults("headless_seed_" + seed, rules);
 
-      UnitInfo defaultUnits = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+      UnitInfo defaultUnits = new UnitInfo(false, false, 0, false, rules.player().initialUnitCount(), 0, 0, 0);
 
       List<HeadlessMatchConfig.PlayerConfig> players =
           List.of(
@@ -143,7 +146,7 @@ public final class Main {
               stallTimeout);
     }
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     IO.println("Match concluded:");

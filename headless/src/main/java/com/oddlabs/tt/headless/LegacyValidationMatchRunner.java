@@ -40,6 +40,10 @@ public final class LegacyValidationMatchRunner {
     this.simulationData = simulationData;
   }
 
+  SimulationData getSimulationData() {
+    return simulationData;
+  }
+
   public HeadlessMatchResult run(HeadlessMatchConfig config) {
     return runCancellable(config, () -> false).orElseThrow();
   }

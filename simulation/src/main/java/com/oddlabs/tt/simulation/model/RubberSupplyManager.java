@@ -2,24 +2,19 @@ package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.simulation.landscape.World;
 
+/// Supply manager spawning new {@link RubberGroup} flocks up to the configured group cap.
 public final class RubberSupplyManager extends SupplyManager {
-  private static final float SLEEP_TICKS = 60;
-  private static final int MAX_NUM_GROUPS = 3;
-
+  private final SimulationRules.RubberRules rubberRules;
   private int current_groups = 0;
 
   public RubberSupplyManager(World world) {
-    super(world);
-  }
-
-  @Override
-  protected float getSleepTime() {
-    return SLEEP_TICKS;
+    super(world, world.getRules().rubber().spawnCheckIntervalSeconds());
+    this.rubberRules = world.getRules().rubber();
   }
 
   @Override
   protected boolean shouldSpawn() {
-    return current_groups < MAX_NUM_GROUPS;
+    return current_groups < rubberRules.maxGroups();
   }
 
   @Override

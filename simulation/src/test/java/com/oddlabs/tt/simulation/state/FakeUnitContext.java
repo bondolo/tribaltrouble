@@ -1,8 +1,10 @@
 package com.oddlabs.tt.simulation.state;
 
+import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.model.Ability;
 import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.Selectable;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.Supply;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
@@ -40,6 +42,7 @@ final class FakeUnitContext implements UnitContext {
   private int maxCarriedSupplyCount;
   private @Nullable SupplyType carriedSupplyType;
 
+  private SimulationRules rules = TestWorlds.loadSimulationData().rules();
   private boolean legacyDeterministic;
   private Random random = new Random(42L);
 
@@ -177,6 +180,15 @@ final class FakeUnitContext implements UnitContext {
 
   public void setRandomSeed(long seed) {
     this.random = new Random(seed);
+  }
+
+  @Override
+  public SimulationRules getRules() {
+    return rules;
+  }
+
+  public void setRules(SimulationRules rules) {
+    this.rules = rules;
   }
 
   @Override

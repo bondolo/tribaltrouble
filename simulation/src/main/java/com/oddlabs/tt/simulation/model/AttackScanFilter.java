@@ -5,6 +5,7 @@ import com.oddlabs.tt.simulation.pathfinder.ScanFilter;
 import com.oddlabs.tt.simulation.player.Player;
 import org.jspecify.annotations.Nullable;
 
+/// Grid scan filter selecting the highest-priority enemy target within a specified tile radius.
 public final class AttackScanFilter implements ScanFilter {
   public enum Priority {
     NONE(0),
@@ -20,8 +21,6 @@ public final class AttackScanFilter implements ScanFilter {
       this.value = value;
     }
   }
-
-  public static final int UNIT_RANGE = 8;
 
   private final int max_range;
 

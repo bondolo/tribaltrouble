@@ -13,16 +13,27 @@ import com.oddlabs.tt.base.model.Tribe;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.tt.simulation.model.SimulationData;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.player.PlayerInfo;
 import com.oddlabs.tt.simulation.player.UnitInfo;
+import java.io.IOException;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /// Integration tests verifying complete simulation runs to victory across procedural maps and teams.
+@NullMarked
 @Tag("integration")
-class FullGameSimulationTest {
+final class FullGameSimulationTest {
+  private static SimulationData simulationData;
+
+  @BeforeAll
+  static void loadSimulationData() throws IOException {
+    simulationData = SimulationData.load();
+  }
 
   @Test
   void test1v1BattleRunToVictory() throws Exception {
@@ -30,10 +41,10 @@ class FullGameSimulationTest {
     IslandConfig islandConfig =
         new IslandConfig(Terrain.NATIVE, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
-    WorldParameters worldParameters =
-        new WorldParameters("headless_1v1_" + seed, Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+    WorldParameters worldParameters = WorldParameters.withDefaults("headless_1v1_" + seed, simulationData.rules());
 
-    UnitInfo battleUnits = new UnitInfo(true, true, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo battleUnits =
+        new UnitInfo(true, true, 0, false, simulationData.rules().player().initialUnitCount(), 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players =
         List.of(
@@ -42,7 +53,7 @@ class FullGameSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 300_000, 50);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     assertTrue(result.victory(), "Match should conclude in victory");
@@ -63,9 +74,10 @@ class FullGameSimulationTest {
         new IslandConfig(Terrain.NATIVE, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
     WorldParameters worldParameters =
-        new WorldParameters("headless_jitter_1v1_" + seed, Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+        WorldParameters.withDefaults("headless_jitter_1v1_" + seed, simulationData.rules());
 
-    UnitInfo battleUnits = new UnitInfo(true, true, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo battleUnits =
+        new UnitInfo(true, true, 0, false, simulationData.rules().player().initialUnitCount(), 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players =
         List.of(
@@ -79,7 +91,7 @@ class FullGameSimulationTest {
     HeadlessMatchConfig config =
         new HeadlessMatchConfig(islandConfig, worldParameters, players, 300_000, 50, jitterClock);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     assertTrue(result.victory(), "Match under jitter clock should conclude in victory");
@@ -99,10 +111,10 @@ class FullGameSimulationTest {
     IslandConfig islandConfig =
         new IslandConfig(Terrain.VIKING, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
-    WorldParameters worldParameters =
-        new WorldParameters("headless_2v2_" + seed, Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+    WorldParameters worldParameters = WorldParameters.withDefaults("headless_2v2_" + seed, simulationData.rules());
 
-    UnitInfo battleUnits = new UnitInfo(true, true, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo battleUnits =
+        new UnitInfo(true, true, 0, false, simulationData.rules().player().initialUnitCount(), 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players =
         List.of(
@@ -113,7 +125,7 @@ class FullGameSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 300_000, 50);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     assertTrue(result.victory(), "Match should conclude in victory for one team");
@@ -134,9 +146,10 @@ class FullGameSimulationTest {
     IslandConfig islandConfig = new IslandConfig(terrain, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
     WorldParameters worldParameters =
-        new WorldParameters("headless_procedural_" + seed, Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+        WorldParameters.withDefaults("headless_procedural_" + seed, simulationData.rules());
 
-    UnitInfo battleUnits = new UnitInfo(true, true, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo battleUnits =
+        new UnitInfo(true, true, 0, false, simulationData.rules().player().initialUnitCount(), 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players =
         List.of(
@@ -145,7 +158,7 @@ class FullGameSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 300_000, 50);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     assertTrue(result.victory(), "Match should conclude in victory");
@@ -160,13 +173,16 @@ class FullGameSimulationTest {
   }
 
   @Test
-  void testMainParseMapKey() {
+  void testMainParseMapKey() throws IOException {
     // MapCode for a 2-player skirmish setup
     String testMapKey = "4Y4SDR388K";
-    HeadlessMatchConfig config = Main.parseMapKey(testMapKey, 10_000);
+    SimulationRules rules = simulationData.rules();
+    HeadlessMatchConfig config = Main.parseMapKey(testMapKey, 10_000, rules);
 
     assertEquals(10_000, config.maxTicks());
     assertEquals(HeadlessMatchConfig.DEFAULT_CHECKSUM_INTERVAL, config.checksumIntervalTicks());
+    assertEquals(rules.player().initialUnitCount(), config.worldParameters().initialUnitCount());
+    assertEquals(rules.player().defaultMaxUnitCount(), config.worldParameters().maxUnitCount());
     assertFalse(config.players().isEmpty());
     assertTrue(config.players().size() >= 2);
     assertTrue(config.islandConfig().metersPerWorld() > 0);
@@ -174,9 +190,9 @@ class FullGameSimulationTest {
   }
 
   @Test
-  void testWatchdogStallTimeoutConfiguration() {
+  void testWatchdogStallTimeoutConfiguration() throws IOException {
     String testMapKey = "4Y4SDR388K";
-    HeadlessMatchConfig baseConfig = Main.parseMapKey(testMapKey, 10_000);
+    HeadlessMatchConfig baseConfig = Main.parseMapKey(testMapKey, 10_000, simulationData.rules());
     HeadlessMatchConfig configWithTimeout =
         new HeadlessMatchConfig(
             baseConfig.islandConfig(),
@@ -197,7 +213,7 @@ class FullGameSimulationTest {
         new IslandConfig(Terrain.NATIVE, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
     WorldParameters worldParameters =
-        new WorldParameters("headless_4teams_neutral_" + seed, 1, Player.DEFAULT_MAX_UNIT_COUNT);
+        WorldParameters.withInitialUnits("headless_4teams_neutral_" + seed, 1, simulationData.rules());
 
     UnitInfo activeUnits = new UnitInfo(false, false, 0, false, 1, 0, 0, 0);
     UnitInfo eliminatedUnits = new UnitInfo(false, false, 0, false, 0, 0, 0, 0);
@@ -213,7 +229,7 @@ class FullGameSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 100, 50);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     assertTrue(result.victory(), "Match should conclude in victory for the sole surviving competitive team");
@@ -230,7 +246,7 @@ class FullGameSimulationTest {
         new IslandConfig(Terrain.NATIVE, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
     WorldParameters worldParameters =
-        new WorldParameters("headless_4teams_elim_" + seed, 1, Player.DEFAULT_MAX_UNIT_COUNT);
+        WorldParameters.withInitialUnits("headless_4teams_elim_" + seed, 1, simulationData.rules());
 
     UnitInfo activeUnits = new UnitInfo(false, false, 0, false, 1, 0, 0, 0);
     UnitInfo eliminatedUnits = new UnitInfo(false, false, 0, false, 0, 0, 0, 0);
@@ -246,7 +262,7 @@ class FullGameSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 100, 50);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     assertFalse(result.victory(), "Match must not conclude in victory when all competitive teams are eliminated");
@@ -261,7 +277,7 @@ class FullGameSimulationTest {
         new IslandConfig(Terrain.NATIVE, 256 * HeightMap.METERS_PER_UNIT_GRID, 0.5f, 0.5f, 0.5f, seed);
 
     WorldParameters worldParameters =
-        new WorldParameters("headless_4teams_multiple_" + seed, 1, Player.DEFAULT_MAX_UNIT_COUNT);
+        WorldParameters.withInitialUnits("headless_4teams_multiple_" + seed, 1, simulationData.rules());
 
     UnitInfo activeUnits = new UnitInfo(false, false, 0, false, 1, 0, 0, 0);
     UnitInfo eliminatedUnits = new UnitInfo(false, false, 0, false, 0, 0, 0, 0);
@@ -277,7 +293,7 @@ class FullGameSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 5, 50);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     assertFalse(result.victory(), "Match must not declare victory while multiple competitive teams remain alive");
@@ -295,9 +311,10 @@ class FullGameSimulationTest {
         new IslandConfig(Terrain.NATIVE, 512 * HeightMap.METERS_PER_UNIT_GRID, 0.85f, 0.75f, 0.95f, seed);
 
     WorldParameters worldParameters =
-        new WorldParameters("headless_huge_hilly_" + seed, Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+        WorldParameters.withDefaults("headless_huge_hilly_" + seed, simulationData.rules());
 
-    UnitInfo startingUnits = new UnitInfo(false, false, 0, false, Player.INITIAL_UNIT_COUNT, 0, 0, 0);
+    UnitInfo startingUnits =
+        new UnitInfo(false, false, 0, false, simulationData.rules().player().initialUnitCount(), 0, 0, 0);
 
     List<HeadlessMatchConfig.PlayerConfig> players =
         List.of(
@@ -306,7 +323,7 @@ class FullGameSimulationTest {
 
     HeadlessMatchConfig config = new HeadlessMatchConfig(islandConfig, worldParameters, players, 300_000, 50);
 
-    HeadlessMatchRunner runner = new HeadlessMatchRunner();
+    HeadlessMatchRunner runner = new HeadlessMatchRunner(simulationData);
     HeadlessMatchResult result = runner.run(config);
 
     System.out.println(

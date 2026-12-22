@@ -16,10 +16,6 @@ import org.jspecify.annotations.Nullable;
 
 /// Represents a static building structure in the game world.
 public final class Building extends Selectable<BuildingTemplate> implements Occupant {
-  private static final float REMOVE_DELAY = 1f / 10f;
-
-  private static final int PLACING_BORDER = 1;
-
   private BuildingRole role = BuildingRole.NONE;
   private float remove_delay = 0;
   private int hit_points = 1;
@@ -39,9 +35,11 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   }
 
   private final @Nullable LegacyDamagedSmokeEmitter damaged_emitter;
+  private final SimulationRules.BuildingRules buildingRules;
 
   public Building(Player owner, BuildingTemplate template, int grid_x, int grid_y) {
     super(owner, template);
+    this.buildingRules = owner.getWorld().getRules().building();
     setGridPosition(grid_x, grid_y);
     float x = UnitGrid.coordinateFromGrid(grid_x);
     float y = UnitGrid.coordinateFromGrid(grid_y);
@@ -56,6 +54,10 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
 
   public BuildingRole getRole() {
     return role;
+  }
+
+  SimulationRules.BuildingRules getBuildingRules() {
+    return buildingRules;
   }
 
   public boolean hasRallyPoint() {
@@ -342,9 +344,10 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   }
 
   public boolean isPlacingLegal() {
+    int border = buildingRules.placingBorderGridTiles();
     return !isDead()
         && getOwner().canBuild(getTemplate().getBuildingType())
-        && doIsPlacingLegal(getUnitGrid(), getGridX(), getGridY(), getTemplate().getPlacingSize() - PLACING_BORDER);
+        && doIsPlacingLegal(getUnitGrid(), getGridX(), getGridY(), getTemplate().getPlacingSize() - border);
   }
 
   public boolean isPlaced() {
@@ -452,7 +455,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
 
   @Override
   public void removeDying() {
-    remove_delay = REMOVE_DELAY;
+    remove_delay = buildingRules.removeDelaySeconds();
     role.onRemoveDying();
     free();
     undoLandscape();
@@ -489,8 +492,9 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
   }
 
   private void flattenLandscape() {
+    int border = buildingRules.placingBorderGridTiles();
     int size = getTemplate().getPlacingSize();
-    int height_points = (size - PLACING_BORDER) * 2;
+    int height_points = (size - border) * 2;
     int offset_x = getGridX() - (size - 1);
     int offset_y = getGridY() - (size - 1);
     float total_height = 0;
@@ -498,10 +502,7 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
     for (int y = 0; y < height_points; y++) {
       for (int x = 0; x < height_points; x++) {
         float old_height =
-            getOwner()
-                .getWorld()
-                .getHeightMap()
-                .getWrappedHeight(offset_x + x + PLACING_BORDER, offset_y + y + PLACING_BORDER);
+            getOwner().getWorld().getHeightMap().getWrappedHeight(offset_x + x + border, offset_y + y + border);
         old_landscape_heights[y][x] = old_height;
         total_height += old_height;
       }
@@ -510,15 +511,13 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
     float new_height = total_height / (height_points * height_points);
     for (int y = 0; y < height_points; y++) {
       for (int x = 0; x < height_points; x++) {
-        getOwner()
-            .getWorld()
-            .getHeightMap()
-            .editHeight(offset_x + x + PLACING_BORDER, offset_y + y + PLACING_BORDER, new_height);
+        getOwner().getWorld().getHeightMap().editHeight(offset_x + x + border, offset_y + y + border, new_height);
       }
     }
   }
 
   private void undoLandscape() {
+    int border = buildingRules.placingBorderGridTiles();
     int size = getTemplate().getPlacingSize();
     int offset_x = getGridX() - (size - 1);
     int offset_y = getGridY() - (size - 1);
@@ -527,28 +526,30 @@ public final class Building extends Selectable<BuildingTemplate> implements Occu
         getOwner()
             .getWorld()
             .getHeightMap()
-            .editHeight(offset_x + x + PLACING_BORDER, offset_y + y + PLACING_BORDER, old_landscape_heights[y][x]);
+            .editHeight(offset_x + x + border, offset_y + y + border, old_landscape_heights[y][x]);
       }
     }
   }
 
   private void occupy() {
+    int border = buildingRules.placingBorderGridTiles();
     UnitGrid grid = getUnitGrid();
     grid.getRegion(getGridX(), getGridY()).registerBuilding(this);
     int size = getTemplate().getPlacingSize() * 2 - 1;
-    for (int y = PLACING_BORDER; y < size - PLACING_BORDER; y++) {
-      for (int x = PLACING_BORDER; x < size - PLACING_BORDER; x++) {
+    for (int y = border; y < size - border; y++) {
+      for (int x = border; x < size - border; x++) {
         grid.occupyGrid(getGridX() - size / 2 + x, getGridY() - size / 2 + y, this);
       }
     }
   }
 
   private void free() {
+    int border = buildingRules.placingBorderGridTiles();
     UnitGrid grid = getUnitGrid();
     grid.getRegion(getGridX(), getGridY()).unregisterBuilding(this);
     int size = getTemplate().getPlacingSize() * 2 - 1;
-    for (int y = PLACING_BORDER; y < size - PLACING_BORDER; y++) {
-      for (int x = PLACING_BORDER; x < size - PLACING_BORDER; x++) {
+    for (int y = border; y < size - border; y++) {
+      for (int x = border; x < size - border; x++) {
         grid.freeGrid(getGridX() - size / 2 + x, getGridY() - size / 2 + y, this);
       }
     }

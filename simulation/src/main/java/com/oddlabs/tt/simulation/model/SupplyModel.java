@@ -11,6 +11,7 @@ import java.util.List;
 public abstract sealed class SupplyModel extends Model implements Supply, Target
     permits IronSupply, RubberSupply, RockSupply {
   private final List<FixedBounds> localBounds;
+  private final SimulationRules.SupplyRules supplyRules;
 
   private int grid_x;
   private int grid_y;
@@ -29,6 +30,7 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
       List<FixedBounds> localBounds) {
     super(world);
     this.localBounds = List.copyOf(localBounds);
+    this.supplyRules = world.getRules().supplies();
     this.grid_x = grid_x;
     this.grid_y = grid_y;
     this.num_supplies = num_supplies;
@@ -53,7 +55,7 @@ public abstract sealed class SupplyModel extends Model implements Supply, Target
   @Override
   public boolean hit() {
     hit_counter++;
-    if (hit_counter == Supply.HITS_PER_HARVEST) {
+    if (hit_counter == supplyRules.hitsPerHarvest()) {
       hit_counter = 0;
       decreaseSupply();
       return true;

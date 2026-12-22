@@ -58,7 +58,8 @@ final class PersistentShadowMapTest {
   }
 
   private static void hitOnce(Supply supply) {
-    for (int i = 0; i < Supply.HITS_PER_HARVEST; i++) {
+    int hitsPerHarvest = supply.getWorld().getRules().supplies().hitsPerHarvest();
+    for (int i = 0; i < hitsPerHarvest; i++) {
       supply.hit();
     }
   }

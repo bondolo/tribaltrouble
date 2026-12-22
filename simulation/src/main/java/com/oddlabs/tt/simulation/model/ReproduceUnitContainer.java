@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 public final class ReproduceUnitContainer extends UnitContainer {
   private final Building building;
   private final ChieftainContainer chieftainContainer;
+  private final SimulationRules.BuildingRules buildingRules;
 
   private float unit_reproduction = 0f;
 
@@ -15,6 +16,7 @@ public final class ReproduceUnitContainer extends UnitContainer {
     super(building.getOwner().getWorld().getMaxUnitCount());
     this.building = building;
     this.chieftainContainer = chieftainContainer;
+    this.buildingRules = building.getBuildingRules();
   }
 
   public float getBuildProgress() {
@@ -61,8 +63,9 @@ public final class ReproduceUnitContainer extends UnitContainer {
     if ((building.getOwner().getUnitCountContainer().getNumSupplies() < getMaxSupplyCount()
             && getTotalSupplies() != getMaxSupplyCount())
         || chieftainContainer.isTraining()) {
-      float units = Math.max(getNumSupplies(), .5f);
-      unit_reproduction += ((1f / 11f) * Math.pow(units, 1f / 3f)) * t;
+      float units = Math.max(getNumSupplies(), buildingRules.reproductionMinEffectiveUnits());
+      unit_reproduction +=
+          (buildingRules.reproductionBaseRatePerSecond() * Math.pow(units, buildingRules.reproductionExponent())) * t;
       while (unit_reproduction >= 1f) {
         unit_reproduction -= 1f;
         if (chieftainContainer.isTraining()) {

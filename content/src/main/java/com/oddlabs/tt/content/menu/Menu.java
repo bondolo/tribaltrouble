@@ -332,7 +332,7 @@ public abstract class Menu extends CameraDelegate<Camera> {
   private static Screen finishMainMenu(
       Peer peer, GUIRoot gui_root, WorldGenerator generator, ScreenManager screenManager) {
     peer.getFramePacer().freezeTime();
-    WorldParameters world_params = new WorldParameters("", 2, Player.DEFAULT_MAX_UNIT_COUNT);
+    WorldParameters world_params = WorldParameters.withInitialUnits("", 2, peer.getRules());
     var players = List.of(new PlayerInfo(0, Tribe.NATIVES, ""));
     Landscape landscape =
         ProgressListener.subTask(0.40f, () -> generator.generate(players.size(), world_params.initialUnitCount(), 0f));

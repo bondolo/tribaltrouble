@@ -51,7 +51,6 @@ import com.oddlabs.tt.gui.event.ValueListener;
 import com.oddlabs.tt.net.ServerMessageBundler;
 import com.oddlabs.tt.simulation.landscape.IslandConfig;
 import com.oddlabs.tt.simulation.landscape.WorldParameters;
-import com.oddlabs.tt.simulation.player.Player;
 import com.oddlabs.tt.simulation.player.SlotType;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -564,8 +563,7 @@ public final class TerrainMenu extends Group {
             vegetation_amount / (float) SLIDER_MAX_VALUE,
             supplies_amount / (float) SLIDER_MAX_VALUE,
             seed * seed);
-    WorldParameters worldParameters =
-        new WorldParameters(label_mapcode.getContents(), Player.INITIAL_UNIT_COUNT, Player.DEFAULT_MAX_UNIT_COUNT);
+    WorldParameters worldParameters = WorldParameters.withDefaults(label_mapcode.getContents(), peer.getRules());
     return new SkirmishSetup(worldParameters, islandConfig, slots);
   }
 
@@ -580,6 +578,7 @@ public final class TerrainMenu extends Group {
     float random_start_pos = peer.getEventQueue().getTime() % 1f;
     MapSize size = pulldown_size.getChosenItem().map(PulldownItem::getAttachment).orElse(MapSize.MEDIUM);
     GameSpeed gamespeed = pm_gamespeed.getChosenItem().map(PulldownItem::getAttachment).orElse(GameSpeed.NORMAL);
+    var playerRules = peer.getRules().player();
     Game game =
         new Game(
             game_name,
@@ -592,7 +591,7 @@ public final class TerrainMenu extends Group {
             gamespeed,
             label_mapcode.getContents(),
             random_start_pos,
-            Player.DEFAULT_MAX_UNIT_COUNT);
+            playerRules.defaultMaxUnitCount());
     Tribe p0_tribe = tribe_pulldown_menus[0].getChosenItem().map(PulldownItem::getAttachment).orElse(Tribe.NATIVES);
     int p0_team = team_pulldown_menus[0].getChosenItem().map(PulldownItem::getAttachment).orElse(0);
     IslandConfig islandConfig =
@@ -604,7 +603,7 @@ public final class TerrainMenu extends Group {
             supplies_amount / (float) SLIDER_MAX_VALUE,
             seed * seed);
     WorldParameters worldParameters =
-        new WorldParameters(label_mapcode.getContents(), Player.INITIAL_UNIT_COUNT, game.maxUnitCount());
+        new WorldParameters(label_mapcode.getContents(), playerRules.initialUnitCount(), game.maxUnitCount());
     return new MultiplayerSetup(worldParameters, game, islandConfig, p0_tribe, p0_team);
   }
 

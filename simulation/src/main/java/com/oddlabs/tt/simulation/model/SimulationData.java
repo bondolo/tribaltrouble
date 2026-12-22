@@ -2,17 +2,22 @@ package com.oddlabs.tt.simulation.model;
 
 import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.global.AppConfig;
+import com.oddlabs.tt.simulation.model.manifest.RulesManifest;
+import com.oddlabs.tt.simulation.model.manifest.TribesManifest;
 import java.io.IOException;
 
 /// Immutable bundle of static simulation data loaded once at an application or test composition root.
 public final class SimulationData {
   private final GeometryBounds geometryBounds;
   private final TribeData tribeData;
+  private final SimulationRules rules;
   private final SupplyGeometry supplyGeometry;
 
-  private SimulationData(GeometryBounds geometryBounds, TribeData tribeData, SupplyGeometry supplyGeometry) {
+  private SimulationData(
+      GeometryBounds geometryBounds, TribeData tribeData, SimulationRules rules, SupplyGeometry supplyGeometry) {
     this.geometryBounds = geometryBounds;
     this.tribeData = tribeData;
+    this.rules = rules;
     this.supplyGeometry = supplyGeometry;
   }
 
@@ -20,15 +25,20 @@ public final class SimulationData {
   public static SimulationData load() throws IOException {
     GeometryBounds geometryBounds = GeometryBounds.load();
     TribesManifest tribesManifest = TribesManifest.load();
-    return fromManifests(tribesManifest, geometryBounds, AppConfig.LEGACY_DETERMINISTIC);
+    RulesManifest rulesManifest = RulesManifest.load();
+    return fromManifests(tribesManifest, rulesManifest, geometryBounds, AppConfig.LEGACY_DETERMINISTIC);
   }
 
   /// Constructs a {@link SimulationData} bundle backed by the provided manifests and determinism mode.
   static SimulationData fromManifests(
-      TribesManifest tribesManifest, GeometryBounds geometryBounds, boolean legacyDeterministic) {
+      TribesManifest tribesManifest,
+      RulesManifest rulesManifest,
+      GeometryBounds geometryBounds,
+      boolean legacyDeterministic) {
     return new SimulationData(
         geometryBounds,
         TribeData.fromManifest(tribesManifest, geometryBounds, legacyDeterministic),
+        SimulationRules.fromManifest(rulesManifest),
         new SupplyGeometry(geometryBounds));
   }
 
@@ -38,6 +48,10 @@ public final class SimulationData {
 
   public TribeData tribeData() {
     return tribeData;
+  }
+
+  public SimulationRules rules() {
+    return rules;
   }
 
   SupplyGeometry supplyGeometry() {

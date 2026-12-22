@@ -2,10 +2,9 @@ package com.oddlabs.tt.simulation.model;
 
 /// Manages chieftain training state and progress inside a quarters building.
 public final class ChieftainContainer {
-  private static final float PROGRESS_AMOUNT = 1f / 40f;
-
   private final Building building;
   private final Runnable onResetReproduction;
+  private final float progressAmount;
 
   private boolean training = false;
   private float progress = 0f;
@@ -13,6 +12,7 @@ public final class ChieftainContainer {
   public ChieftainContainer(Building building, Runnable onResetReproduction) {
     this.building = building;
     this.onResetReproduction = onResetReproduction;
+    this.progressAmount = building.getBuildingRules().chieftainProgressPerTick();
   }
 
   public float getBuildProgress() {
@@ -35,7 +35,7 @@ public final class ChieftainContainer {
   }
 
   public void progress() {
-    progress += PROGRESS_AMOUNT;
+    progress += progressAmount;
     if (progress >= 1f) {
       building.deployChieftain();
     }

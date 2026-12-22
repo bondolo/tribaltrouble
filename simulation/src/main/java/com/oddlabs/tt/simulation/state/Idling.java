@@ -8,9 +8,6 @@ import com.oddlabs.tt.simulation.model.Unit;
 
 /// Default resting state that periodically scans for nearby enemies and initiates combat or leashed pursuit.
 public final class Idling implements UnitState {
-  private static final float MIN_SCAN_DELAY = 1f;
-  private static final float MAX_SCAN_DELAY = 2f;
-
   private final int scanRange;
   private final boolean canMove;
   private float redecideTime;
@@ -34,11 +31,13 @@ public final class Idling implements UnitState {
     if (shouldSleep(0f)) {
       return Transition.stay();
     }
+    float minDelay = context.getRules().units().idleScanDelayMinSeconds();
+    float maxDelay = context.getRules().units().idleScanDelayMaxSeconds();
     boolean canAttack = context.hasAbility(ATTACK);
     if (canAttack || context.isLegacyDeterministic()) {
-      redecideTime = MIN_SCAN_DELAY + context.nextRandomFloat() * (MAX_SCAN_DELAY - MIN_SCAN_DELAY);
+      redecideTime = minDelay + context.nextRandomFloat() * (maxDelay - minDelay);
     } else {
-      redecideTime = MAX_SCAN_DELAY;
+      redecideTime = maxDelay;
     }
     Selectable<?> enemy = canAttack ? context.scanForEnemy(scanRange) : null;
     if (enemy != null) {

@@ -10,6 +10,7 @@ import com.oddlabs.tt.simulation.model.Building;
 import com.oddlabs.tt.simulation.model.BuildingType;
 import com.oddlabs.tt.simulation.model.MagicType;
 import com.oddlabs.tt.simulation.model.Selectable;
+import com.oddlabs.tt.simulation.model.SimulationRules;
 import com.oddlabs.tt.simulation.model.SupplyContainer;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Target;
@@ -28,19 +29,15 @@ import org.jspecify.annotations.Nullable;
 
 /// Simulation player managing units, buildings, metrics, and command execution.
 public final class Player implements PlayerInterface {
-  public static final int INITIAL_UNIT_COUNT = 20;
-  public static final int MAX_BUILDING_COUNT = 20;
-  public static final int DEFAULT_MAX_UNIT_COUNT = 250;
-  private static final float RADIAL_SEARCH_RADIUS = 30f;
-
   private final PlayerConfig config;
   private final PlayerCommandDispatcher commandDispatcher = new PlayerCommandDispatcher(this);
   private @Nullable PlayerCommandExecutor commandExecutor;
   private final World world;
+  private final SimulationRules.PlayerRules playerRules;
   private final PlayerInfo player_info;
   private final Army units = new Army();
   private final SupplyContainer unit_count;
-  private final SupplyContainer building_count = new SupplyContainer(MAX_BUILDING_COUNT);
+  private final SupplyContainer building_count;
 
   private @Nullable Unit chieftain = null;
   private boolean training_chieftain = false;
@@ -82,9 +79,11 @@ public final class Player implements PlayerInterface {
 
   public Player(World world, PlayerConfig config, SpawnLocation startLocation) {
     this.world = world;
+    this.playerRules = world.getRules().player();
     this.config = config;
     this.player_info = config.info();
     this.unit_count = new SupplyContainer(world.getMaxUnitCount());
+    this.building_count = new SupplyContainer(playerRules.maxBuildingCount());
     this.commandExecutor = config.commandExecutor();
     this.start_x = startLocation.x();
     this.start_y = startLocation.y();
@@ -268,7 +267,8 @@ public final class Player implements PlayerInterface {
   }
 
   public boolean canBuild(BuildingType building) {
-    return can_build.contains(building) && getBuildingCountContainer().getNumSupplies() < Player.MAX_BUILDING_COUNT;
+    return can_build.contains(building)
+        && getBuildingCountContainer().getNumSupplies() < playerRules.maxBuildingCount();
   }
 
   public boolean canRepair() {
@@ -443,8 +443,9 @@ public final class Player implements PlayerInterface {
 
   /// Finds a target position within radial distance from this player's starting coordinates.
   public Target getRadialTarget(RandomGenerator random) {
-    float target_x = start_x + random.nextFloat(-RADIAL_SEARCH_RADIUS, RADIAL_SEARCH_RADIUS);
-    float target_y = start_y + random.nextFloat(-RADIAL_SEARCH_RADIUS, RADIAL_SEARCH_RADIUS);
+    float radius = playerRules.radialSpawnRadiusMeters();
+    float target_x = start_x + random.nextFloat(-radius, radius);
+    float target_y = start_y + random.nextFloat(-radius, radius);
     Target target =
         world
             .getUnitGrid()
@@ -456,7 +457,7 @@ public final class Player implements PlayerInterface {
 
   /// Finds a deterministic target position using the legacy search algorithm.
   public Target getLegacyTarget(Random random) {
-    float radius = 30f;
+    float radius = playerRules.radialSpawnRadiusMeters();
     float target_x = start_x + (random.nextFloat() * 2f - 1f) * radius;
     float target_y = start_y + (random.nextFloat() * 2f - 1f) * radius;
     Target[] targets =

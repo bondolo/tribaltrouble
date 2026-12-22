@@ -10,6 +10,8 @@ module com.oddlabs.tt.simulation {
   exports com.oddlabs.tt.simulation;
   exports com.oddlabs.tt.simulation.landscape;
   exports com.oddlabs.tt.simulation.model;
+  exports com.oddlabs.tt.simulation.model.manifest to
+      io.micronaut.micronaut_core;
   exports com.oddlabs.tt.simulation.model.weapon;
   exports com.oddlabs.tt.simulation.pathfinder;
   exports com.oddlabs.tt.simulation.player;
