@@ -82,7 +82,7 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
       seaBottomShader.setUniform(seaBottomShader.locModelViewMatrix, modelView);
       seaBottomShader.setUniform(seaBottomShader.locBaseColor, seaBottomColor);
 
-      if (DebugFlags.draw_detail) {
+      if (DebugFlags.draw_detail && !pass.inNoDetailMode()) {
         context.setTexture(1, detail);
         seaBottomShader.setUniform(seaBottomShader.locTexture1, 1);
         context.setTexture(2, detailNormal);

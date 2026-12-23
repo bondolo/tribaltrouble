@@ -38,10 +38,70 @@ final class SeaBottomShader extends ShaderProgram implements FogShader {
           }
           """;
 
-  private static final String FRAGMENT_SHADER =
+  /// Shared GLSL helpers keeping terrain ocean-floor shading continuous with the outer {@link SeaBottom} rings.
+  static final String SEABOTTOM_SHADING_FUNCTIONS =
+      """
+      const float PI = 3.14159265358979;
+      const float GRAVITY = 9.81;
+
+      vec3 toLinear(vec3 c) {
+          vec3 safe = max(c, vec3(0.0));
+          return mix(safe / 12.92, pow((safe + vec3(0.055)) / 1.055, vec3(2.4)), step(vec3(0.04045), safe));
+      }
+
+      vec3 toSrgb(vec3 c) {
+          vec3 safe = max(c, vec3(0.0));
+          vec3 high = 1.055 * pow(max(safe, vec3(0.0031308)), vec3(1.0 / 2.4)) - vec3(0.055);
+          return mix(safe * 12.92, high, step(vec3(0.0031308), safe));
+      }
+
+      float getWaveHeight(vec2 worldPos) {
+          if (u_waveAmpSteep[0].x < 0.0001) {
+              return 0.0;
+          }
+          float waveZ = 0.0;
+          for (int i = 0; i < 3; i++) {
+              float waveLength = u_waveDirLength[i].z;
+              vec2 waveDir = u_waveDirLength[i].xy;
+              float waveAmplitude = u_waveAmpSteep[i].x;
+
+              float k = 2.0 * PI / waveLength;
+              float omega = sqrt(GRAVITY * k);
+              float phase = k * dot(waveDir, worldPos) - omega * u_waveTime;
+              waveZ += waveAmplitude * sin(phase);
+          }
+          return waveZ;
+      }
+
+      float computeSeaBottomDetailMod(vec4 detailNorm) {
+          vec3 lightDir = normalize(u_lightDirection.xyz);
+          vec3 N = normalize(vec3((detailNorm.xy - 0.5) * 2.0, detailNorm.z));
+          float diffuseMod = 1.0 + 0.30 * (dot(N, lightDir) - lightDir.z);
+          return mix(1.0, diffuseMod, detailNorm.a * 0.4);
+      }
+
+      float computeUnderwaterCaustics(vec2 worldPos) {
+          float causticsTime = u_waveTime * 0.05;
+          vec2 uv1 = worldPos * 0.15 + vec2(causticsTime * 0.08, causticsTime * 0.05);
+          vec2 uv2 = worldPos * 0.12 - vec2(causticsTime * 0.06, causticsTime * 0.10);
+
+          float h1 = getWaveHeight(uv1);
+          float h2 = getWaveHeight(uv2);
+
+          float c = max(0.0, 1.0 - abs(h1 - h2));
+          c *= c;
+          c *= c;
+          c *= c;
+          c *= c;
+          return c;
+      }
+      """;
+
+  static final String FRAGMENT_SHADER =
       SHADER_HEADER
           + GLOBAL_STATE_BLOCK
           + FOG_FUNCTION
+          + SEABOTTOM_SHADING_FUNCTIONS
           + """
           uniform sampler2D u_texture1; // Detail texture
           uniform sampler2D u_textureNormal; // Detail normal texture
@@ -54,27 +114,6 @@ final class SeaBottomShader extends ShaderProgram implements FogShader {
 
           layout(location = 0) out vec4 out_FragColor;
 
-          const float PI = 3.14159265358979;
-          const float GRAVITY = 9.81;
-
-          float getWaveHeight(vec2 worldPos) {
-              if (u_waveAmpSteep[0].x < 0.0001) {
-                  return 0.0;
-              }
-              float waveZ = 0.0;
-              for (int i = 0; i < 3; i++) {
-                  float waveLength = u_waveDirLength[i].z;
-                  vec2 waveDir = u_waveDirLength[i].xy;
-                  float waveAmplitude = u_waveAmpSteep[i].x;
-
-                  float k = 2.0 * PI / waveLength;
-                  float omega = sqrt(GRAVITY * k);
-                  float phase = k * dot(waveDir, worldPos) - omega * u_waveTime;
-                  waveZ += waveAmplitude * sin(phase);
-              }
-              return waveZ;
-          }
-
           void main() {
               vec4 color = u_baseColor;
 
@@ -83,30 +122,19 @@ final class SeaBottomShader extends ShaderProgram implements FogShader {
                   vec4 detailNorm = texture(u_textureNormal, v_texCoordDetail);
 
                   // Decal blending in display/sRGB space matching legacy GL_DECAL contract.
-                  vec3 srgbColor = pow(color.rgb, vec3(1.0 / 2.2));
+                  vec3 srgbColor = toSrgb(color.rgb);
                   vec3 srgbMixed = mix(srgbColor, detail.rgb, detail.a);
-                  color.rgb = pow(srgbMixed, vec3(2.2));
+                  color.rgb = toLinear(srgbMixed);
 
                   // Subtle micro-normal modulation under directional sun in world space
-                  vec3 lightDir = normalize(u_lightDirection.xyz);
-                  vec3 N = normalize(vec3((detailNorm.xy - 0.5) * 2.0, detailNorm.z));
-                  float diffuseMod = 1.0 + 0.30 * (dot(N, lightDir) - lightDir.z);
-                  color.rgb *= mix(1.0, diffuseMod, detailNorm.a * 0.4);
+                  color.rgb *= computeSeaBottomDetailMod(detailNorm);
               }
 
               // --- Underwater Caustics ---
               float u_seaLevel = u_fogParams.w;
               float depthStatic = u_seaLevel;
               if (depthStatic > 0.0 && u_waveAmpSteep[0].x > 0.0001) {
-                  float causticsTime = u_waveTime * 0.05;
-                  vec2 uv1 = v_worldPos * 0.15 + vec2(causticsTime * 0.08, causticsTime * 0.05);
-                  vec2 uv2 = v_worldPos * 0.12 - vec2(causticsTime * 0.06, causticsTime * 0.10);
-
-                  float h1 = getWaveHeight(uv1);
-                  float h2 = getWaveHeight(uv2);
-
-                  float c = 1.0 - abs(h1 - h2);
-                  float caustic = pow(max(0.0, c), 16.0);
+                  float caustic = computeUnderwaterCaustics(v_worldPos);
 
                   float depthFade = clamp(1.0 - depthStatic / 8.0, 0.0, 1.0);
                   float causticFactor = caustic * depthFade;

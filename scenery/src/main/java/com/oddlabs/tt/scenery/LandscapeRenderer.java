@@ -152,7 +152,7 @@ public final class LandscapeRenderer implements SubSceneRenderer, Animated, Auto
       // Set VTF Uniforms
       shader.setUniform(shader.locWorldSize, (float) world.getHeightMap().getMetersPerWorld());
       shader.setUniform(shader.locDetailScale, DETAIL_REPEAT_RATE);
-      shader.setUniform(shader.locDetailAlphaScale, pass.inNoDetailMode() ? 0.0f : 1.0f);
+      shader.setUniform(shader.locDetailAlphaScale, (DebugFlags.draw_detail && !pass.inNoDetailMode()) ? 1.0f : 0.0f);
 
       Color.Linear stdColor = SeaBottom.SEA_BOTTOM_COLOR.get(world.getTerrainType());
       shader.setUniformColor3(shader.locSeaBottomColor, stdColor);

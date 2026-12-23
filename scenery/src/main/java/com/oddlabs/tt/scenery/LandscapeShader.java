@@ -76,10 +76,11 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
           }
           """;
 
-  private static final String FRAGMENT_SHADER =
+  static final String FRAGMENT_SHADER =
       SHADER_HEADER
           + GLOBAL_STATE_BLOCK
           + FOG_FUNCTION
+          + SeaBottomShader.SEABOTTOM_SHADING_FUNCTIONS
           + """
           uniform sampler2D u_DiffuseMap;
           uniform sampler2D u_NormalMap;
@@ -107,31 +108,6 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
           } fs_in;
 
           layout(location = 0) out vec4 out_FragColor;
-
-          const float PI = 3.14159265358979;
-          const float GRAVITY = 9.81;
-
-          float getWaveHeight(vec2 worldPos) {
-              if (u_waveAmpSteep[0].x < 0.0001) {
-                  return 0.0;
-              }
-              float waveZ = 0.0;
-              for (int i = 0; i < 3; i++) {
-                  float waveLength = u_waveDirLength[i].z;
-                  vec2 waveDir = u_waveDirLength[i].xy;
-                  float waveAmplitude = u_waveAmpSteep[i].x;
-
-                  float k = 2.0 * PI / waveLength;
-                  float omega = sqrt(GRAVITY * k);
-                  float phase = k * dot(waveDir, worldPos) - omega * u_waveTime;
-                  waveZ += waveAmplitude * sin(phase);
-              }
-              return waveZ;
-          }
-
-          vec3 toLinear(vec3 c) {
-              return mix(c / 12.92, pow((c + vec3(0.055)) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-          }
 
           void main() {
               vec3 viewDir = normalize(-fs_in.viewPosition);
@@ -166,19 +142,18 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
               float distToEdge = min(distToEdgeX, distToEdgeY);
               float edgeBlend = smoothstep(0.0, 0.04, distToEdge);
 
+              // Scale deep-seabed submergence relative to sea level so all world sizes (256/512/1024)
+              // reach 1.0 at z = 0 while shallow beaches remain unblended.
+              float submerge = u_seaLevel > 0.0 ? smoothstep(u_seaLevel * 0.55, u_seaLevel * 0.90, depthStatic) : 0.0;
+
               // Sample detail map using planar coordinates (matching legacy)
               detailColor = texture(u_DetailMap, fs_in.texCoord1);
 
-              // Decal blending in display/sRGB space matching legacy GL_DECAL contract.
-              // Blending in sRGB prevents linear saturation wash-out, and using raw detailColor.a
-              // preserves the natural trilinear mipmap distance fadeout without crumpled paper creases.
-              vec3 srgbMixed = mix(diffuseColor.rgb, detailColor.rgb, detailColor.a * u_DetailAlphaScale);
+              // Blend colormap diffuse toward sRGB sea bottom color before applying the GL_DECAL detail mix
+              // so detail texture stays continuous across the world perimeter.
+              vec3 baseSrgb = mix(diffuseColor.rgb, toSrgb(u_SeaBottomColor), (1.0 - edgeBlend) * submerge);
+              vec3 srgbMixed = mix(baseSrgb, detailColor.rgb, detailColor.a * u_DetailAlphaScale);
               diffuseColor.rgb = toLinear(srgbMixed);
-
-              // Blend colormap diffuse to linear sea bottom color towards the world border,
-              // strictly on deep ocean floor (prevents shores/promontories from turning purple).
-              float submerge = smoothstep(3.5, 5.5, depthStatic);
-              diffuseColor.rgb = mix(diffuseColor.rgb, u_SeaBottomColor, (1.0 - edgeBlend) * submerge);
 
               // Calculate base normal for specular highlights from interpolated vertex normal
               vec3 worldNormal = normalize(mix(vec3(0.0, 0.0, 1.0), normalize(fs_in.worldNormal), edgeBlend));
@@ -190,6 +165,10 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
 
               vec4 detailNormSample = texture(u_DetailNormalMap, fs_in.texCoord1);
               vec3 detailTangentNorm = (detailNormSample.rgb - vec3(0.5)) * 2.0;
+
+              if (submerge > 0.001 && u_DetailAlphaScale > 0.001) {
+                  diffuseColor.rgb *= mix(1.0, computeSeaBottomDetailMod(detailNormSample), submerge * u_DetailAlphaScale);
+              }
 
               // Tangent normal dampening under water (simulates smooth water-film surface tension)
               float normalDampening = mix(1.0, 0.15, wetness);
@@ -211,7 +190,8 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
               float specExponent = mix(128.0, 32.0, roughness);
               specExponent = mix(specExponent, 80.0, wetness);
 
-              float specIntensity = mix(drySpecIntensity, wetSpecIntensity, wetness);
+              float wetSurface = wetness * (1.0 - submerge);
+              float specIntensity = mix(drySpecIntensity, wetSpecIntensity, wetSurface);
 
               // Fresnel reflection (Schlick approximation)
               float fresnelBase = mix(0.04, 0.20, wetness);
@@ -258,8 +238,8 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
               // Terrain lighting is fully baked into the colormap texture (BlendLighting sun highlights
               // and shadowcasting). Avoiding redundant runtime Half-Lambert/ambient modulation preserves
               // the vibrant legacy color aesthetic and prevents faceted heightmap creases.
-              // Submerged wetness darkening transitions off at the world edge to match SeaBottom luminance.
-              diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, wetness * edgeBlend);
+              // Fade wetness darkening off across deep seabed so luminance matches SeaBottom without a border seam.
+              diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, wetSurface * edgeBlend);
 
               // --- Dynamic Shoreline Wash (Soft Seafoam) ---
               // Soft foam tint derived from ambient sky light and sunlight
@@ -283,19 +263,11 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
               vec3 litColor = diffuseColor.rgb + specular * 1.1;
 
               // --- Underwater Caustics ---
-              if (depth > 0.0 && depthStatic > 0.0 && waveScale > 0.01) {
-                  float causticsTime = u_waveTime * 0.05;
-                  vec2 uv1 = worldPos * 0.15 + vec2(causticsTime * 0.08, causticsTime * 0.05);
-                  vec2 uv2 = worldPos * 0.12 - vec2(causticsTime * 0.06, causticsTime * 0.10);
-
-                  float h1 = getWaveHeight(uv1);
-                  float h2 = getWaveHeight(uv2);
-
-                  float c = 1.0 - abs(h1 - h2);
-                  float caustic = pow(max(0.0, c), 16.0);
+              if (depth > 0.0 && depthStatic > 0.0 && waveScale > 0.01 && u_waveAmpSteep[0].x > 0.0001) {
+                  float caustic = computeUnderwaterCaustics(worldPos);
 
                   float depthFade = smoothstep(0.0, 1.2, depth) * clamp(1.0 - depthStatic / 8.0, 0.0, 1.0);
-                  float causticFactor = caustic * depthFade * (1.0 - roughness * 0.4 * edgeBlend) * waveScale;
+                  float causticFactor = caustic * depthFade * (1.0 - roughness * 0.4 * (1.0 - submerge) * edgeBlend) * waveScale;
                   litColor *= (1.0 + causticFactor * 0.35);
               }
 
