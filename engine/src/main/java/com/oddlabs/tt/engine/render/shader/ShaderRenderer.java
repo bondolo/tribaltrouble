@@ -1,5 +1,6 @@
 package com.oddlabs.tt.engine.render.shader;
 
+import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.vbo.VertexArray;
 import java.nio.FloatBuffer;
 import java.util.Objects;
@@ -28,7 +29,7 @@ class ShaderRenderer implements AutoCloseable {
 
     vao.bind();
     this.vboHandle = GL15.glGenBuffers();
-    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboHandle);
+    RenderContext.current().bindBuffer(GL15.GL_ARRAY_BUFFER, vboHandle);
     GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) vertexBuffer.capacity() * Float.BYTES, GL15.GL_STREAM_DRAW);
 
     var layout =
@@ -78,7 +79,7 @@ class ShaderRenderer implements AutoCloseable {
 
     vertexBuffer.flip();
 
-    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboHandle);
+    RenderContext.current().bindBuffer(GL15.GL_ARRAY_BUFFER, vboHandle);
     GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0, vertexBuffer);
 
     try (var _ = shader.use()) {
@@ -100,6 +101,7 @@ class ShaderRenderer implements AutoCloseable {
   @Override
   public void close() {
     if (vboHandle != 0) {
+      RenderContext.current().invalidateBuffer(vboHandle);
       GL15.glDeleteBuffers(vboHandle);
       vboHandle = 0;
     }

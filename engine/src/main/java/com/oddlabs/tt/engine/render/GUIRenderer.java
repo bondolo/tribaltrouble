@@ -88,12 +88,13 @@ public final class GUIRenderer implements AutoCloseable {
   }
 
   private void setupBuffers(int ibo) {
+    RenderContext context = RenderContext.current();
     vao.bind();
 
-    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
+    context.bindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
     GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertexBuffer.capacity(), GL15.GL_STREAM_DRAW);
 
-    GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ibo);
+    context.bindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ibo);
     ByteBuffer indexBuffer = BufferUtils.createByteBuffer(MAX_QUADS * INDICES_PER_QUAD * Short.BYTES);
     for (int i = 0; i < MAX_QUADS; i++) {
       int offset = i * VERTICES_PER_QUAD;
@@ -376,7 +377,7 @@ public final class GUIRenderer implements AutoCloseable {
     lastBoundTextureCount = textureCount;
 
     vertexBuffer.flip();
-    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
+    context.bindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
     GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0, vertexBuffer);
 
     vao.bind();
@@ -481,6 +482,9 @@ public final class GUIRenderer implements AutoCloseable {
   public void close() {
     shader.close();
     vao.close();
+    RenderContext context = RenderContext.current();
+    context.invalidateBuffer(vbo);
+    context.invalidateBuffer(ibo);
     GL15.glDeleteBuffers(vbo);
     GL15.glDeleteBuffers(ibo);
   }

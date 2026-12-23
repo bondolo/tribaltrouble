@@ -7,9 +7,13 @@ import com.oddlabs.tt.engine.render.GpuTimer;
 import com.oddlabs.tt.engine.render.Texture;
 import com.oddlabs.tt.window.DisplayMode;
 import java.nio.IntBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.IntConsumer;
+import java.util.function.IntUnaryOperator;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
@@ -60,23 +64,40 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
   private GLState maskB = GLState.UNKNOWN;
   private GLState maskA = GLState.UNKNOWN;
 
+  private static final int ARRAY_BUFFER_SLOT = 0;
+  private static final int ELEMENT_ARRAY_BUFFER_SLOT = 1;
+  private static final int BUFFER_SLOT_COUNT = 2;
+
   private int activeTextureUnit = -1;
   private final int[] boundTextures = new int[32];
   private final int[] boundTargets = new int[32];
-  private final int[] boundBuffers = new int[2]; // 0: ARRAY_BUFFER, 1: ELEMENT_ARRAY_BUFFER
+  private final int[] boundBuffers = new int[BUFFER_SLOT_COUNT];
 
   private int globalUbo = 0;
   private static final int GLOBAL_UBO_BINDING = 0;
 
   private record FboCacheEntry(boolean hasAttachment0, boolean hasAttachment1) {}
 
+  @FunctionalInterface
+  interface BufferBinder {
+    void bind(int target, int buffer);
+  }
+
   private final Map<Integer, FboCacheEntry> fboCache = new HashMap<>();
   private final GpuTimer gpuTimer = new GpuTimer();
+  private final BufferBinder bufferBinder;
+  private final IntConsumer vertexArrayBinder;
 
   public GLRenderContext() {
+    this(GL15::glBindBuffer, GL30::glBindVertexArray);
+  }
+
+  GLRenderContext(BufferBinder bufferBinder, IntConsumer vertexArrayBinder) {
+    this.bufferBinder = bufferBinder;
+    this.vertexArrayBinder = vertexArrayBinder;
     Arrays.fill(boundTextures, -1);
     Arrays.fill(boundTargets, -1);
-    Arrays.fill(boundBuffers, -1);
+    clearBufferAndVaoCache();
   }
 
   @Override
@@ -126,7 +147,6 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
       boundTargets[i] = -1;
     }
     activeTextureUnit = -1;
-    currentVAO = -1;
     // Don't reset currentFBO here as we want to maintain the binding across reset()
     // unless it's genuinely unknown.
     if (currentFBO == -1) {
@@ -138,7 +158,7 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
     currentBlendEquation = GL14.GL_FUNC_ADD;
     Arrays.fill(boundTextures, -1);
     Arrays.fill(boundTargets, -1);
-    Arrays.fill(boundBuffers, -1);
+    clearBufferAndVaoCache();
 
     blendEnabled = GLState.UNKNOWN;
     depthTestEnabled = GLState.UNKNOWN;
@@ -259,7 +279,44 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
       }
     }
 
+    for (String mismatch : validateBufferAndVaoBindings(GL11::glGetInteger)) {
+      logger.severe(mismatch);
+    }
+
     checkAndThrow("State Validation Post-Check");
+  }
+
+  List<String> validateBufferAndVaoBindings(IntUnaryOperator glGetInteger) {
+    List<String> mismatches = new ArrayList<>();
+    if (currentVAO != -1) {
+      int glVao = glGetInteger.applyAsInt(GL30.GL_VERTEX_ARRAY_BINDING);
+      if (glVao != currentVAO) {
+        mismatches.add("Vertex Array Binding Mismatch: Tracked=" + currentVAO + ", GL=" + glVao);
+      }
+    }
+    if (boundBuffers[ARRAY_BUFFER_SLOT] != -1) {
+      int glArrayBuffer = glGetInteger.applyAsInt(GL15.GL_ARRAY_BUFFER_BINDING);
+      if (glArrayBuffer != boundBuffers[ARRAY_BUFFER_SLOT]) {
+        mismatches.add(
+            "Array Buffer Binding Mismatch: Tracked=" + boundBuffers[ARRAY_BUFFER_SLOT] + ", GL=" + glArrayBuffer);
+      }
+    }
+    if (boundBuffers[ELEMENT_ARRAY_BUFFER_SLOT] != -1) {
+      int glElementArrayBuffer = glGetInteger.applyAsInt(GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+      if (glElementArrayBuffer != boundBuffers[ELEMENT_ARRAY_BUFFER_SLOT]) {
+        mismatches.add(
+            "Element Array Buffer Binding Mismatch: Tracked="
+                + boundBuffers[ELEMENT_ARRAY_BUFFER_SLOT]
+                + ", GL="
+                + glElementArrayBuffer);
+      }
+    }
+    return mismatches;
+  }
+
+  void clearBufferAndVaoCache() {
+    currentVAO = -1;
+    Arrays.fill(boundBuffers, -1);
   }
 
   @Override
@@ -555,10 +612,10 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
   @Override
   public void bindVertexArray(int vao) {
     if (currentVAO == vao) return;
-    GL30.glBindVertexArray(vao);
+    vertexArrayBinder.accept(vao);
     currentVAO = vao;
     // Invalidate ELEMENT_ARRAY_BUFFER shadow as it's part of VAO state
-    boundBuffers[1] = -1;
+    boundBuffers[ELEMENT_ARRAY_BUFFER_SLOT] = -1;
   }
 
   private int currentFBO = -1;
@@ -580,12 +637,15 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
 
   @Override
   public void bindBuffer(int target, int buffer) {
-    int index = (target == GL15.GL_ARRAY_BUFFER) ? 0 : (target == GL15.GL_ELEMENT_ARRAY_BUFFER) ? 1 : -1;
+    int index =
+        (target == GL15.GL_ARRAY_BUFFER)
+            ? ARRAY_BUFFER_SLOT
+            : (target == GL15.GL_ELEMENT_ARRAY_BUFFER) ? ELEMENT_ARRAY_BUFFER_SLOT : -1;
     if (index != -1) {
       if (boundBuffers[index] == buffer) return;
       boundBuffers[index] = buffer;
     }
-    GL15.glBindBuffer(target, buffer);
+    bufferBinder.bind(target, buffer);
   }
 
   @Override
@@ -611,7 +671,7 @@ public final class GLRenderContext implements RenderContext, AutoCloseable {
     if (currentVAO == handle) {
       currentVAO = -1;
       // ELEMENT_ARRAY_BUFFER is also part of VAO state
-      boundBuffers[1] = -1;
+      boundBuffers[ELEMENT_ARRAY_BUFFER_SLOT] = -1;
     }
   }
 

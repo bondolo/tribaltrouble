@@ -224,7 +224,7 @@ public final class LandscapeRenderer implements SubSceneRenderer, Animated, Auto
 
         patchMesh.unbind();
         // Unbind instance VBO to avoid leaking
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        context.bindBuffer(GL15.GL_ARRAY_BUFFER, 0);
       }
 
       context.setActiveTexture(0);
