@@ -1,6 +1,7 @@
 package com.oddlabs.tt.scenery;
 
 import com.oddlabs.tt.base.model.Terrain;
+import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.DebugFlags;
 import com.oddlabs.tt.engine.render.SubSceneRenderer;
 import com.oddlabs.tt.engine.render.Texture;
@@ -24,6 +25,9 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
   public static final Map<Terrain, Color.Linear> SEA_BOTTOM_COLOR =
       Map.of(Terrain.NATIVE, new Color.Standard(0xFF_73_40_99).linear(), Terrain.VIKING, Color.Linear.BLACK);
 
+  // Absorbs maximum Gerstner horizontal wave displacement (< 0.25 m) at the 1.5 * worldSize opaque transition.
+  static final float WAVE_DISPLACEMENT_MARGIN = 1.0f;
+
   private final SeaBottomShader seaBottomShader = new SeaBottomShader();
   private final VertexArray seaBottomVAO;
   private final ConcentricRingMesh ringMesh;
@@ -45,9 +49,30 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
     seaBottomVAO.unbind();
   }
 
+  /// Selects the prefix of concentric ring indices to draw based on water visibility and vertical parallax between the
+  /// water plane ({@code z = seaLevel}) and ocean floor ({@code z = 0}).
+  static int selectIndexCount(
+      boolean drawWater, ConcentricRingMesh.BandBounds bounds, float camX, float camY, float camZ) {
+    if (!drawWater) {
+      return bounds.totalIndexCount();
+    }
+    float heightAboveWater = camZ - bounds.seaLevelMeters();
+    if (!(heightAboveWater > 0f)) {
+      return bounds.totalIndexCount();
+    }
+    float halfWorld = bounds.metersPerWorld() * 0.5f;
+    float camRadius = (float) Math.hypot(camX - halfWorld, camY - halfWorld);
+    float opaqueRadius =
+        ConcentricRingMesh.OPAQUE_RADIUS_WORLD_SCALE * bounds.metersPerWorld() + WAVE_DISPLACEMENT_MARGIN;
+    float parallaxFactor = Math.max(0f, bounds.seaLevelMeters()) / heightAboveWater;
+    float requiredRadius = opaqueRadius + (opaqueRadius + camRadius) * parallaxFactor;
+    return bounds.indexCountForRadius(requiredRadius);
+  }
+
   @Override
   public void render(ScenePassContext pass) {
     RenderContext context = pass.renderContext();
+    CameraState camera = pass.camera();
     Matrix4fc modelView = pass.modelView();
     try (var _ = seaBottomShader.use();
         var _ = context.withBlendMode(BlendMode.NONE);
@@ -69,7 +94,14 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
 
       seaBottomVAO.bind();
       ShortVBO indices = ringMesh.indices();
-      indices.drawElements(GL11.GL_TRIANGLES, indices.capacity(), 0);
+      int indexCount =
+          selectIndexCount(
+              DebugFlags.draw_water,
+              ringMesh.bandBounds(),
+              camera.getCurrentX(),
+              camera.getCurrentY(),
+              camera.getCurrentZ());
+      indices.drawElements(GL11.GL_TRIANGLES, indexCount, 0);
       seaBottomVAO.unbind();
 
       context.setActiveTexture(0);

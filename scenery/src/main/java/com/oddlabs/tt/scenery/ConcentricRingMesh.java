@@ -19,13 +19,41 @@ public final class ConcentricRingMesh implements AutoCloseable {
   private static final float START_ANGLE = (float) (Math.PI / 4.0);
   static final float OPAQUE_RADIUS_WORLD_SCALE = 1.5f;
 
-  /// Pure-Java mesh geometry and blended/opaque index partition for {@link ConcentricRingMesh}.
-  record RingMeshData(float[] xyPositions, short[] indices, int blendedIndexCount) {}
+  /// Pure-Java mesh geometry, blended/opaque partition, and per-band culling bounds for {@link ConcentricRingMesh}.
+  record RingMeshData(
+      float[] xyPositions,
+      short[] indices,
+      int blendedIndexCount,
+      int[] bandEndIndexCounts,
+      float[] bandOuterChordRadii) {
+    BandBounds toBandBounds(int metersPerWorld, float seaLevelMeters) {
+      return new BandBounds(
+          metersPerWorld, seaLevelMeters, blendedIndexCount, indices.length, bandEndIndexCounts, bandOuterChordRadii);
+    }
+  }
+
+  /// Per-band cumulative index counts and outer chord radii used for radial horizon culling.
+  record BandBounds(
+      int metersPerWorld,
+      float seaLevelMeters,
+      int blendedIndexCount,
+      int totalIndexCount,
+      int[] bandEndIndexCounts,
+      float[] bandOuterChordRadii) {
+    int indexCountForRadius(float requiredRadius) {
+      for (int i = 0; i < bandOuterChordRadii.length; i++) {
+        if (bandOuterChordRadii[i] >= requiredRadius) {
+          return Math.max(blendedIndexCount, bandEndIndexCounts[i]);
+        }
+      }
+      return totalIndexCount;
+    }
+  }
 
   private final FloatVBO waterVertices;
   private final FloatVBO bottomVertices;
   private final ShortVBO indices;
-  private final int blendedIndexCount;
+  private final BandBounds bandBounds;
 
   public ConcentricRingMesh(LandscapeEnvironment heightMap, float radius, int subdivAxis) {
     RingMeshData data =
@@ -37,7 +65,7 @@ public final class ConcentricRingMesh implements AutoCloseable {
     this.indices = new ShortVBO(GL15.GL_STATIC_DRAW, allIndices);
     this.waterVertices = toVBO(data.xyPositions(), heightMap.getSeaLevelMeters());
     this.bottomVertices = toVBO(data.xyPositions(), 0.0f);
-    this.blendedIndexCount = data.blendedIndexCount();
+    this.bandBounds = data.toBandBounds(heightMap.getMetersPerWorld(), heightMap.getSeaLevelMeters());
   }
 
   static RingMeshData buildMeshData(int gridUnitsPerWorld, int metersPerWorld, float radius, int subdivAxis) {
@@ -49,6 +77,8 @@ public final class ConcentricRingMesh implements AutoCloseable {
 
     List<RingStitchVertex[]> verticesStitchList = new ArrayList<>();
     List<ShortBuffer> stitchIndicesList = new ArrayList<>();
+    int[] bandEndIndexCounts = new int[NUM_WATER_RINGS];
+    float[] bandOuterChordRadii = new float[NUM_WATER_RINGS];
     int numVertices = 0;
     int numIndices = 0;
     int blendedIndexCount = 0;
@@ -80,8 +110,11 @@ public final class ConcentricRingMesh implements AutoCloseable {
         opaqueStarted = true;
       }
       numIndices += bandIndexCount;
+      float outerChordRadius = ringRadius * chordCosine;
+      bandEndIndexCounts[i] = numIndices;
+      bandOuterChordRadii[i] = outerChordRadius;
       previousVertices = ringVertices;
-      prevBandMinRadius = ringRadius * chordCosine;
+      prevBandMinRadius = outerChordRadius;
     }
 
     float[] xyPositions = new float[numVertices * 2];
@@ -103,7 +136,7 @@ public final class ConcentricRingMesh implements AutoCloseable {
       indexOffset += count;
     }
 
-    return new RingMeshData(xyPositions, indices, blendedIndexCount);
+    return new RingMeshData(xyPositions, indices, blendedIndexCount, bandEndIndexCounts, bandOuterChordRadii);
   }
 
   private static FloatVBO toVBO(float[] xyPositions, float height) {
@@ -155,20 +188,24 @@ public final class ConcentricRingMesh implements AutoCloseable {
     return result;
   }
 
-  public FloatVBO waterVertices() {
+  FloatVBO waterVertices() {
     return waterVertices;
   }
 
-  public FloatVBO bottomVertices() {
+  FloatVBO bottomVertices() {
     return bottomVertices;
   }
 
-  public ShortVBO indices() {
+  ShortVBO indices() {
     return indices;
   }
 
   int blendedIndexCount() {
-    return blendedIndexCount;
+    return bandBounds.blendedIndexCount();
+  }
+
+  BandBounds bandBounds() {
+    return bandBounds;
   }
 
   @Override
