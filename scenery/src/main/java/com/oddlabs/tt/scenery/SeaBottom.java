@@ -12,7 +12,6 @@ import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.render.state.ScenePassContext;
 import com.oddlabs.tt.engine.vbo.VertexArray;
 import com.oddlabs.util.Color;
-import java.util.Map;
 import org.joml.Matrix4fc;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
@@ -20,8 +19,14 @@ import org.lwjgl.opengl.GL20;
 /// Renders the ocean floor scenery surrounding the island using concentric rings.
 public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
 
-  public static final Map<Terrain, Color.Linear> SEA_BOTTOM_COLOR =
-      Map.of(Terrain.NATIVE, new Color.Standard(0xFF_73_40_99).linear(), Terrain.VIKING, Color.Linear.BLACK);
+  private static final Color.Standard NATIVE_SEA_BOTTOM_SRGB = new Color.Standard(0xFF_73_40_99);
+
+  static Color.Standard seaBottomColor(Terrain terrain) {
+    return switch (terrain) {
+      case NATIVE -> NATIVE_SEA_BOTTOM_SRGB;
+      case VIKING -> Color.Standard.BLACK;
+    };
+  }
 
   // Absorbs maximum Gerstner horizontal wave displacement (< 0.25 m) at the 1.5 * worldSize opaque transition.
   static final float WAVE_DISPLACEMENT_MARGIN = 1.0f;
@@ -37,8 +42,12 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
     this.detailNormal = detailNormal;
     this.ringMesh = ringMesh;
 
+    Color.Standard baseSrgb = seaBottomColor(terrain);
+    Color.Linear baseLinear = baseSrgb.linear();
     try (var _ = seaBottomShader.use()) {
-      seaBottomShader.setUniform(seaBottomShader.locBaseColor, SEA_BOTTOM_COLOR.get(terrain));
+      seaBottomShader.setUniform(seaBottomShader.locBaseColorSrgb, baseSrgb.r(), baseSrgb.g(), baseSrgb.b());
+      seaBottomShader.setUniform(seaBottomShader.locBaseColorLinear, baseLinear.r(), baseLinear.g(), baseLinear.b());
+      seaBottomShader.setUniform(seaBottomShader.locWorldSize, (float) ringMesh.bandBounds().metersPerWorld());
     }
 
     this.seaBottomVAO = new VertexArray();
@@ -82,7 +91,8 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
 
       seaBottomShader.setUniform(seaBottomShader.locModelViewMatrix, modelView);
 
-      if (DebugFlags.draw_detail && !pass.inNoDetailMode()) {
+      boolean drawDetail = DebugFlags.draw_detail && !pass.inNoDetailMode();
+      if (drawDetail) {
         context.setTexture(SeaBottomShader.UNIT_DETAIL, detail);
         context.setTexture(SeaBottomShader.UNIT_DETAIL_NORMAL, detailNormal);
         seaBottomShader.setUniform(seaBottomShader.locDetailScale, LandscapeRenderer.DETAIL_REPEAT_RATE);
@@ -101,7 +111,9 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
       GL11.glDrawElements(GL11.GL_TRIANGLES, indexCount, GL11.GL_UNSIGNED_SHORT, 0L);
       seaBottomVAO.unbind();
 
-      context.setActiveTexture(0);
+      if (drawDetail) {
+        context.setActiveTexture(0);
+      }
     }
   }
 

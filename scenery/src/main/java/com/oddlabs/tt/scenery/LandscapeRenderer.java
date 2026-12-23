@@ -73,6 +73,13 @@ public final class LandscapeRenderer implements SubSceneRenderer, Animated, Auto
     this.detailNormalMap = world_info.detailNormal();
     this.persistentShadowMap = new PersistentShadowMap(world, world_info.landscape().plants());
 
+    Color.Standard seaBottomSrgb = SeaBottom.seaBottomColor(world.getTerrainType());
+    try (var _ = shader.use()) {
+      shader.setUniform(shader.locWorldSize, (float) world.getHeightMap().getMetersPerWorld());
+      shader.setUniform(shader.locDetailScale, DETAIL_REPEAT_RATE);
+      shader.setUniform(shader.locSeaBottomColorSrgb, seaBottomSrgb.r(), seaBottomSrgb.g(), seaBottomSrgb.b());
+    }
+
     manager.registerAnimation(this);
   }
 
@@ -143,89 +150,74 @@ public final class LandscapeRenderer implements SubSceneRenderer, Animated, Auto
 
   @Override
   public void render(ScenePassContext pass) {
+    if (!DebugFlags.draw_landscape || render_list.isEmpty()) {
+      return;
+    }
     RenderContext context = pass.renderContext();
+    boolean drawDetail = DebugFlags.draw_detail && !pass.inNoDetailMode();
     try (var _ = shader.use();
         var _ = context.withBlendMode(BlendMode.NONE);
         var _ = context.withDepthMode(DepthMode.READ_WRITE);
         var _ = context.withCullMode(CullMode.NONE)) {
 
-      // Set VTF Uniforms
-      shader.setUniform(shader.locWorldSize, (float) world.getHeightMap().getMetersPerWorld());
-      shader.setUniform(shader.locDetailScale, DETAIL_REPEAT_RATE);
-      shader.setUniform(shader.locDetailAlphaScale, (DebugFlags.draw_detail && !pass.inNoDetailMode()) ? 1.0f : 0.0f);
-
-      Color.Linear stdColor = SeaBottom.SEA_BOTTOM_COLOR.get(world.getTerrainType());
-      shader.setUniformColor3(shader.locSeaBottomColor, stdColor);
-
-      context.setTexture(0, diffuseMap);
-      shader.setUniform(shader.locDiffuseMap, 0);
-
-      context.setTexture(1, normalMap);
-      shader.setUniform(shader.locNormalMap, 1);
-
-      context.setTexture(2, detailMap);
-      shader.setUniform(shader.locDetailMap, 2);
-
-      context.setTexture(3, heightMapVisual.getHeightTexture());
-      shader.setUniform(shader.locHeightMap, 3);
-
-      context.setTexture(4, detailNormalMap);
-      shader.setUniform(shader.locDetailNormalMap, 4);
-
-      if (oceanMaskTexture != null) {
-        context.setTexture(5, oceanMaskTexture);
-        shader.setUniform(shader.locOceanMask, 5);
-      }
-
-      context.setTexture(6, persistentShadowMap.getTexture());
-      shader.setUniform(shader.locPersistentShadowMap, 6);
+      shader.setUniform(shader.locDetailAlphaScale, drawDetail ? 1.0f : 0.0f);
       shader.setUniform(
           shader.locShadowIntensity, (DebugFlags.process_shadows && DebugFlags.draw_shadows) ? 1.0f : 0.0f);
 
-      if (DebugFlags.draw_landscape && !render_list.isEmpty()) {
-        int instanceCount = render_list.size();
-        int requiredFloats = instanceCount * 3;
-
-        // Resize buffer if needed
-        if (instanceBuffer.capacity() < requiredFloats) {
-          int newCapacity = Math.max(instanceBuffer.capacity() * 2, requiredFloats);
-          instanceBuffer = BufferUtils.createFloatBuffer(newCapacity);
-          instanceVBO.close();
-          instanceVBO = new FloatVBO(GL15.GL_STREAM_DRAW, newCapacity);
-        }
-
-        instanceBuffer.clear();
-        float patchSize = world.getHeightMap().getMetersPerPatch();
-        for (LandscapeLeaf leaf : render_list) {
-          int px = leaf.getPatchX();
-          int py = leaf.getPatchY();
-          instanceBuffer.put(px * patchSize);
-          instanceBuffer.put(py * patchSize);
-          instanceBuffer.put(0.0f);
-        }
-        instanceBuffer.flip();
-
-        instanceVBO.bind();
-        GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0, instanceBuffer);
-
-        patchMesh.bind();
-
-        // Setup instance attribute (Location 4: in_InstancePatchOffset)
-        int offsetLoc = 4; // Hardcoded location from shader layout
-        GL20.glEnableVertexAttribArray(offsetLoc);
-        GL20.glVertexAttribPointer(offsetLoc, 3, GL11.GL_FLOAT, false, 0, 0);
-        GL33.glVertexAttribDivisor(offsetLoc, 1);
-
-        patchMesh.drawInstanced(instanceCount);
-
-        // Cleanup instance attribute
-        GL33.glVertexAttribDivisor(offsetLoc, 0);
-        GL20.glDisableVertexAttribArray(offsetLoc);
-
-        patchMesh.unbind();
-        // Unbind instance VBO to avoid leaking
-        context.bindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+      context.setTexture(LandscapeShader.UNIT_DIFFUSE, diffuseMap);
+      context.setTexture(LandscapeShader.UNIT_NORMAL, normalMap);
+      context.setTexture(LandscapeShader.UNIT_HEIGHT_MAP, heightMapVisual.getHeightTexture());
+      if (drawDetail) {
+        context.setTexture(LandscapeShader.UNIT_DETAIL, detailMap);
+        context.setTexture(LandscapeShader.UNIT_DETAIL_NORMAL, detailNormalMap);
       }
+      if (oceanMaskTexture != null) {
+        context.setTexture(LandscapeShader.UNIT_OCEAN_MASK, oceanMaskTexture);
+      }
+      context.setTexture(LandscapeShader.UNIT_PERSISTENT_SHADOW_MAP, persistentShadowMap.getTexture());
+
+      int instanceCount = render_list.size();
+      int requiredFloats = instanceCount * 3;
+
+      // Resize buffer if needed
+      if (instanceBuffer.capacity() < requiredFloats) {
+        int newCapacity = Math.max(instanceBuffer.capacity() * 2, requiredFloats);
+        instanceBuffer = BufferUtils.createFloatBuffer(newCapacity);
+        instanceVBO.close();
+        instanceVBO = new FloatVBO(GL15.GL_STREAM_DRAW, newCapacity);
+      }
+
+      instanceBuffer.clear();
+      float patchSize = world.getHeightMap().getMetersPerPatch();
+      for (LandscapeLeaf leaf : render_list) {
+        int px = leaf.getPatchX();
+        int py = leaf.getPatchY();
+        instanceBuffer.put(px * patchSize);
+        instanceBuffer.put(py * patchSize);
+        instanceBuffer.put(0.0f);
+      }
+      instanceBuffer.flip();
+
+      instanceVBO.bind();
+      GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0, instanceBuffer);
+
+      patchMesh.bind();
+
+      // Setup instance attribute (Location 4: in_InstancePatchOffset)
+      int offsetLoc = 4; // Hardcoded location from shader layout
+      GL20.glEnableVertexAttribArray(offsetLoc);
+      GL20.glVertexAttribPointer(offsetLoc, 3, GL11.GL_FLOAT, false, 0, 0);
+      GL33.glVertexAttribDivisor(offsetLoc, 1);
+
+      patchMesh.drawInstanced(instanceCount);
+
+      // Cleanup instance attribute
+      GL33.glVertexAttribDivisor(offsetLoc, 0);
+      GL20.glDisableVertexAttribArray(offsetLoc);
+
+      patchMesh.unbind();
+      // Unbind instance VBO to avoid leaking
+      context.bindBuffer(GL15.GL_ARRAY_BUFFER, 0);
 
       context.setActiveTexture(0);
     }

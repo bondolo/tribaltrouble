@@ -16,7 +16,7 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
     String WORLD_SIZE = "u_WorldSize";
     String DETAIL_SCALE = "u_DetailScale";
     String DETAIL_ALPHA_SCALE = "u_DetailAlphaScale";
-    String SEA_BOTTOM_COLOR = "u_SeaBottomColor";
+    String SEA_BOTTOM_COLOR_SRGB = "u_SeaBottomColorSrgb";
     String OCEAN_MASK = "u_oceanMask";
     String PERSISTENT_SHADOW_MAP = "u_PersistentShadowMap";
     String SHADOW_INTENSITY = "u_ShadowIntensity";
@@ -90,9 +90,8 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
           uniform sampler2D u_oceanMask;
           uniform sampler2D u_PersistentShadowMap;
           uniform float u_ShadowIntensity;
-          uniform vec3 u_SeaBottomColor;
+          uniform vec3 u_SeaBottomColorSrgb;
           uniform float u_WorldSize;
-          uniform float u_DetailScale;
           uniform float u_DetailAlphaScale;
 
           in VS_OUT {
@@ -114,7 +113,6 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
               vec3 lightDir = normalize((u_viewMatrix * vec4(u_lightDirection.xyz, 0.0)).xyz);
 
               vec4 diffuseColor = texture(u_DiffuseMap, fs_in.texCoordColormap);
-              vec4 detailColor;
 
               // Surface roughness metadata baked into diffuse alpha (1.0 = rough, 0.0 = smooth)
               float roughness = diffuseColor.a;
@@ -124,7 +122,7 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
 
               // Reconstruct world position and calculate dynamic wetness factor
               vec2 worldPos = fs_in.texCoordColormap * u_WorldSize;
-              float waveHeight = getWaveHeight(worldPos) * waveScale;
+              float waveHeight = waveScale > 0.001 ? getWaveHeight(worldPos) * waveScale : 0.0;
               float u_seaLevel = u_fogParams.w;
 
               // Sample heightmap texture directly for smooth pixel-accurate shoreline elevation
@@ -146,24 +144,27 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
               // reach 1.0 at z = 0 while shallow beaches remain unblended.
               float submerge = u_seaLevel > 0.0 ? smoothstep(u_seaLevel * 0.55, u_seaLevel * 0.90, depthStatic) : 0.0;
 
-              // Sample detail map using planar coordinates (matching legacy)
-              detailColor = texture(u_DetailMap, fs_in.texCoord1);
-
               // Blend colormap diffuse toward sRGB sea bottom color before applying the GL_DECAL detail mix
               // so detail texture stays continuous across the world perimeter.
-              vec3 baseSrgb = mix(diffuseColor.rgb, toSrgb(u_SeaBottomColor), (1.0 - edgeBlend) * submerge);
-              vec3 srgbMixed = mix(baseSrgb, detailColor.rgb, detailColor.a * u_DetailAlphaScale);
+              vec3 baseSrgb = mix(diffuseColor.rgb, u_SeaBottomColorSrgb, (1.0 - edgeBlend) * submerge);
+              vec4 detailColor = vec4(0.0);
+              vec4 detailNormSample = vec4(0.5, 0.5, 1.0, 0.0);
+              vec3 srgbMixed = baseSrgb;
+              if (u_DetailAlphaScale > 0.001) {
+                  detailColor = texture(u_DetailMap, fs_in.texCoord1);
+                  detailNormSample = texture(u_DetailNormalMap, fs_in.texCoord1);
+                  srgbMixed = mix(baseSrgb, detailColor.rgb, detailColor.a * u_DetailAlphaScale);
+              }
               diffuseColor.rgb = toLinear(srgbMixed);
 
               // Calculate base normal for specular highlights from interpolated vertex normal
               vec3 worldNormal = normalize(mix(vec3(0.0, 0.0, 1.0), normalize(fs_in.worldNormal), edgeBlend));
 
-              // Sample baked tangent normal map (Unit 1) and detail normal map (Unit 4)
+              // Sample baked tangent normal map (Unit 1)
               vec4 bakedNormSample = texture(u_NormalMap, fs_in.texCoordColormap);
               vec3 bakedTangentNorm = bakedNormSample.rgb * 2.0 - vec3(1.0);
               float bakedSpec = bakedNormSample.a;
 
-              vec4 detailNormSample = texture(u_DetailNormalMap, fs_in.texCoord1);
               vec3 detailTangentNorm = (detailNormSample.rgb - vec3(0.5)) * 2.0;
 
               if (submerge > 0.001 && u_DetailAlphaScale > 0.001) {
@@ -263,10 +264,10 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
               vec3 litColor = diffuseColor.rgb + specular * 1.1;
 
               // --- Underwater Caustics ---
-              if (depth > 0.0 && depthStatic > 0.0 && waveScale > 0.01 && u_waveAmpSteep[0].x > 0.0001) {
+              if (depth > 0.0 && depthStatic > 0.0 && depthStatic < CAUSTICS_MAX_DEPTH && waveScale > 0.01 && u_waveAmpSteep[0].x > 0.0001) {
                   float caustic = computeUnderwaterCaustics(worldPos);
 
-                  float depthFade = smoothstep(0.0, 1.2, depth) * clamp(1.0 - depthStatic / 8.0, 0.0, 1.0);
+                  float depthFade = smoothstep(0.0, 1.2, depth) * (1.0 - depthStatic / CAUSTICS_MAX_DEPTH);
                   float causticFactor = caustic * depthFade * (1.0 - roughness * 0.4 * (1.0 - submerge) * edgeBlend) * waveScale;
                   litColor *= (1.0 + causticFactor * 0.35);
               }
@@ -276,33 +277,37 @@ final class LandscapeShader extends ShaderProgram implements FogShader, LitShade
           }
           """;
 
-  final int locHeightMap;
-  final int locDiffuseMap;
-  final int locNormalMap;
-  final int locDetailMap;
-  final int locDetailNormalMap;
+  static final int UNIT_DIFFUSE = 0;
+  static final int UNIT_NORMAL = 1;
+  static final int UNIT_DETAIL = 2;
+  static final int UNIT_HEIGHT_MAP = 3;
+  static final int UNIT_DETAIL_NORMAL = 4;
+  static final int UNIT_OCEAN_MASK = 5;
+  static final int UNIT_PERSISTENT_SHADOW_MAP = 6;
+
   final int locWorldSize;
   final int locDetailScale;
   final int locDetailAlphaScale;
-  final int locSeaBottomColor;
-  final int locOceanMask;
-  final int locPersistentShadowMap;
+  final int locSeaBottomColorSrgb;
   final int locShadowIntensity;
 
   LandscapeShader() {
     super(VERTEX_SHADER, FRAGMENT_SHADER);
     link();
-    locHeightMap = getUniformLocation(Uniforms.HEIGHT_MAP);
-    locDiffuseMap = getUniformLocation(Uniforms.DIFFUSE_MAP);
-    locNormalMap = getUniformLocation(Uniforms.NORMAL_MAP);
-    locDetailMap = getUniformLocation(Uniforms.DETAIL_MAP);
-    locDetailNormalMap = getUniformLocation(Uniforms.DETAIL_NORMAL_MAP);
     locWorldSize = getUniformLocation(Uniforms.WORLD_SIZE);
     locDetailScale = getUniformLocation(Uniforms.DETAIL_SCALE);
     locDetailAlphaScale = getUniformLocation(Uniforms.DETAIL_ALPHA_SCALE);
-    locSeaBottomColor = getUniformLocation(Uniforms.SEA_BOTTOM_COLOR);
-    locOceanMask = getUniformLocation(Uniforms.OCEAN_MASK);
-    locPersistentShadowMap = getUniformLocation(Uniforms.PERSISTENT_SHADOW_MAP);
+    locSeaBottomColorSrgb = getUniformLocation(Uniforms.SEA_BOTTOM_COLOR_SRGB);
     locShadowIntensity = getUniformLocation(Uniforms.SHADOW_INTENSITY);
+
+    try (var _ = use()) {
+      setUniform(getUniformLocation(Uniforms.DIFFUSE_MAP), UNIT_DIFFUSE);
+      setUniform(getUniformLocation(Uniforms.NORMAL_MAP), UNIT_NORMAL);
+      setUniform(getUniformLocation(Uniforms.DETAIL_MAP), UNIT_DETAIL);
+      setUniform(getUniformLocation(Uniforms.HEIGHT_MAP), UNIT_HEIGHT_MAP);
+      setUniform(getUniformLocation(Uniforms.DETAIL_NORMAL_MAP), UNIT_DETAIL_NORMAL);
+      setUniform(getUniformLocation(Uniforms.OCEAN_MASK), UNIT_OCEAN_MASK);
+      setUniform(getUniformLocation(Uniforms.PERSISTENT_SHADOW_MAP), UNIT_PERSISTENT_SHADOW_MAP);
+    }
   }
 }
