@@ -146,9 +146,10 @@ final class SeaBottomShader extends ShaderProgram implements FogShader {
           }
           """;
 
+  static final int UNIT_DETAIL = 1;
+  static final int UNIT_DETAIL_NORMAL = 2;
+
   final int locModelViewMatrix;
-  final int locTexture1;
-  final int locTextureNormal;
   final int locBaseColor;
   final int locDetailScale;
 
@@ -156,9 +157,12 @@ final class SeaBottomShader extends ShaderProgram implements FogShader {
     super(VERTEX_SHADER, FRAGMENT_SHADER);
     link();
     locModelViewMatrix = getUniformLocation(Uniforms.MODEL_VIEW_MATRIX);
-    locTexture1 = getUniformLocation(Uniforms.TEXTURE_1);
-    locTextureNormal = getUniformLocation(Uniforms.TEXTURE_NORMAL);
     locBaseColor = getUniformLocation(Uniforms.BASE_COLOR);
     locDetailScale = getUniformLocation(Uniforms.DETAIL_SCALE);
+
+    try (var _ = use()) {
+      setUniform(getUniformLocation(Uniforms.TEXTURE_1), UNIT_DETAIL);
+      setUniform(getUniformLocation(Uniforms.TEXTURE_NORMAL), UNIT_DETAIL_NORMAL);
+    }
   }
 }

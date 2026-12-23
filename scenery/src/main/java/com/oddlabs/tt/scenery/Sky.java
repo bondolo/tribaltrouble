@@ -32,7 +32,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryStack;
 
 /// Sky dome, clouds, and background water scenery renderer.
-public final class Sky implements SubSceneRenderer, AutoCloseable {
+public final class Sky implements SubSceneRenderer, SkyReflection, AutoCloseable {
   private record WindSpeeds(float[] outer, float[] inner) {
     private static WindSpeeds fromPolar(float outerAngleDeg, float outerSpeed, float innerAngleDeg, float innerSpeed) {
       float outerRad = (float) Math.toRadians(outerAngleDeg);
@@ -224,20 +224,39 @@ public final class Sky implements SubSceneRenderer, AutoCloseable {
     }
   }
 
-  public Color.Linear getSkyColor() {
+  @Override
+  public Color.Linear skyColor() {
     return skyColor;
   }
 
-  public float[] getInnerOffset() {
-    return innerOffset;
+  @Override
+  public float innerCloudOffsetX() {
+    return innerOffset[0];
   }
 
-  public float[] getOuterOffset() {
-    return outerOffset;
+  @Override
+  public float innerCloudOffsetY() {
+    return innerOffset[1];
   }
 
-  public Texture[] getClouds() {
-    return clouds;
+  @Override
+  public float outerCloudOffsetX() {
+    return outerOffset[0];
+  }
+
+  @Override
+  public float outerCloudOffsetY() {
+    return outerOffset[1];
+  }
+
+  @Override
+  public Texture innerCloudTexture() {
+    return clouds[CLOUD_INNER];
+  }
+
+  @Override
+  public Texture outerCloudTexture() {
+    return clouds[CLOUD_OUTER];
   }
 
   private void makeSkyVertices(

@@ -41,7 +41,13 @@ final class OuterWaterShader extends ShaderProgram implements FogShader, LitShad
 
               float distFromCenter = length(baseXY - vec2(u_WorldSize * 0.5));
               // Taper waves smoothly to zero across the outer horizon skirt while staying 1.0 along Ring 0.
-              float waveScale = 1.0 - smoothstep(u_WorldSize * 0.75, u_WorldSize * 2.0, distFromCenter);
+          """
+          + "float waveScale = 1.0 - smoothstep(u_WorldSize * "
+          + ConcentricRingMesh.WAVE_ATTENUATION_START_WORLD_SCALE
+          + ", u_WorldSize * "
+          + ConcentricRingMesh.WAVE_ATTENUATION_END_WORLD_SCALE
+          + ", distFromCenter);\n"
+          + """
               if (u_waveAmpSteep[0].x > 0.0001 && waveScale > 0.001) {
                   addGerstnerWave(0, baseXY, waveScale, disp, normal);
                   addGerstnerWave(1, baseXY, waveScale, disp, normal);
@@ -99,7 +105,13 @@ final class OuterWaterShader extends ShaderProgram implements FogShader, LitShad
               float reflectionFactor = computeWaterFresnel(max(ndotvRaw, 0.0));
               vec3 finalRGB = mix(waterColor, reflectedSky, reflectionFactor);
 
-              float specFade = 1.0 - smoothstep(u_WorldSize * 0.75, u_WorldSize * 2.0, distFromCenter);
+          """
+          + "float specFade = 1.0 - smoothstep(u_WorldSize * "
+          + ConcentricRingMesh.WAVE_ATTENUATION_START_WORLD_SCALE
+          + ", u_WorldSize * "
+          + ConcentricRingMesh.WAVE_ATTENUATION_END_WORLD_SCALE
+          + ", distFromCenter);\n"
+          + """
               if (specFade > 0.001) {
                   finalRGB += computeWaterSpecular(normal, viewDir, isTropical) * specFade;
               }

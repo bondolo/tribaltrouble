@@ -10,8 +10,6 @@ import com.oddlabs.tt.engine.render.state.CullMode;
 import com.oddlabs.tt.engine.render.state.DepthMode;
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.render.state.ScenePassContext;
-import com.oddlabs.tt.engine.vbo.ShortVBO;
-import com.oddlabs.tt.engine.vbo.VBO;
 import com.oddlabs.tt.engine.vbo.VertexArray;
 import com.oddlabs.util.Color;
 import java.util.Map;
@@ -33,19 +31,22 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
   private final ConcentricRingMesh ringMesh;
   private final Texture detail;
   private final Texture detailNormal;
-  private final Color.Linear seaBottomColor;
 
   public SeaBottom(Terrain terrain, Texture detail, Texture detailNormal, ConcentricRingMesh ringMesh) {
     this.detail = detail;
     this.detailNormal = detailNormal;
-    this.seaBottomColor = SEA_BOTTOM_COLOR.get(terrain);
     this.ringMesh = ringMesh;
+
+    try (var _ = seaBottomShader.use()) {
+      seaBottomShader.setUniform(seaBottomShader.locBaseColor, SEA_BOTTOM_COLOR.get(terrain));
+    }
 
     this.seaBottomVAO = new VertexArray();
     seaBottomVAO.bind();
     ringMesh.bottomVertices().bind();
     GL20.glEnableVertexAttribArray(0); // Position
     GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 0, 0);
+    ringMesh.indices().bind();
     seaBottomVAO.unbind();
   }
 
@@ -80,20 +81,16 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
         var _ = context.withCullMode(CullMode.BACK)) {
 
       seaBottomShader.setUniform(seaBottomShader.locModelViewMatrix, modelView);
-      seaBottomShader.setUniform(seaBottomShader.locBaseColor, seaBottomColor);
 
       if (DebugFlags.draw_detail && !pass.inNoDetailMode()) {
-        context.setTexture(1, detail);
-        seaBottomShader.setUniform(seaBottomShader.locTexture1, 1);
-        context.setTexture(2, detailNormal);
-        seaBottomShader.setUniform(seaBottomShader.locTextureNormal, 2);
+        context.setTexture(SeaBottomShader.UNIT_DETAIL, detail);
+        context.setTexture(SeaBottomShader.UNIT_DETAIL_NORMAL, detailNormal);
         seaBottomShader.setUniform(seaBottomShader.locDetailScale, LandscapeRenderer.DETAIL_REPEAT_RATE);
       } else {
         seaBottomShader.setUniform(seaBottomShader.locDetailScale, 0f);
       }
 
       seaBottomVAO.bind();
-      ShortVBO indices = ringMesh.indices();
       int indexCount =
           selectIndexCount(
               DebugFlags.draw_water,
@@ -101,12 +98,10 @@ public final class SeaBottom implements SubSceneRenderer, AutoCloseable {
               camera.getCurrentX(),
               camera.getCurrentY(),
               camera.getCurrentZ());
-      indices.drawElements(GL11.GL_TRIANGLES, indexCount, 0);
+      GL11.glDrawElements(GL11.GL_TRIANGLES, indexCount, GL11.GL_UNSIGNED_SHORT, 0L);
       seaBottomVAO.unbind();
 
       context.setActiveTexture(0);
-    } finally {
-      VBO.releaseIndexVBO();
     }
   }
 

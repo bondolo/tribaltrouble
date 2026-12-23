@@ -17,7 +17,10 @@ import org.lwjgl.opengl.GL15;
 public final class ConcentricRingMesh implements AutoCloseable {
   private static final int NUM_WATER_RINGS = 6;
   private static final float START_ANGLE = (float) (Math.PI / 4.0);
+  static final float OCEAN_ALPHA_START_WORLD_SCALE = 0.5f;
   static final float OPAQUE_RADIUS_WORLD_SCALE = 1.5f;
+  static final float WAVE_ATTENUATION_START_WORLD_SCALE = 0.75f;
+  static final float WAVE_ATTENUATION_END_WORLD_SCALE = 2.0f;
 
   /// Pure-Java mesh geometry, blended/opaque partition, and per-band culling bounds for {@link ConcentricRingMesh}.
   record RingMeshData(
@@ -83,7 +86,7 @@ public final class ConcentricRingMesh implements AutoCloseable {
     int numIndices = 0;
     int blendedIndexCount = 0;
     boolean opaqueStarted = false;
-    float prevBandMinRadius = metersPerWorld * 0.5f;
+    float prevBandMinRadius = metersPerWorld * OCEAN_ALPHA_START_WORLD_SCALE;
 
     RingStitchVertex[] previousVertices = makeLandscapeVertices(gridUnitsPerWorld, metersPerWorld);
     verticesStitchList.add(previousVertices);
@@ -202,6 +205,10 @@ public final class ConcentricRingMesh implements AutoCloseable {
 
   int blendedIndexCount() {
     return bandBounds.blendedIndexCount();
+  }
+
+  int totalIndexCount() {
+    return bandBounds.totalIndexCount();
   }
 
   BandBounds bandBounds() {

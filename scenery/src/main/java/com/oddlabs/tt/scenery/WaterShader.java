@@ -59,47 +59,51 @@ final class WaterShader extends ShaderProgram implements FogShader, LitShader {
 
   /// Shared fragment helpers keeping inner patches and outer ocean rings continuous across the island perimeter.
   static final String WATER_SHADING_FUNCTIONS =
-      """
-      float computeOceanAlpha(float baseAlpha, float distFromCenter, float worldSize) {
-          return mix(baseAlpha, 1.0, smoothstep(worldSize * 0.5, worldSize * 1.5, distFromCenter));
-      }
+      "float computeOceanAlpha(float baseAlpha, float distFromCenter, float worldSize) {\n"
+          + "    return mix(baseAlpha, 1.0, smoothstep(worldSize * "
+          + ConcentricRingMesh.OCEAN_ALPHA_START_WORLD_SCALE
+          + ", worldSize * "
+          + ConcentricRingMesh.OPAQUE_RADIUS_WORLD_SCALE
+          + ", distFromCenter));\n"
+          + "}\n"
+          + """
 
-      vec3 computeOceanBackscatter(bool isTropical, float distFromCenter, float worldSize) {
-          float deepOceanFactor = smoothstep(worldSize * 0.20, worldSize * 0.65, distFromCenter);
-          vec3 oceanBackscatter = isTropical ? vec3(0.025, 0.16, 0.25) : vec3(0.008, 0.045, 0.12);
-          return oceanBackscatter * deepOceanFactor;
-      }
+              vec3 computeOceanBackscatter(bool isTropical, float distFromCenter, float worldSize) {
+              float deepOceanFactor = smoothstep(worldSize * 0.20, worldSize * 0.65, distFromCenter);
+              vec3 oceanBackscatter = isTropical ? vec3(0.025, 0.16, 0.25) : vec3(0.008, 0.045, 0.12);
+              return oceanBackscatter * deepOceanFactor;
+          }
 
-      vec3 computeReflectedSkyGradient(bool isTropical, float horizonFactor) {
-          return isTropical
-                  ? mix(u_fogColor.rgb, u_skyColor, horizonFactor)
-                  : mix(vec3(0.35, 0.20, 0.14), u_fogColor.rgb * 0.70, horizonFactor);
-      }
+          vec3 computeReflectedSkyGradient(bool isTropical, float horizonFactor) {
+              return isTropical
+                      ? mix(u_fogColor.rgb, u_skyColor, horizonFactor)
+                      : mix(vec3(0.35, 0.20, 0.14), u_fogColor.rgb * 0.70, horizonFactor);
+          }
 
-      // Restrained Schlick Fresnel reflection (F0 = 0.02, capped at <= 0.25 to prevent milky washout)
-      float computeWaterFresnel(float ndotv) {
-          float t = clamp(1.0 - ndotv, 0.0, 1.0);
-          float t2 = t * t;
-          float F = 0.02 + 0.98 * (t2 * t2 * t);
-          return min(F * 0.40, 0.25);
-      }
+          // Restrained Schlick Fresnel reflection (F0 = 0.02, capped at <= 0.25 to prevent milky washout)
+          float computeWaterFresnel(float ndotv) {
+              float t = clamp(1.0 - ndotv, 0.0, 1.0);
+              float t2 = t * t;
+              float F = 0.02 + 0.98 * (t2 * t2 * t);
+              return min(F * 0.40, 0.25);
+          }
 
-      // Directional sun specular glints under 70 degree sun (6 squarings = pow(x, 64.0))
-      vec3 computeWaterSpecular(vec3 normal, vec3 viewDir, bool isTropical) {
-          vec3 lightDir = normalize(u_lightDirection.xyz);
-          vec3 halfDir = normalize(lightDir + viewDir);
-          float spec = max(dot(normal, halfDir), 0.0);
-          spec *= spec;
-          spec *= spec;
-          spec *= spec;
-          spec *= spec;
-          spec *= spec;
-          spec *= spec;
-          float specIntensity = isTropical ? 0.35 : 0.12;
-          vec3 specColor = isTropical ? vec3(1.0) : vec3(1.0, 0.85, 0.60);
-          return specColor * (spec * specIntensity);
-      }
-      """;
+          // Directional sun specular glints under 70 degree sun (6 squarings = pow(x, 64.0))
+          vec3 computeWaterSpecular(vec3 normal, vec3 viewDir, bool isTropical) {
+              vec3 lightDir = normalize(u_lightDirection.xyz);
+              vec3 halfDir = normalize(lightDir + viewDir);
+              float spec = max(dot(normal, halfDir), 0.0);
+              spec *= spec;
+              spec *= spec;
+              spec *= spec;
+              spec *= spec;
+              spec *= spec;
+              spec *= spec;
+              float specIntensity = isTropical ? 0.35 : 0.12;
+              vec3 specColor = isTropical ? vec3(1.0) : vec3(1.0, 0.85, 0.60);
+              return specColor * (spec * specIntensity);
+          }
+          """;
 
   static final String VERTEX_SHADER =
       SHADER_HEADER

@@ -16,7 +16,6 @@ final class WaterOptimizationTest {
   private static final float HORIZON_RADIUS = 6000f;
   private static final int RING_MESH_SUBDIV_AXIS = 64;
   private static final int NUM_WATER_RINGS = 6;
-  private static final float WAVE_ATTENUATION_START_SCALE = 0.75f;
   private static final float EPSILON = 1e-3f;
 
   @ParameterizedTest
@@ -30,7 +29,7 @@ final class WaterOptimizationTest {
     assertEquals(expectedVertexCount * 2, data.xyPositions().length);
 
     float halfWorld = metersPerWorld * 0.5f;
-    float waveStartRadius = metersPerWorld * WAVE_ATTENUATION_START_SCALE;
+    float waveStartRadius = metersPerWorld * ConcentricRingMesh.WAVE_ATTENUATION_START_WORLD_SCALE;
     int ringZeroVertices = 4 * gridUnitsPerWorld;
     for (int i = 0; i < ringZeroVertices; i++) {
       float x = data.xyPositions()[i * 2];
@@ -117,5 +116,26 @@ final class WaterOptimizationTest {
 
     assertFalse(combined.contains("out_MaskColor"));
     assertFalse(combined.contains("in_InstanceOffset.z"));
+  }
+
+  @Test
+  void waterShadersShareRampMultipliersWithConcentricRingMesh() {
+    assertTrue(
+        WaterShader.WATER_SHADING_FUNCTIONS.contains(
+            "worldSize * " + ConcentricRingMesh.OCEAN_ALPHA_START_WORLD_SCALE));
+    assertTrue(
+        WaterShader.WATER_SHADING_FUNCTIONS.contains("worldSize * " + ConcentricRingMesh.OPAQUE_RADIUS_WORLD_SCALE));
+    assertTrue(
+        OuterWaterShader.VERTEX_SHADER.contains(
+            "u_WorldSize * " + ConcentricRingMesh.WAVE_ATTENUATION_START_WORLD_SCALE));
+    assertTrue(
+        OuterWaterShader.VERTEX_SHADER.contains(
+            "u_WorldSize * " + ConcentricRingMesh.WAVE_ATTENUATION_END_WORLD_SCALE));
+    assertTrue(
+        OuterWaterShader.FRAGMENT_SHADER.contains(
+            "u_WorldSize * " + ConcentricRingMesh.WAVE_ATTENUATION_START_WORLD_SCALE));
+    assertTrue(
+        OuterWaterShader.FRAGMENT_SHADER.contains(
+            "u_WorldSize * " + ConcentricRingMesh.WAVE_ATTENUATION_END_WORLD_SCALE));
   }
 }

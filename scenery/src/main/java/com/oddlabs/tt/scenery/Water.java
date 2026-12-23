@@ -19,7 +19,6 @@ import com.oddlabs.tt.engine.render.state.ScenePassContext;
 import com.oddlabs.tt.engine.render.state.WaterUniformsProvider;
 import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.vbo.FloatVBO;
-import com.oddlabs.tt.engine.vbo.VBO;
 import com.oddlabs.tt.engine.vbo.VertexArray;
 import com.oddlabs.tt.procedural.noise.Midpoint;
 import com.oddlabs.tt.procedural.noise.Perlin;
@@ -27,11 +26,8 @@ import com.oddlabs.tt.procedural.noise.Voronoi;
 import com.oddlabs.tt.simulation.landscape.HeightMap;
 import com.oddlabs.tt.simulation.landscape.LandscapeLeaf;
 import java.nio.FloatBuffer;
-import java.util.ArrayDeque;
-import java.util.BitSet;
 import java.util.Collection;
 import java.util.List;
-import java.util.Queue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import org.joml.Matrix4fc;
@@ -48,43 +44,47 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
   private static final int OCEAN_TEXTURE_SIZE = 512;
   private static final int INSTANCE_FLOATS = 2;
   private static final int INITIAL_INSTANCE_CAPACITY = 1024;
-  public static final float WATER_REPEAT_RATE = 0.001f;
-  public static final float WATER_DETAIL_REPEAT_RATE = 0.01f;
+  private static final float WATER_REPEAT_RATE = 0.001f;
+  private static final float WATER_DETAIL_REPEAT_RATE = 0.01f;
   private static final int NOISE_SEED = 2;
 
-  public static final int WAVE_COUNT = 3;
-  public static final float WAVE_AMPLITUDE_BASE = 0.15f;
-  public static final float WAVE_STEEPNESS_BASE = 0.5f;
+  private static final int WAVE_COUNT = 3;
+  private static final float WAVE_AMPLITUDE_BASE = 0.15f;
+  private static final float WAVE_STEEPNESS_BASE = 0.5f;
 
-  public static final float WAVE_AMPLITUDE_SCALE_2 = 0.53f;
-  public static final float WAVE_AMPLITUDE_SCALE_3 = 0.27f;
+  private static final float WAVE_AMPLITUDE_SCALE_2 = 0.53f;
+  private static final float WAVE_AMPLITUDE_SCALE_3 = 0.27f;
 
-  public static final float VIKING_AMPLITUDE_MULTIPLIER = 1.5f;
-  public static final float VIKING_STEEPNESS_MULTIPLIER = 1.2f;
-  public static final float VIKING_WAVE_SPEED = 0.8f;
+  private static final float VIKING_AMPLITUDE_MULTIPLIER = 1.5f;
+  private static final float VIKING_STEEPNESS_MULTIPLIER = 1.2f;
+  private static final float VIKING_WAVE_SPEED = 0.8f;
 
-  public static final float NATIVE_WAVE_SPEED = 0.4f;
+  private static final float NATIVE_WAVE_SPEED = 0.4f;
 
-  public static final float WAVE_DIR_X_1 = 1.0f;
-  public static final float WAVE_DIR_X_2 = 0.707f;
-  public static final float WAVE_DIR_X_3 = -0.5f;
-  public static final float WAVE_DIR_Y_1 = 0.0f;
-  public static final float WAVE_DIR_Y_2 = 0.707f;
-  public static final float WAVE_DIR_Y_3 = 0.866f;
+  private static final float WAVE_DIR_X_1 = 1.0f;
+  private static final float WAVE_DIR_X_2 = 0.707f;
+  private static final float WAVE_DIR_X_3 = -0.5f;
+  private static final float WAVE_DIR_Y_1 = 0.0f;
+  private static final float WAVE_DIR_Y_2 = 0.707f;
+  private static final float WAVE_DIR_Y_3 = 0.866f;
 
-  public static final float NATIVE_WAVE_LEN_1 = 60.0f;
-  public static final float NATIVE_WAVE_LEN_2 = 35.0f;
-  public static final float NATIVE_WAVE_LEN_3 = 18.0f;
+  private static final float NATIVE_WAVE_LEN_1 = 60.0f;
+  private static final float NATIVE_WAVE_LEN_2 = 35.0f;
+  private static final float NATIVE_WAVE_LEN_3 = 18.0f;
 
-  public static final float VIKING_WAVE_LEN_1 = 50.0f;
-  public static final float VIKING_WAVE_LEN_2 = 28.0f;
-  public static final float VIKING_WAVE_LEN_3 = 14.0f;
+  private static final float VIKING_WAVE_LEN_1 = 50.0f;
+  private static final float VIKING_WAVE_LEN_2 = 28.0f;
+  private static final float VIKING_WAVE_LEN_3 = 14.0f;
 
   private static final float[] WAVE_DIRS_X = new float[] {WAVE_DIR_X_1, WAVE_DIR_X_2, WAVE_DIR_X_3};
   private static final float[] WAVE_DIRS_Y = new float[] {WAVE_DIR_Y_1, WAVE_DIR_Y_2, WAVE_DIR_Y_3};
 
-  private final Terrain terrain;
-  private final Sky sky;
+  @FunctionalInterface
+  interface HeightSampler {
+    float sample(int x, int y);
+  }
+
+  private final SkyReflection sky;
   private final ConcentricRingMesh ringMesh;
   private final HeightMap heightMap;
   private final HeightMapVisual heightMapVisual;
@@ -121,10 +121,13 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
   private final float waveSpeed;
 
   public Water(
-      HeightMapVisual heightMapVisual, HeightMap heightmap, Terrain terrain, Sky sky, ConcentricRingMesh ringMesh) {
+      HeightMapVisual heightMapVisual,
+      HeightMap heightmap,
+      Terrain terrain,
+      SkyReflection sky,
+      ConcentricRingMesh ringMesh) {
     this.heightMapVisual = heightMapVisual;
     this.heightMap = heightmap;
-    this.terrain = terrain;
     this.sky = sky;
     this.ringMesh = ringMesh;
     waveAmplitudes =
@@ -165,71 +168,97 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
     this.ocean = Resources.findResource(new OceanTextures(terrain));
 
     skyWaterVao.bind();
-    setupWaterAttributes(ringMesh.waterVertices());
+    ringMesh.waterVertices().bind();
+    GL20.glEnableVertexAttribArray(0);
+    GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 0, 0L);
+    ringMesh.indices().bind();
     skyWaterVao.unbind();
 
     int gridUnits = heightmap.getGridUnitsPerWorld();
     float seaLevel = heightmap.getSeaLevelMeters();
-    BitSet oceanGrid = new BitSet(gridUnits * gridUnits);
-    Queue<int[]> queue = new ArrayDeque<>();
-
-    for (int x = 0; x < gridUnits; x++) {
-      if (heightmap.getWrappedHeight(x, 0) < seaLevel) {
-        oceanGrid.set(x);
-        queue.add(new int[] {x, 0});
-      }
-      if (heightmap.getWrappedHeight(x, gridUnits - 1) < seaLevel) {
-        int index = (gridUnits - 1) * gridUnits + x;
-        oceanGrid.set(index);
-        queue.add(new int[] {x, gridUnits - 1});
-      }
+    float worldSize = (float) heightmap.getMetersPerWorld();
+    try (var _ = outerWaterShader.use()) {
+      outerWaterShader.setUniform(outerWaterShader.locWorldSize, worldSize);
     }
-    for (int y = 1; y < gridUnits - 1; y++) {
-      if (heightmap.getWrappedHeight(0, y) < seaLevel) {
-        int index = y * gridUnits;
-        oceanGrid.set(index);
-        queue.add(new int[] {0, y});
-      }
-      if (heightmap.getWrappedHeight(gridUnits - 1, y) < seaLevel) {
-        int index = y * gridUnits + (gridUnits - 1);
-        oceanGrid.set(index);
-        queue.add(new int[] {gridUnits - 1, y});
-      }
+    try (var _ = waterShader.use()) {
+      waterShader.setUniform(waterShader.locWorldSize, worldSize);
+      waterShader.setUniform(waterShader.locWaterHeight, seaLevel);
     }
 
-    int[][] orthogonalNeighbors = new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    while (!queue.isEmpty()) {
-      int[] current = queue.poll();
-      int currX = current[0];
-      int currY = current[1];
-
-      for (int[] offset : orthogonalNeighbors) {
-        int nx = currX + offset[0];
-        int ny = currY + offset[1];
-        if (nx >= 0 && nx < gridUnits && ny >= 0 && ny < gridUnits) {
-          int index = ny * gridUnits + nx;
-          if (!oceanGrid.get(index) && heightmap.getWrappedHeight(nx, ny) < seaLevel) {
-            oceanGrid.set(index);
-            queue.add(new int[] {nx, ny});
-          }
-        }
-      }
-    }
-
-    float[] oceanData = new float[gridUnits * gridUnits];
-    for (int i = 0; i < oceanData.length; i++) {
-      if (oceanGrid.get(i)) {
-        oceanData[i] = 1.0f;
-      }
-    }
+    float[] oceanData = buildOceanMask(gridUnits, seaLevel, heightmap::getWrappedHeight);
     this.oceanMaskTexture =
         new Texture(oceanData, gridUnits, gridUnits, GL30.GL_R8, GL11.GL_LINEAR, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
   }
 
-  private void setupWaterAttributes(FloatVBO vbo) {
-    vbo.bind();
-    GL20.glEnableVertexAttribArray(0);
-    GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 0, 0L);
+  /// Flood-fills cells strictly below `seaLevel` orthogonally from the world perimeter to isolate ocean from inland
+  /// lakes.
+  static float[] buildOceanMask(int gridUnits, float seaLevel, HeightSampler heightAt) {
+    int cellCount = gridUnits * gridUnits;
+    float[] oceanData = new float[cellCount];
+    int[] queue = new int[cellCount];
+    int head = 0;
+    int tail = 0;
+
+    for (int x = 0; x < gridUnits; x++) {
+      if (heightAt.sample(x, 0) < seaLevel) {
+        oceanData[x] = 1.0f;
+        queue[tail++] = x;
+      }
+      if (gridUnits > 1 && heightAt.sample(x, gridUnits - 1) < seaLevel) {
+        int index = (gridUnits - 1) * gridUnits + x;
+        oceanData[index] = 1.0f;
+        queue[tail++] = index;
+      }
+    }
+    for (int y = 1; y < gridUnits - 1; y++) {
+      if (heightAt.sample(0, y) < seaLevel) {
+        int index = y * gridUnits;
+        oceanData[index] = 1.0f;
+        queue[tail++] = index;
+      }
+      if (heightAt.sample(gridUnits - 1, y) < seaLevel) {
+        int index = y * gridUnits + (gridUnits - 1);
+        oceanData[index] = 1.0f;
+        queue[tail++] = index;
+      }
+    }
+
+    while (head < tail) {
+      int current = queue[head++];
+      int currX = current % gridUnits;
+      int currY = current / gridUnits;
+
+      if (currX + 1 < gridUnits) {
+        int next = current + 1;
+        if (oceanData[next] == 0.0f && heightAt.sample(currX + 1, currY) < seaLevel) {
+          oceanData[next] = 1.0f;
+          queue[tail++] = next;
+        }
+      }
+      if (currX > 0) {
+        int next = current - 1;
+        if (oceanData[next] == 0.0f && heightAt.sample(currX - 1, currY) < seaLevel) {
+          oceanData[next] = 1.0f;
+          queue[tail++] = next;
+        }
+      }
+      if (currY + 1 < gridUnits) {
+        int next = current + gridUnits;
+        if (oceanData[next] == 0.0f && heightAt.sample(currX, currY + 1) < seaLevel) {
+          oceanData[next] = 1.0f;
+          queue[tail++] = next;
+        }
+      }
+      if (currY > 0) {
+        int next = current - gridUnits;
+        if (oceanData[next] == 0.0f && heightAt.sample(currX, currY - 1) < seaLevel) {
+          oceanData[next] = 1.0f;
+          queue[tail++] = next;
+        }
+      }
+    }
+
+    return oceanData;
   }
 
   public void setVisiblePatches(Collection<LandscapeLeaf> visiblePatches) {
@@ -257,26 +286,24 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
       outerWaterShader.setUniform(outerWaterShader.locModelViewMatrix, modelView);
       outerWaterShader.setUniform(
           outerWaterShader.locCameraPos, state.getCurrentX(), state.getCurrentY(), state.getCurrentZ());
-      outerWaterShader.setUniform(outerWaterShader.locWorldSize, (float) heightMap.getMetersPerWorld());
-      outerWaterShader.setUniformColor3(outerWaterShader.locSkyColor, sky.getSkyColor());
+      outerWaterShader.setUniformColor3(outerWaterShader.locSkyColor, sky.skyColor());
 
       skyWaterVao.bind();
       int blendedCount = ringMesh.blendedIndexCount();
-      int totalCount = ringMesh.indices().capacity();
+      int totalCount = ringMesh.totalIndexCount();
       if (blendedCount > 0) {
         try (var _ = context.withBlendMode(BlendMode.ALPHA)) {
-          ringMesh.indices().drawElements(GL11.GL_TRIANGLES, blendedCount, 0);
+          GL11.glDrawElements(GL11.GL_TRIANGLES, blendedCount, GL11.GL_UNSIGNED_SHORT, 0L);
         }
       }
       int opaqueCount = totalCount - blendedCount;
       if (opaqueCount > 0) {
         try (var _ = context.withBlendMode(BlendMode.NONE)) {
-          ringMesh.indices().drawElements(GL11.GL_TRIANGLES, opaqueCount, blendedCount);
+          GL11.glDrawElements(
+              GL11.GL_TRIANGLES, opaqueCount, GL11.GL_UNSIGNED_SHORT, (long) blendedCount * Short.BYTES);
         }
       }
       skyWaterVao.unbind();
-    } finally {
-      VBO.releaseIndexVBO();
     }
   }
 
@@ -314,18 +341,16 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
       }
 
       context.setTexture(WaterShader.UNIT_HEIGHT_MAP, heightMapVisual.getHeightTexture());
-      waterShader.setUniform(waterShader.locWorldSize, (float) heightMap.getMetersPerWorld());
-      waterShader.setUniformColor3(waterShader.locSkyColor, sky.getSkyColor());
+      waterShader.setUniformColor3(waterShader.locSkyColor, sky.skyColor());
 
       // Upload cloud parameters and textures for sky reflection
-      waterShader.setUniform(waterShader.locInnerOffset, sky.getInnerOffset()[0], sky.getInnerOffset()[1]);
-      waterShader.setUniform(waterShader.locOuterOffset, sky.getOuterOffset()[0], sky.getOuterOffset()[1]);
+      waterShader.setUniform(waterShader.locInnerOffset, sky.innerCloudOffsetX(), sky.innerCloudOffsetY());
+      waterShader.setUniform(waterShader.locOuterOffset, sky.outerCloudOffsetX(), sky.outerCloudOffsetY());
 
-      context.setTexture(WaterShader.UNIT_CLOUD_0, sky.getClouds()[0]);
-      context.setTexture(WaterShader.UNIT_CLOUD_1, sky.getClouds()[1]);
+      context.setTexture(WaterShader.UNIT_CLOUD_0, sky.innerCloudTexture());
+      context.setTexture(WaterShader.UNIT_CLOUD_1, sky.outerCloudTexture());
       context.setTexture(WaterShader.UNIT_OCEAN_MASK, oceanMaskTexture);
 
-      waterShader.setUniform(waterShader.locWaterHeight, heightMap.getSeaLevelMeters());
       instanceVBO = uploadAndDraw(context, count, instanceBuffer, instanceVBO);
     }
   }
