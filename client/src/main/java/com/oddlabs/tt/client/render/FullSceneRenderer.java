@@ -414,11 +414,13 @@ public final class FullSceneRenderer implements WorldSceneRenderer, SceneHoverPr
 
   private void renderWater(ScenePassContext pass) {
     if (DebugFlags.draw_water) {
-      var gpu = pass.renderContext().gpuTimer();
-      gpu.begin(GpuPass.WATER);
-      water.setVisiblePatches(landscape_renderer.getVisiblePatches());
-      water.render(pass);
-      gpu.end();
+      try (var _ = pass.renderContext().withDrawBuffers(false)) {
+        var gpu = pass.renderContext().gpuTimer();
+        gpu.begin(GpuPass.WATER);
+        water.setVisiblePatches(landscape_renderer.getVisiblePatches());
+        water.render(pass);
+        gpu.end();
+      }
     }
   }
 

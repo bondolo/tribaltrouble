@@ -19,6 +19,7 @@ import com.oddlabs.tt.engine.render.state.ScenePassContext;
 import com.oddlabs.tt.engine.render.state.WaterUniformsProvider;
 import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.vbo.FloatVBO;
+import com.oddlabs.tt.engine.vbo.VBO;
 import com.oddlabs.tt.engine.vbo.VertexArray;
 import com.oddlabs.tt.procedural.noise.Midpoint;
 import com.oddlabs.tt.procedural.noise.Perlin;
@@ -45,6 +46,8 @@ import org.lwjgl.opengl.GL33;
 /// Water surface renderer for oceans and inland water.
 public final class Water implements SubSceneRenderer, WaterUniformsProvider, AutoCloseable {
   private static final int OCEAN_TEXTURE_SIZE = 512;
+  private static final int INSTANCE_FLOATS = 2;
+  private static final int INITIAL_INSTANCE_CAPACITY = 1024;
   public static final float WATER_REPEAT_RATE = 0.001f;
   public static final float WATER_DETAIL_REPEAT_RATE = 0.01f;
   private static final int NOISE_SEED = 2;
@@ -89,17 +92,17 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
   private final Texture[] ocean;
 
   private final WaterShader waterShader = new WaterShader();
+  private final OuterWaterShader outerWaterShader = new OuterWaterShader();
   private final VertexArray skyWaterVao = new VertexArray();
   private final PatchMesh patchMesh = new PatchMesh();
 
-  private final BitSet oceanPatches;
   private final Texture oceanMaskTexture;
 
   private Collection<LandscapeLeaf> visiblePatches = List.of();
 
   // Non-final to allow resizing
-  private FloatVBO instanceVBO = new FloatVBO(GL15.GL_STREAM_DRAW, 1024 * 3);
-  private FloatBuffer instanceBuffer = BufferUtils.createFloatBuffer(1024 * 3);
+  private FloatVBO instanceVBO = new FloatVBO(GL15.GL_STREAM_DRAW, INITIAL_INSTANCE_CAPACITY * INSTANCE_FLOATS);
+  private FloatBuffer instanceBuffer = BufferUtils.createFloatBuffer(INITIAL_INSTANCE_CAPACITY * INSTANCE_FLOATS);
 
   private final float[] scrollOffset0 = new float[2];
   private final float[] scrollOffset1 = new float[2];
@@ -213,31 +216,6 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
       }
     }
 
-    int patchesPerWorld = heightmap.getPatchesPerWorld();
-    int unitsPerPatch = heightmap.getGridUnitsPerPatch();
-    this.oceanPatches = new BitSet(patchesPerWorld * patchesPerWorld);
-    for (int py = 0; py < patchesPerWorld; py++) {
-      for (int px = 0; px < patchesPerWorld; px++) {
-        if (heightmap.isBelowSeaLevel(px, py)) {
-          boolean connectedToOcean = false;
-          for (int y = 0; y <= unitsPerPatch; y++) {
-            for (int x = 0; x <= unitsPerPatch; x++) {
-              int gx = px * unitsPerPatch + x;
-              int gy = py * unitsPerPatch + y;
-              if (oceanGrid.get(gy * gridUnits + gx)) {
-                connectedToOcean = true;
-                break;
-              }
-            }
-            if (connectedToOcean) break;
-          }
-          if (connectedToOcean) {
-            oceanPatches.set(py * patchesPerWorld + px);
-          }
-        }
-      }
-    }
-
     float[] oceanData = new float[gridUnits * gridUnits];
     for (int i = 0; i < oceanData.length; i++) {
       if (oceanGrid.get(i)) {
@@ -265,78 +243,90 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
     Matrix4fc modelView = pass.modelView();
     updateAnimation(pass.time());
 
+    try (var _ = context.withDepthMode(DepthMode.READ_WRITE)) {
+      context.setTexture(WaterShader.UNIT_BASE, ocean[0]);
+      renderOuterOcean(context, state, modelView);
+      renderInnerPatches(context, state, modelView);
+      context.setActiveTexture(WaterShader.UNIT_BASE);
+    }
+  }
+
+  private void renderOuterOcean(RenderContext context, CameraState state, Matrix4fc modelView) {
+    try (var _ = outerWaterShader.use();
+        var _ = context.withCullMode(CullMode.BACK)) {
+      outerWaterShader.setUniform(outerWaterShader.locModelViewMatrix, modelView);
+      outerWaterShader.setUniform(
+          outerWaterShader.locCameraPos, state.getCurrentX(), state.getCurrentY(), state.getCurrentZ());
+      outerWaterShader.setUniform(outerWaterShader.locWorldSize, (float) heightMap.getMetersPerWorld());
+      outerWaterShader.setUniformColor3(outerWaterShader.locSkyColor, sky.getSkyColor());
+
+      skyWaterVao.bind();
+      int blendedCount = ringMesh.blendedIndexCount();
+      int totalCount = ringMesh.indices().capacity();
+      if (blendedCount > 0) {
+        try (var _ = context.withBlendMode(BlendMode.ALPHA)) {
+          ringMesh.indices().drawElements(GL11.GL_TRIANGLES, blendedCount, 0);
+        }
+      }
+      int opaqueCount = totalCount - blendedCount;
+      if (opaqueCount > 0) {
+        try (var _ = context.withBlendMode(BlendMode.NONE)) {
+          ringMesh.indices().drawElements(GL11.GL_TRIANGLES, opaqueCount, blendedCount);
+        }
+      }
+      skyWaterVao.unbind();
+    } finally {
+      VBO.releaseIndexVBO();
+    }
+  }
+
+  private void renderInnerPatches(RenderContext context, CameraState state, Matrix4fc modelView) {
+    if (visiblePatches.isEmpty()) {
+      return;
+    }
+
+    instanceBuffer.clear();
+    int count = 0;
+    float patchSize = heightMap.getMetersPerPatch();
+    for (LandscapeLeaf leaf : visiblePatches) {
+      int px = leaf.getPatchX();
+      int py = leaf.getPatchY();
+      if (heightMap.isBelowSeaLevel(px, py)) {
+        instanceBuffer = addInstance(instanceBuffer, px * patchSize, py * patchSize);
+        count++;
+      }
+    }
+    if (count == 0) {
+      return;
+    }
+
     try (var _ = waterShader.use();
         var _ = context.withBlendMode(BlendMode.ALPHA);
-        var _ = context.withDepthMode(DepthMode.READ_WRITE);
         var _ = context.withCullMode(CullMode.NONE)) {
-
-      context.setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
       waterShader.setUniform(waterShader.locModelViewMatrix, modelView);
-
       waterShader.setUniform(waterShader.locCameraPos, state.getCurrentX(), state.getCurrentY(), state.getCurrentZ());
 
-      context.setTexture(0, ocean[0]);
-      waterShader.setUniform(waterShader.locTexture0, 0);
-
       if (DebugFlags.draw_detail) {
-        context.setTexture(1, ocean[1]);
-        waterShader.setUniform(waterShader.locTexture1, 1);
+        context.setTexture(WaterShader.UNIT_DETAIL, ocean[1]);
         waterShader.setUniform(waterShader.locEnableDetail, true);
       } else {
         waterShader.setUniform(waterShader.locEnableDetail, false);
       }
 
-      context.setTexture(2, heightMapVisual.getHeightTexture());
-      waterShader.setUniform(waterShader.locHeightMap, 2);
+      context.setTexture(WaterShader.UNIT_HEIGHT_MAP, heightMapVisual.getHeightTexture());
       waterShader.setUniform(waterShader.locWorldSize, (float) heightMap.getMetersPerWorld());
-
       waterShader.setUniformColor3(waterShader.locSkyColor, sky.getSkyColor());
 
       // Upload cloud parameters and textures for sky reflection
       waterShader.setUniform(waterShader.locInnerOffset, sky.getInnerOffset()[0], sky.getInnerOffset()[1]);
       waterShader.setUniform(waterShader.locOuterOffset, sky.getOuterOffset()[0], sky.getOuterOffset()[1]);
 
-      context.setTexture(3, sky.getClouds()[0]);
-      waterShader.setUniform(waterShader.locCloudTexture0, 3);
-      context.setTexture(4, sky.getClouds()[1]);
-      waterShader.setUniform(waterShader.locCloudTexture1, 4);
+      context.setTexture(WaterShader.UNIT_CLOUD_0, sky.getClouds()[0]);
+      context.setTexture(WaterShader.UNIT_CLOUD_1, sky.getClouds()[1]);
+      context.setTexture(WaterShader.UNIT_OCEAN_MASK, oceanMaskTexture);
 
-      context.setTexture(5, oceanMaskTexture);
-      waterShader.setUniform(waterShader.locOceanMask, 5);
-
-      // Render Sky Water (Infinite Plane)
-      waterShader.setUniform(waterShader.locWaterHeight, 0.0f);
-      GL20.glVertexAttrib3f(4, 0.0f, 0.0f, 1.0f);
-      skyWaterVao.bind();
-      ringMesh.indices().drawElements(GL11.GL_TRIANGLES, ringMesh.indices().capacity(), 0);
-      skyWaterVao.unbind();
-
-      // Render Instanced Water Patches. u_waterHeight = seaLevel.
-      if (!visiblePatches.isEmpty()) {
-        waterShader.setUniform(waterShader.locWaterHeight, heightMap.getSeaLevelMeters());
-        instanceBuffer.clear();
-        int count = 0;
-        float patchSize = heightMap.getMetersPerPatch();
-        int patchesPerWorld = heightMap.getPatchesPerWorld();
-
-        for (LandscapeLeaf leaf : visiblePatches) {
-          int px = leaf.getPatchX();
-          int py = leaf.getPatchY();
-          if (heightMap.isBelowSeaLevel(px, py)) {
-            float worldX = px * patchSize;
-            float worldY = py * patchSize;
-            instanceBuffer = addInstance(instanceBuffer, worldX, worldY, 0.0f);
-            count++;
-          }
-        }
-
-        if (count > 0) {
-          instanceVBO = uploadAndDraw(context, count, instanceBuffer, instanceVBO);
-        }
-      }
-
-      context.setActiveTexture(0);
+      waterShader.setUniform(waterShader.locWaterHeight, heightMap.getSeaLevelMeters());
+      instanceVBO = uploadAndDraw(context, count, instanceBuffer, instanceVBO);
     }
   }
 
@@ -383,8 +373,8 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
   }
 
   /// Appends instance offsets to the buffer, resizing the buffer if necessary.
-  private FloatBuffer addInstance(FloatBuffer buffer, float x, float y, float z) {
-    if (buffer.remaining() < 3) {
+  private FloatBuffer addInstance(FloatBuffer buffer, float x, float y) {
+    if (buffer.remaining() < INSTANCE_FLOATS) {
       int newCapacity = buffer.capacity() * 2;
       FloatBuffer newBuffer = BufferUtils.createFloatBuffer(newCapacity);
       buffer.flip();
@@ -393,7 +383,6 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
     }
     buffer.put(x);
     buffer.put(y);
-    buffer.put(z);
     return buffer;
   }
 
@@ -401,7 +390,7 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
   private FloatVBO uploadAndDraw(RenderContext context, int count, FloatBuffer buffer, FloatVBO vbo) {
     buffer.flip();
 
-    int requiredFloats = count * 3;
+    int requiredFloats = count * INSTANCE_FLOATS;
     if (vbo.capacity() < requiredFloats) {
       vbo.close();
       //noinspection resource
@@ -416,7 +405,7 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
     // Setup instance attribute (Location 4: in_InstanceOffset)
     int offsetLoc = 4;
     GL20.glEnableVertexAttribArray(offsetLoc);
-    GL20.glVertexAttribPointer(offsetLoc, 3, GL11.GL_FLOAT, false, 0, 0);
+    GL20.glVertexAttribPointer(offsetLoc, INSTANCE_FLOATS, GL11.GL_FLOAT, false, 0, 0);
     GL33.glVertexAttribDivisor(offsetLoc, 1);
 
     patchMesh.drawInstanced(count);
@@ -429,10 +418,6 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
     context.bindBuffer(GL15.GL_ARRAY_BUFFER, 0);
 
     return vbo;
-  }
-
-  public BitSet getOceanPatches() {
-    return oceanPatches;
   }
 
   public Texture getOceanMaskTexture() {
@@ -609,6 +594,7 @@ public final class Water implements SubSceneRenderer, WaterUniformsProvider, Aut
     skyWaterVao.close();
     patchMesh.delete();
     instanceVBO.close();
+    outerWaterShader.close();
     waterShader.close();
   }
 }
