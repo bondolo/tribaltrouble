@@ -61,7 +61,6 @@
 					 natives_rally_point_icon,
 					 natives_magic1_icon,
 					 natives_magic2_icon,
-					 watch,
 					 infinite,
 					 notify_arrow
 					 )>
@@ -137,8 +136,6 @@
 	<!ELEMENT natives_rally_point_icon			(normal, active, disabled)>
 	<!ELEMENT natives_magic1_icon				(normal, active, disabled)>
 	<!ELEMENT natives_magic2_icon				(normal, active, disabled)>
-
-	<!ELEMENT watch								(quad+)>
 
 	<!ELEMENT infinite							(quad)>
 	<!ELEMENT notify_arrow				(quad)>
@@ -710,35 +707,6 @@
 			<quad left="1024" top="1280" right="1152" bottom="1408"/>
 		</disabled>
 	</natives_magic2_icon>
-
-	<!-- Watch icons -->
-	<watch>
-		<quad left="0" top="1918" right="44" bottom="1962"/>
-		<quad left="64" top="1918" right="108" bottom="1962"/>
-		<quad left="128" top="1918" right="172" bottom="1962"/>
-		<quad left="192" top="1918" right="236" bottom="1962"/>
-		<quad left="256" top="1918" right="300" bottom="1962"/>
-		<quad left="320" top="1918" right="364" bottom="1962"/>
-		<quad left="384" top="1918" right="428" bottom="1962"/>
-		<quad left="448" top="1918" right="492" bottom="1962"/>
-		<quad left="512" top="1918" right="556" bottom="1962"/>
-		<quad left="576" top="1918" right="620" bottom="1962"/>
-		<quad left="640" top="1918" right="684" bottom="1962"/>
-		<quad left="704" top="1918" right="748" bottom="1962"/>
-		<quad left="768" top="1918" right="812" bottom="1962"/>
-		<quad left="0" top="1982" right="44" bottom="2026"/>
-		<quad left="64" top="1982" right="108" bottom="2026"/>
-		<quad left="128" top="1982" right="172" bottom="2026"/>
-		<quad left="192" top="1982" right="236" bottom="2026"/>
-		<quad left="256" top="1982" right="300" bottom="2026"/>
-		<quad left="320" top="1982" right="364" bottom="2026"/>
-		<quad left="384" top="1982" right="428" bottom="2026"/>
-		<quad left="448" top="1982" right="492" bottom="2026"/>
-		<quad left="512" top="1982" right="556" bottom="2026"/>
-		<quad left="576" top="1982" right="620" bottom="2026"/>
-		<quad left="640" top="1982" right="684" bottom="2026"/>
-		<quad left="704" top="1982" right="748" bottom="2026"/>
-	</watch>
 
 	<!-- Infinite char -->
 	<infinite>
