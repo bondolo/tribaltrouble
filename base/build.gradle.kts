@@ -22,7 +22,7 @@ val gitCommit = gitExec.result.zip(gitExec.standardOutput.asText) { res, out ->
     if (res.exitValue == 0) out.trim() else ""
 }.orElse("")
 
-val generateBuildInfo by tasks.registering {
+val generateBuildInfo = tasks.register("generateBuildInfo") {
     val outputDir = layout.buildDirectory.dir("generated/resources/buildInfo")
     inputs.property("version", buildVersion)
     inputs.property("commit", gitCommit)

@@ -10,14 +10,18 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.stream.ImageInputStream;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.stb.STBDXT;
 import org.lwjgl.system.MemoryUtil;
@@ -31,9 +35,11 @@ public final class TextureProcessor {
     NORMAL_MAP
   }
 
-  private static final String UASTC_LEVEL = "2";
-  private static final String ETC1S_COMP_LEVEL = "5";
   private static final float MIN_NORMAL_LEN_SQ = 1e-8f;
+  private static final int BC1_BLOCK_BYTES = 8;
+  private static final int BC3_BLOCK_BYTES = 16;
+  private static final int DXT_RAW_BLOCK_BYTES = 64;
+  private static final Set<String> STB_ONLY_OPERATIONS = Set.of("-stb", "-gamma", "-half", "-bgra", "-argb");
 
   public record SourceTarget(Path source, Path target) {}
 
@@ -44,15 +50,15 @@ public final class TextureProcessor {
     String basisuPath = System.getProperty("basisu.path");
     UsageMode usageMode = determineMode(infile, operations);
 
-    boolean forceStb = operations.contains("-stb");
+    boolean useStb = operations.stream().anyMatch(STB_ONLY_OPERATIONS::contains);
 
-    if (basisuPath != null && outfile.toString().endsWith(".dds") && !forceStb) {
+    if (basisuPath != null && outfile.toString().endsWith(".dds") && !useStb) {
       // High quality path using basisu CLI
       processWithBasisu(infile, operations, outfile, basisuPath, usageMode);
     } else {
       // Standard fallback path using STB (High quality DXT5/1)
       Layer[] images = new Layer[] {loadFile(infile)};
-      images = applyOperations(Arrays.asList(operations.toArray(new String[0])).iterator(), images, infile);
+      images = applyOperations(operations.iterator(), images, infile);
 
       Files.createDirectories(outfile.getParent());
       save(outfile, images);
@@ -67,116 +73,73 @@ public final class TextureProcessor {
       Path inputCopy = workDir.resolve("input.png");
       Files.copy(infile, inputCopy);
 
-      // Step 0: Check for alpha to know whether to look for BC1 or BC3
-      Layer source = loadFile(infile);
-      boolean hasAlpha = source.a != null;
-
-      Path tempKtx2 = workDir.resolve("input.ktx2");
-
-      // Step 1: Compress to .ktx2
-      List<String> compressCmd = buildBasisuCompressCommand(basisuPath, inputCopy, tempKtx2, operations, usageMode);
-
-      execute(compressCmd, workDir);
-
-      // Step 2: Unpack to standard DDS.
-      // We force BC1/BC3 output to ensure maximum compatibility with older GL drivers.
-      List<String> unpackCmd = new ArrayList<>();
-      unpackCmd.add(basisuPath);
-      unpackCmd.add("-unpack");
-      unpackCmd.add("-file");
-      unpackCmd.add(tempKtx2.toAbsolutePath().toString());
-
-      execute(unpackCmd, workDir);
-
-      // Find the produced .dds (BC1 or BC3)
-      String targetSuffix = hasAlpha ? "BC3_RGBA" : "BC1_RGB";
-      Path unpackedDds = null;
-      try (Stream<Path> s = Files.list(workDir)) {
-        unpackedDds =
-            s.filter(
-                    p -> {
-                      String name = p.getFileName().toString();
-                      return name.endsWith(".dds") && name.contains(targetSuffix);
-                    })
-                .findFirst()
-                .orElse(null);
+      // Direct DDS encoding avoids ETC1S codebook smearing on diffuse textures and preserves linear normal/data maps.
+      String ddsFormat = hasAlphaChannel(infile) ? "BC3" : "BC1";
+      Path outDds = workDir.resolve("output.dds");
+      List<String> ddsCmd = buildBasisuDdsCommand(basisuPath, inputCopy, outDds, operations, usageMode, ddsFormat);
+      execute(ddsCmd, workDir);
+      if (!Files.exists(outDds)) {
+        throw new IOException("Basisu failed to create " + ddsFormat + " DDS output in " + workDir);
       }
-
-      if (unpackedDds == null) {
-        // Fallback: search for ANY .dds in the work directory
-        try (Stream<Path> s = Files.list(workDir)) {
-          unpackedDds = s.filter(p -> p.toString().endsWith(".dds")).findFirst().orElse(null);
-        }
-      }
-
-      if (unpackedDds == null || !Files.exists(unpackedDds)) {
-        throw new IOException("Basisu failed to create any DDS output in " + workDir);
-      }
-
       Files.createDirectories(outfile.getParent());
-      Files.move(unpackedDds, outfile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      Files.move(outDds, outfile, StandardCopyOption.REPLACE_EXISTING);
 
     } finally {
       deleteDirectory(workDir);
     }
   }
 
-  static List<String> buildBasisuCompressCommand(
-      String basisuPath, Path inputCopy, Path tempKtx2, List<String> operations, UsageMode usageMode) {
-    List<String> compressCmd = new ArrayList<>();
-    compressCmd.add(basisuPath);
-    compressCmd.add("-file");
-    compressCmd.add(inputCopy.toAbsolutePath().toString());
-    compressCmd.add("-output_file");
-    compressCmd.add(tempKtx2.toAbsolutePath().toString());
-    compressCmd.add("-ktx2");
-
+  static List<String> buildBasisuDdsCommand(
+      String basisuPath, Path inputCopy, Path outDds, List<String> operations, UsageMode usageMode, String ddsFormat) {
     boolean mipmaps = false;
     boolean flip = false;
-    boolean uastc = false;
     for (int i = 0; i < operations.size(); i++) {
       String op = operations.get(i);
-      if ("-mipmaps".equals(op)) mipmaps = true;
-      if ("-flip".equals(op)) flip = true;
-      if ("-uastc".equals(op)) uastc = true;
-      if ("-gamma".equals(op) || "-format".equals(op) || "-usage".equals(op)) i++; // skip value
+      switch (op) {
+        case "-mipmaps" -> mipmaps = true;
+        case "-flip" -> flip = true;
+        case "-format", "-usage" -> {
+          if (i + 1 >= operations.size()) {
+            throw new IllegalArgumentException("Missing value after " + op);
+          }
+          i++;
+        }
+        case "-gamma", "-half", "-bgra", "-argb" ->
+            throw new IllegalArgumentException(
+                "Operation "
+                    + op
+                    + " is not supported on the basisu direct DDS path; pass -stb to use the STB pipeline");
+        case "-color", "-data", "-normal", "-force", "-stb" -> {}
+        default -> {}
+      }
     }
 
     boolean isNormalMap = usageMode == UsageMode.NORMAL_MAP;
     boolean isLinear = usageMode != UsageMode.COLOR_SRGB;
-    boolean useUastc = uastc || isNormalMap;
 
+    List<String> cmd = new ArrayList<>();
+    cmd.add(basisuPath);
+    cmd.add("-dds");
+    cmd.add("-dds_format");
+    cmd.add(ddsFormat);
+    cmd.add("-file");
+    cmd.add(inputCopy.toAbsolutePath().toString());
+    cmd.add("-output_file");
+    cmd.add(outDds.toAbsolutePath().toString());
+    if (isLinear) {
+      cmd.add("-linear");
+    }
     if (mipmaps) {
-      compressCmd.add("-mipmap");
-      compressCmd.add(isLinear ? "-mip_linear" : "-mip_srgb");
+      cmd.add("-mipmap");
+      cmd.add(isLinear ? "-mip_linear" : "-mip_srgb");
       if (isNormalMap) {
-        compressCmd.add("-mip_renorm");
+        cmd.add("-mip_renorm");
       }
     }
-    // basisu defaults to no mipmaps, so we don't need -no_mipmap (which is invalid)
-
-    if (flip) compressCmd.add("-y_flip");
-
-    if (isLinear) {
-      compressCmd.add("-linear");
+    if (flip) {
+      cmd.add("-y_flip");
     }
-
-    if (isNormalMap) {
-      compressCmd.add("-normal_map");
-    }
-
-    if (useUastc) {
-      compressCmd.add("-uastc");
-      // UASTC level 2 balances quality and speed for UI and normal maps without ETC1S luminance artifacts.
-      compressCmd.add("-uastc_level");
-      compressCmd.add(UASTC_LEVEL);
-    } else {
-      // Use highest ETC1S quality level that still transcodes reliably to BC1/BC3.
-      compressCmd.add("-comp_level");
-      compressCmd.add(ETC1S_COMP_LEVEL);
-    }
-
-    return compressCmd;
+    return cmd;
   }
 
   private static void deleteDirectory(Path path) throws IOException {
@@ -248,9 +211,13 @@ public final class TextureProcessor {
   }
 
   public static void processFiles(Stream<SourceTarget> stream, List<String> operations) throws IOException {
+    boolean force = operations.contains("-force");
     try {
       stream
           .filter(st -> {
+            if (force) {
+              return true;
+            }
             try {
               // check if target is absent or if the source file is newer than the target
               return !Files.exists(st.target)
@@ -349,6 +316,9 @@ public final class TextureProcessor {
       }
       case "-uastc" -> {
         // Basis-specific, ignored in fallback path
+      }
+      case "-force" -> {
+        // Handled in processFiles
       }
       case "-stb" -> {
         // Forcing STB path, handled in processFile
@@ -459,13 +429,42 @@ public final class TextureProcessor {
 
   private static UsageMode inferUsageFromName(Path infile) {
     String lowerName = infile.getFileName().toString().toLowerCase(Locale.ROOT);
+    int dot = lowerName.lastIndexOf('.');
+    String lowerStem = dot >= 0 ? lowerName.substring(0, dot) : lowerName;
     if (lowerName.contains("normal") || lowerName.contains("bump")) {
       return UsageMode.NORMAL_MAP;
     }
-    if (lowerName.contains("mica") || lowerName.contains("data")) {
+    if (lowerStem.endsWith("_team") || lowerName.contains("mica") || lowerName.contains("data")) {
       return UsageMode.DATA_LINEAR;
     }
     return UsageMode.COLOR_SRGB;
+  }
+
+  private static boolean hasAlphaChannel(Path file) throws IOException {
+    try (ImageInputStream stream = ImageIO.createImageInputStream(file.toFile())) {
+      if (stream != null) {
+        Iterator<ImageReader> readers = ImageIO.getImageReaders(stream);
+        if (readers.hasNext()) {
+          ImageReader reader = readers.next();
+          try {
+            reader.setInput(stream);
+            ImageTypeSpecifier rawType = reader.getRawImageType(0);
+            if (rawType != null) {
+              return rawType.getColorModel().hasAlpha();
+            }
+          } finally {
+            reader.dispose();
+          }
+        }
+      }
+    }
+    try (var in = new BufferedInputStream(Files.newInputStream(file))) {
+      BufferedImage image = ImageIO.read(in);
+      if (image == null) {
+        throw new IOException("Failed to decode image for alpha check: " + file);
+      }
+      return image.getColorModel().hasAlpha();
+    }
   }
 
   public static Layer loadFile(Path file) throws IOException {
@@ -473,23 +472,28 @@ public final class TextureProcessor {
       BufferedImage image = ImageIO.read(in);
       int width = image.getWidth();
       int height = image.getHeight();
-      int channels = image.getColorModel().getNumComponents();
-      int[] ints = new int[width * height];
-      image.getRGB(0, 0, width, height, ints, 0, width);
-      byte[] bytes = new byte[width * height * 4];
-      int index = 0;
-      for (int argb : ints) {
-        byte a = (byte) ((argb >> 24) & 0xff);
-        byte r = (byte) ((argb >> 16) & 0xff);
-        byte g = (byte) ((argb >> 8) & 0xff);
-        byte b = (byte) ((argb) & 0xff);
-        bytes[index++] = r;
-        bytes[index++] = g;
-        bytes[index++] = b;
-        bytes[index++] = a;
+      boolean hasAlpha = image.getColorModel().hasAlpha();
+      byte[] bytes;
+      if (GrayscaleSamples.isRawGrayscale(image)) {
+        bytes = GrayscaleSamples.readRawGrayscaleRgbaBytes(image);
+      } else {
+        bytes = new byte[width * height * 4];
+        int index = 0;
+        int[] ints = new int[width * height];
+        image.getRGB(0, 0, width, height, ints, 0, width);
+        for (int argb : ints) {
+          byte a = (byte) ((argb >> 24) & 0xff);
+          byte r = (byte) ((argb >> 16) & 0xff);
+          byte g = (byte) ((argb >> 8) & 0xff);
+          byte b = (byte) ((argb) & 0xff);
+          bytes[index++] = r;
+          bytes[index++] = g;
+          bytes[index++] = b;
+          bytes[index++] = a;
+        }
       }
       Layer layer = new Layer(width, height);
-      if (channels == 4) {
+      if (hasAlpha) {
         layer.a = new Channel(width, height);
       }
       layer.loadFromBytes(bytes);
@@ -504,7 +508,7 @@ public final class TextureProcessor {
     int fourCC = hasAlpha ? DXTImage.FOURCC_DXT5 : DXTImage.FOURCC_DXT1;
 
     byte[][] mipmap_bytes = new byte[images.length][];
-    ByteBuffer blockBuffer = MemoryUtil.memAlloc(64);
+    ByteBuffer blockBuffer = MemoryUtil.memAlloc(DXT_RAW_BLOCK_BYTES);
 
     try {
       for (int i = 0; i < images.length; i++) {
@@ -513,7 +517,7 @@ public final class TextureProcessor {
         int h = layer.getHeight();
         byte[] rgba = layer.convertToBytes();
 
-        int blockSize = hasAlpha ? 16 : 8;
+        int blockSize = hasAlpha ? BC3_BLOCK_BYTES : BC1_BLOCK_BYTES;
         int numBlocksX = (w + 3) / 4;
         int numBlocksY = (h + 3) / 4;
         int compressedSize = numBlocksX * numBlocksY * blockSize;
