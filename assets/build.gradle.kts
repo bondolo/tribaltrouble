@@ -65,9 +65,9 @@ val convertExternalDecals = convertBatch("convertExternalDecals",
     "textures/teamdecals", "teamdecals",
     "-color", "-half", "-flip", "-mipmaps", "-format", "dds")
 
-// 2. GUI Textures
-val convertGui = convertBatch("convertGui", "textures/gui", "gui", "-color", "-flip", "-stb", "-format", "dds")
-val convertPixelPerfect = convertBatch("convertPixelPerfect", "textures/pixelperfect", "pixelperfect", "-color", "-flip", "-stb", "-format", "dds")
+// 2. GUI Textures (lossless pre-flipped PNGs uploaded as GL_SRGB8_ALPHA8 to avoid 4x4 S3TC block artifacts on crisp UI)
+val convertGui = convertBatch("convertGui", "textures/gui", "gui", "-color", "-flip", "-format", "png")
+val convertPixelPerfect = convertBatch("convertPixelPerfect", "textures/pixelperfect", "pixelperfect", "-color", "-flip", "-format", "png")
 
 // 3. Fonts
 val fontInfoDir = layout.buildDirectory.dir("font_metadata")
