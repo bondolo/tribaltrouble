@@ -3,6 +3,8 @@ package com.oddlabs.tt.window;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_QUIT;
+import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_CLOSE_REQUESTED;
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED;
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_GAINED;
@@ -158,5 +160,18 @@ final class LWJGL3WindowFocusTest {
 
     window.handleWindowLifecycleEvent(SDL_EVENT_WINDOW_RESTORED);
     assertFalse(window.isActive());
+  }
+
+  @Test
+  void testQuitAndWindowCloseRequestedSetCloseRequested() {
+    var quitWindow = new LWJGL3Window(new WindowSettings(), false);
+    assertFalse(quitWindow.isCloseRequested());
+    quitWindow.handleWindowLifecycleEvent(SDL_EVENT_QUIT);
+    assertTrue(quitWindow.isCloseRequested());
+
+    var closeWindow = new LWJGL3Window(new WindowSettings(), false);
+    assertFalse(closeWindow.isCloseRequested());
+    closeWindow.handleWindowLifecycleEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED);
+    assertTrue(closeWindow.isCloseRequested());
   }
 }

@@ -310,8 +310,7 @@ public final class LWJGL3Window implements Window {
     }
   }
 
-  private @Nullable SDL_DisplayMode findMatchingDisplayMode(
-      MemoryStack stack, int displayID, DisplayMode targetMode) {
+  private @Nullable SDL_DisplayMode findMatchingDisplayMode(MemoryStack stack, int displayID, DisplayMode targetMode) {
     PointerBuffer pb = SDL_GetFullscreenDisplayModes(displayID);
     if (pb == null) {
       return null;
@@ -650,7 +649,6 @@ public final class LWJGL3Window implements Window {
 
         int type = event.type();
         switch (type) {
-          case SDL_EVENT_QUIT -> closeRequested = true;
           case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_EVENT_WINDOW_RESIZED -> {
             int prevWidth = cachedWidth;
             int prevHeight = cachedHeight;
@@ -673,7 +671,9 @@ public final class LWJGL3Window implements Window {
               }
             }
           }
-          case SDL_EVENT_WINDOW_SHOWN,
+          case SDL_EVENT_QUIT,
+              SDL_EVENT_WINDOW_CLOSE_REQUESTED,
+              SDL_EVENT_WINDOW_SHOWN,
               SDL_EVENT_WINDOW_RESTORED,
               SDL_EVENT_WINDOW_MINIMIZED,
               SDL_EVENT_WINDOW_OCCLUDED,
@@ -711,6 +711,7 @@ public final class LWJGL3Window implements Window {
 
   void handleWindowLifecycleEvent(int type) {
     switch (type) {
+      case SDL_EVENT_QUIT, SDL_EVENT_WINDOW_CLOSE_REQUESTED -> closeRequested = true;
       case SDL_EVENT_WINDOW_SHOWN, SDL_EVENT_WINDOW_RESTORED -> {
         logger.info("MacNative: Window shown/restored event received.");
         iconified = false;
@@ -967,9 +968,7 @@ public final class LWJGL3Window implements Window {
       int deskW = desktop.w();
       int deskH = desktop.h();
       if (deskW >= DisplayMode.MIN_WIDTH && deskH >= DisplayMode.MIN_HEIGHT) {
-        modes.add(
-            new DisplayMode(
-                deskW, deskH, SDL_BITSPERPIXEL(desktop.format()), (int) desktop.refresh_rate()));
+        modes.add(new DisplayMode(deskW, deskH, SDL_BITSPERPIXEL(desktop.format()), (int) desktop.refresh_rate()));
       }
     }
 
