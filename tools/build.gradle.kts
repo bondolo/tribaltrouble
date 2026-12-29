@@ -19,3 +19,15 @@ lwjgl {
 dependencies {
     api(project(":common"))
 }
+
+val authoring = sourceSets.create("authoring") {
+    compileClasspath += sourceSets["main"].output + configurations["compileClasspath"]
+    runtimeClasspath += output + compileClasspath + configurations["runtimeClasspath"]
+}
+
+sourceSets["test"].compileClasspath += authoring.output
+sourceSets["test"].runtimeClasspath += authoring.output
+
+tasks.named("check") {
+    dependsOn(tasks.named("authoringClasses"))
+}

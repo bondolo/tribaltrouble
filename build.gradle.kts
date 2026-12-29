@@ -261,3 +261,7 @@ subprojects {
 tasks.register("scanAudioLogs") {
     dependsOn("scanLogs")
 }
+
+tasks.named("check") {
+    dependsOn(gradle.includedBuild("build-logic").task(":check"))
+}

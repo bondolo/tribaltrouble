@@ -1,11 +1,13 @@
+import com.oddlabs.buildlogic.ConvertGeometryTask
+import com.oddlabs.buildlogic.ConvertSingleTextureTask
+import com.oddlabs.buildlogic.ConvertTextureBatchTask
+import com.oddlabs.buildlogic.GenerateTreeNormalTask
+import com.oddlabs.buildlogic.RenderFontTask
 import com.smushytaco.lwjgl_gradle.Module
-import org.gradle.internal.os.OperatingSystem
-import java.net.URI
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 plugins {
     alias(libs.plugins.lwjgl3)
+    id("com.oddlabs.asset-pipeline")
 }
 
 val data = sourceSets.create("data")
@@ -30,116 +32,31 @@ dependencies {
     converter(project(":tools"))
 }
 
-// Asset release coordinates
-val assets = mapOf(
-    "group" to "SimoGecko",
-    "name" to "tribal_trouble_assets",
-    "version" to "V2.0"
-)
-
-val downloadAssets = tasks.register("downloadAssets") {
-    val outputDir = layout.buildDirectory.dir("external_source")
-    val modelsZip = outputDir.get().file("models.zip")
-    val texturesZip = outputDir.get().file("textures.zip")
-
-    inputs.properties(assets)
-    outputs.dir(outputDir)
-    
-    doLast {
-        outputDir.get().asFile.mkdirs()
-        val baseUrl = "https://github.com/${assets["group"]}/${assets["name"]}/releases/download/${assets["version"]}"
-        
-        if (!modelsZip.asFile.exists()) {
-            println("Downloading assets ${assets["version"]}...")
-            URI("${baseUrl}/models.zip").toURL().openStream().use {
-                Files.copy(it, modelsZip.asFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-        }
-        
-        if (!texturesZip.asFile.exists()) {
-            println("Downloading textures ${assets["version"]}...")
-            URI("${baseUrl}/textures.zip").toURL().openStream().use { 
-                Files.copy(it, texturesZip.asFile.toPath(), StandardCopyOption.REPLACE_EXISTING) 
-            }
-        }
-        
-        copy {
-            from(zipTree(modelsZip))
-            into(outputDir)
-        }
-        
-        copy {
-            from(zipTree(texturesZip))
-            into(outputDir.get().dir("textures"))
-        }
-    }
+assetPipeline {
+    converterClasspath.from(converter)
 }
 
-// Find basisu executable on system path
-val basisuPath: String? by lazy {
-    val os = OperatingSystem.current()
-    val cmd = if (os.isWindows) "basisu.exe" else "basisu"
-    
-    // Check project property first, then PATH
-    project.findProperty("basisuPath")?.toString() ?: run {
-        val pathDirs = System.getenv("PATH")?.split(File.pathSeparator) ?: emptyList()
-        pathDirs.map { File(it, cmd) }.firstOrNull { it.isFile && it.canExecute() }?.absolutePath
-    }
-}
-
-// Helper for group texture conversion (batch mode)
-fun convertBatch(name: String, pngDir: Any, outSubdir: String, vararg convertArgs: String) =
-    tasks.register<JavaExec>(name) {
+// Helper for incremental, cacheable group texture conversion
+fun convertBatch(name: String, pngDir: String, outSubdir: String, vararg convertArgs: String) =
+    tasks.register<ConvertTextureBatchTask>(name) {
         group = "build"
-        mainClass.set("com.oddlabs.imageutil.Convert")
-        classpath = converter
-        
-        val inDir = if (pngDir is Provider<*>) pngDir.get().toString() else pngDir.toString()
-        val outDir = layout.buildDirectory.dir("textures/$outSubdir").get().asFile.absolutePath
-        
-        args(inDir, *convertArgs, outDir)
-        jvmArgs("-esa", "-ea", "-Xmx4g", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
-        if (basisuPath != null) {
-            jvmArgs("-Dbasisu.path=$basisuPath")
-        }
-        
-        inputs.dir(pngDir)
-        outputs.dir(layout.buildDirectory.dir("textures/$outSubdir"))
+        inputDir.set(layout.projectDirectory.dir(pngDir))
+        outputDir.set(layout.buildDirectory.dir("textures/$outSubdir"))
+        this.convertArgs.set(convertArgs.toList())
     }
 
-// Helper for specific single texture conversion
-fun convertTexture(name: String, png: Any, outSubdir: String, vararg convertArgs: String) =
-    tasks.register<JavaExec>(name) {
+// Helper for cacheable single texture conversion
+fun convertTexture(name: String, png: Provider<RegularFile>, outSubdir: String, vararg convertArgs: String) =
+    tasks.register<ConvertSingleTextureTask>(name) {
         group = "build"
-        mainClass.set("com.oddlabs.imageutil.Convert")
-        classpath = converter
-        
-        val inFile = if (png is Provider<*>) png.get().toString() else png.toString()
-        val inFileName = if (png is Provider<*>) {
-            val p = png as Provider<*>
-            val f = p.get()
-            if (f is RegularFile) f.asFile.nameWithoutExtension else (f as File).nameWithoutExtension
-        } else {
-            File(png.toString()).nameWithoutExtension
-        }
-        
-        val outDir = layout.buildDirectory.dir("textures/$outSubdir").get().asFile
-        val outFile = File(outDir, "$inFileName.dds")
-        
-        args(inFile, *convertArgs, outFile.absolutePath)
-        jvmArgs("-esa", "-ea", "-Xmx4g", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
-        if (basisuPath != null) {
-            jvmArgs("-Dbasisu.path=$basisuPath")
-        }
-        
-        inputs.file(png)
-        outputs.file(outFile)
+        val formatIdx = convertArgs.indexOf("-format")
+        val targetExt = if (formatIdx >= 0 && formatIdx + 1 < convertArgs.size) convertArgs[formatIdx + 1] else "dds"
+        inputFile.set(png)
+        outputFile.set(layout.buildDirectory.file(png.map { "textures/$outSubdir/${it.asFile.nameWithoutExtension}.$targetExt" }))
+        this.convertArgs.set(convertArgs.toList())
     }
 
-// 1. Model and decal textures sourced from in-repo upscaled images.
-// FIXME: Once an updated upstream asset release is published containing the upscaled images,
-//        revert these two tasks to source from the downloaded external_source and remove
-//        assets/textures/models and assets/textures/teamdecals from the repo.
+// 1. Model and decal textures
 val convertExternalModels = convertBatch("convertExternalModels",
     "textures/models", "models",
     "-color", "-flip", "-mipmaps", "-format", "dds")
@@ -154,146 +71,123 @@ val convertPixelPerfect = convertBatch("convertPixelPerfect", "textures/pixelper
 
 // 3. Fonts
 val fontInfoDir = layout.buildDirectory.dir("font_metadata")
-val fontTexClasspath = "/textures/font"
+val defaultFontTexClasspath = "/textures/font"
 
 // Extra glyphs to bake into the font atlases beyond the base codepoint range.
-// Passed to FontRenderer as ASCII hex codepoints rather than literal characters: command-line
+// Encoded by RenderFontTask as ASCII hex codepoints rather than literal characters: command-line
 // arguments are encoded through the JVM's sun.jnu.encoding, which is the legacy ANSI code page on
-// Windows (e.g. Cp1252) and silently replaces non-Latin-1 glyphs like ∞ ← ⌘ with '?'. Hex is ASCII
-// and survives the argv boundary identically on every platform.
-val extraGlyphs = "…–—•°™©✔✖︎︎︎∞␡␈←↑→↓⏴⏵⏶⏷⌃⇧⌥⌘□"
-val extraGlyphCodepoints = extraGlyphs.codePoints().toArray().joinToString(",") { Integer.toHexString(it) }
+// Windows (e.g. Cp1252) and silently replaces non-Latin-1 glyphs like ∞ ← ⌘ with '?'.
+val defaultExtraGlyphs = "…–—•°™©✔✖︎︎︎∞␡␈←↑→↓⏴⏵⏶⏷⌃⇧⌥⌘□"
 
-val renderInterLightFont = tasks.register<JavaExec>("renderInterLightFont") {
+val renderInterLightFont = tasks.register<RenderFontTask>("renderInterLightFont") {
     group = "build"
     description = "Renders Inter Light TTF font to PNG texture and font metadata."
-    mainClass.set("com.oddlabs.fontutil.FontRenderer")
-    classpath = converter
-    jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
-    
-    val ttfFile = file("font/Inter-Light.ttf")
-    val outDir = layout.buildDirectory.dir("font_png/light")
-    
-    inputs.file(ttfFile)
-    inputs.property("glyphs", extraGlyphs)
-    outputs.files(
-        fontInfoDir.get().file("inter-light_13.font"),
-        outDir.get().file("inter-light_13.png")
-    )
-
-    args = listOf(ttfFile.absolutePath, "13", "2048", "1200", "2", fontInfoDir.get().asFile.absolutePath, outDir.get().asFile.absolutePath, fontTexClasspath, extraGlyphCodepoints)
-    onlyIf { ttfFile.exists() }
+    ttfFile.set(layout.projectDirectory.file("font/Inter-Light.ttf"))
+    fontSize.set(13)
+    maxWidth.set(2048)
+    maxHeight.set(1200)
+    supersample.set(2)
+    fontTexClasspath.set(defaultFontTexClasspath)
+    extraGlyphs.set(defaultExtraGlyphs)
+    fontInfoFile.set(fontInfoDir.map { it.file("inter-light_13.font") })
+    pngFile.set(layout.buildDirectory.file("font_png/light/inter-light_13.png"))
 }
 
-val convertInterLightFont = convertTexture("convertInterLightFont", 
-    layout.buildDirectory.dir("font_png/light").map { it.file("inter-light_13.png") }, "font", "-color", "-flip", "-format", "dds")
-convertInterLightFont.configure { dependsOn(renderInterLightFont) }
+val convertInterLightFont = convertTexture("convertInterLightFont",
+    renderInterLightFont.flatMap { it.pngFile }, "font", "-color", "-flip", "-format", "dds")
 
-val renderInterTightBlackFont = tasks.register<JavaExec>("renderInterTightBlackFont") {
+val renderInterTightBlackFont = tasks.register<RenderFontTask>("renderInterTightBlackFont") {
     group = "build"
     description = "Renders Inter Tight Black TTF font to PNG texture and font metadata."
-    mainClass.set("com.oddlabs.fontutil.FontRenderer")
-    classpath = converter
-    jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
-    
-    val ttfFile = file("font/InterTight-Black.ttf")
-    val outDir = layout.buildDirectory.dir("font_png/black")
-    
-    inputs.file(ttfFile)
-    inputs.property("glyphs", extraGlyphs)
-    outputs.files(
-        fontInfoDir.get().file("intertight-black_28.font"),
-        outDir.get().file("intertight-black_28.png")
-    )
-
-    args = listOf(ttfFile.absolutePath, "28", "2048", "1200", "2", fontInfoDir.get().asFile.absolutePath, outDir.get().asFile.absolutePath, fontTexClasspath, extraGlyphCodepoints)
-    onlyIf { ttfFile.exists() }
+    ttfFile.set(layout.projectDirectory.file("font/InterTight-Black.ttf"))
+    fontSize.set(28)
+    maxWidth.set(2048)
+    maxHeight.set(1200)
+    supersample.set(2)
+    fontTexClasspath.set(defaultFontTexClasspath)
+    extraGlyphs.set(defaultExtraGlyphs)
+    fontInfoFile.set(fontInfoDir.map { it.file("intertight-black_28.font") })
+    pngFile.set(layout.buildDirectory.file("font_png/black/intertight-black_28.png"))
 }
 
-val convertInterTightBlackFont = convertTexture("convertInterTightBlackFont", 
-    layout.buildDirectory.dir("font_png/black").map { it.file("intertight-black_28.png") }, "font", "-color", "-flip", "-format", "dds")
-convertInterTightBlackFont.configure { dependsOn(renderInterTightBlackFont) }
+val convertInterTightBlackFont = convertTexture("convertInterTightBlackFont",
+    renderInterTightBlackFont.flatMap { it.pngFile }, "font", "-color", "-flip", "-format", "dds")
 
 // 4. Tree Normals & Materials
 val treeNormalsDir = layout.buildDirectory.dir("tree_normals")
 
-val generateTreeNormalMaps = tasks.register<JavaExec>("generateTreeNormalMaps") {
+val generateTreesNormalMap = tasks.register<GenerateTreeNormalTask>("generateTreesNormalMap") {
     group = "build"
-    description = "Generates tangent normal maps with wood specular metadata for tree bark."
-    mainClass.set("com.oddlabs.imageutil.TreeNormalMapGenerator")
-    classpath = converter
-    jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
+    description = "Generates tangent normal map with wood specular metadata for tropical tree bark."
+    inputFile.set(layout.projectDirectory.file("textures/models/trees.png"))
+    strength.set("0.45")
+    normalOutput.set(treeNormalsDir.map { it.file("trees_normal.png") })
+}
 
-    val treesIn = file("textures/models/trees.png")
-    val treesOut = treeNormalsDir.get().file("trees_normal.png").asFile
-    val vikingTreesIn = file("textures/models/viking_trees.png")
-    val vikingTreesOut = treeNormalsDir.get().file("viking_trees_normal.png").asFile
+val generateVikingTreesNormalMap = tasks.register<GenerateTreeNormalTask>("generateVikingTreesNormalMap") {
+    group = "build"
+    description = "Generates tangent normal map with wood specular metadata for Viking tree bark."
+    inputFile.set(layout.projectDirectory.file("textures/models/viking_trees.png"))
+    strength.set("2.5")
+    normalOutput.set(treeNormalsDir.map { it.file("viking_trees_normal.png") })
+}
 
-    inputs.files(treesIn, vikingTreesIn)
-    outputs.files(treesOut, vikingTreesOut)
-
-    args(treesIn.absolutePath, treesOut.absolutePath, "0.45",
-         vikingTreesIn.absolutePath, vikingTreesOut.absolutePath, "2.5")
+val generateTreeNormalMaps = tasks.register("generateTreeNormalMaps") {
+    group = "build"
+    description = "Generates tangent normal maps with wood specular metadata for all tree sheets."
+    dependsOn(generateTreesNormalMap, generateVikingTreesNormalMap)
 }
 
 val convertTreesNormal = convertTexture("convertTreesNormal",
-    treeNormalsDir.map { it.file("trees_normal.png") }, "models", "-normal", "-flip", "-mipmaps", "-format", "dds")
-convertTreesNormal.configure { dependsOn(generateTreeNormalMaps) }
+    generateTreesNormalMap.flatMap { it.normalOutput }, "models", "-normal", "-flip", "-mipmaps", "-format", "dds")
 
 val convertVikingTreesNormal = convertTexture("convertVikingTreesNormal",
-    treeNormalsDir.map { it.file("viking_trees_normal.png") }, "models", "-normal", "-flip", "-mipmaps", "-format", "dds")
-convertVikingTreesNormal.configure { dependsOn(generateTreeNormalMaps) }
+    generateVikingTreesNormalMap.flatMap { it.normalOutput }, "models", "-normal", "-flip", "-mipmaps", "-format", "dds")
 
 // 5. Geometry
-val boundsFile = layout.buildDirectory.file("data/geometry-bounds.json")
-val geometry = tasks.register<JavaExec>("geometry") {
+val geometry = tasks.register<ConvertGeometryTask>("geometry") {
     group = "build"
     description = "Converts XML geometry definitions to binary format and emits geometry-bounds.json."
-    mainClass.set("com.oddlabs.converter.ConvertToBinary")
-    classpath = converter
-    val outDir = layout.buildDirectory.dir("geometry_bin")
-    inputs.dir("geometry")
-    outputs.dir(outDir)
-    outputs.file(boundsFile)
-    doFirst {
-        delete(outDir)
-    }
-    args = listOf("geometry.xml", "geometry", outDir.get().asFile.absolutePath, boundsFile.get().asFile.absolutePath)
-    jvmArgs("-esa", "-ea", "-Xmx512m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
+    sourceDir.set(layout.projectDirectory.dir("geometry"))
+    xmlFileName.set("geometry.xml")
+    outputDir.set(layout.buildDirectory.dir("geometry_bin"))
+    boundsFile.set(layout.buildDirectory.file("data/geometry-bounds.json"))
 }
 
 val textures = tasks.register("textures") {
-    dependsOn(convertExternalModels, convertExternalDecals, 
-              convertInterLightFont, convertInterTightBlackFont, 
+    dependsOn(convertExternalModels, convertExternalDecals,
+              convertInterLightFont, convertInterTightBlackFont,
               convertGui, convertPixelPerfect,
               convertTreesNormal, convertVikingTreesNormal)
 }
 
 tasks.named<Copy>("processDataResources") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    dependsOn(geometry)
-    from(layout.buildDirectory.dir("data")) { into("data") }
+    from(geometry.flatMap { it.boundsFile }) { into("data") }
     from("data") { into("data") }
     from("schemas") { into("schemas") }
 }
 
 tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    dependsOn(geometry, textures)
-    
-    from(layout.buildDirectory.dir("geometry_bin")) { into("geometry") }
-    from(layout.buildDirectory.dir("data")) { into("data") }
+
+    from(geometry.flatMap { it.outputDir }) { into("geometry") }
+    from(geometry.flatMap { it.boundsFile }) { into("data") }
     from("data") { into("data") }
-    from(fontInfoDir) { into("font") }
-    from(layout.buildDirectory.dir("textures/font")) { into("textures/font") }
-    from(layout.buildDirectory.dir("textures/models")) { into("textures/models") }
-    from(layout.buildDirectory.dir("textures/teamdecals")) { into("textures/models") }
-    from(layout.buildDirectory.dir("textures/gui")) { into("textures/gui") }
-    from(layout.buildDirectory.dir("textures/pixelperfect")) { into("textures/gui") }
-    
+    from(renderInterLightFont.flatMap { it.fontInfoFile }) { into("font") }
+    from(renderInterTightBlackFont.flatMap { it.fontInfoFile }) { into("font") }
+    from(convertInterLightFont.flatMap { it.outputFile }) { into("textures/font") }
+    from(convertInterTightBlackFont.flatMap { it.outputFile }) { into("textures/font") }
+    from(convertExternalModels.flatMap { it.outputDir }) { into("textures/models") }
+    from(convertTreesNormal.flatMap { it.outputFile }) { into("textures/models") }
+    from(convertVikingTreesNormal.flatMap { it.outputFile }) { into("textures/models") }
+    from(convertExternalDecals.flatMap { it.outputDir }) { into("textures/models") }
+    from(convertGui.flatMap { it.outputDir }) { into("textures/gui") }
+    from(convertPixelPerfect.flatMap { it.outputDir }) { into("textures/gui") }
+
     // RAW PNGs for Cursors (required by PointerInput)
     from("textures/pointer") { into("textures/gui") }
-    
+
     // Essential static assets
     from("geometry") { into("geometry") }
     from("widget") { into("widget") }
@@ -301,7 +195,7 @@ tasks.processResources {
     from("font") { into("font") }
     from("sfx") { into("sfx") }
     from("music") { into("music") }
-    
+
     // Everything else from repo, excluding legacy model/decal/gui folders
     from("textures") {
         into("textures")
