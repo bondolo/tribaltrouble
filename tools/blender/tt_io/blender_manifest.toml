@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+
+id = "tt_io"
+version = "2.1.0"
+name = "Tribal Trouble I/O"
+tagline = "Import and Export Tribal Trouble XML, Stylized PBR Maps, and Idiomatic glTF 2.0 Assets"
+maintainer = "Tribal Trouble Contributors"
+type = "add-on"
+
+blender_version_min = "4.5.0"
+license = [
+  "SPDX:GPL-2.0-or-later",
+]
