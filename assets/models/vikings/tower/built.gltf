@@ -1,0 +1,161 @@
+{
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 2818,
+      "max": [
+        2.2809500694274902,
+        11.244500160217285,
+        2.450730085372925
+      ],
+      "min": [
+        -2.8469700813293457,
+        -0.006210329942405224,
+        -2.309429883956909
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 2818,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 2818,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 2818,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 2982,
+      "type": "SCALAR"
+    }
+  ],
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v4.5.51",
+    "version": "2.0"
+  },
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 33816,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 33816,
+      "byteOffset": 33816,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 22544,
+      "byteOffset": 67632,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 45088,
+      "byteOffset": 90176,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 5964,
+      "byteOffset": 135264,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 141228,
+      "uri": "built.bin"
+    }
+  ],
+  "extensionsUsed": [
+    "KHR_materials_specular"
+  ],
+  "images": [
+    {
+      "name": "viking_building_lookout",
+      "uri": "../../../textures/models/viking_building_lookout.png"
+    }
+  ],
+  "materials": [
+    {
+      "alphaMode": "MASK",
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0
+        }
+      },
+      "extras": {
+        "oddlabs": {
+          "teamMask": "viking_building_lookout_team"
+        }
+      },
+      "name": "viking_building_lookout",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "viking_tower_built",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 1,
+            "POSITION": 0,
+            "TANGENT": 3,
+            "TEXCOORD_0": 2
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "viking_tower_built"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    }
+  ]
+}
