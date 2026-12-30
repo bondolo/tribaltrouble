@@ -63,7 +63,7 @@ val convertExternalModels = convertBatch("convertExternalModels",
 
 val convertExternalDecals = convertBatch("convertExternalDecals",
     "textures/teamdecals", "teamdecals",
-    "-color", "-half", "-flip", "-mipmaps", "-format", "dds")
+    "-data", "-flip", "-mipmaps", "-format", "dds")
 
 // 2. GUI Textures (lossless pre-flipped PNGs uploaded as GL_SRGB8_ALPHA8 to avoid 4x4 S3TC block artifacts on crisp UI)
 val convertGui = convertBatch("convertGui", "textures/gui", "gui", "-color", "-flip", "-format", "png")
