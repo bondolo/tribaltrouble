@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import org.gradle.api.Project;
 import org.gradle.testfixtures.ProjectBuilder;
@@ -25,21 +24,7 @@ final class AssetBakerTasksTest {
   }
 
   @Test
-  void cleanDirectoryRemovesNestedContentAndRecreatesRoot(@TempDir Path tempDir) throws IOException {
-    Path outDir = tempDir.resolve("geometry_bin");
-    Files.createDirectories(outDir.resolve("vikings"));
-    Files.writeString(outDir.resolve("vikings/peon.binsprite"), "old");
-    Files.writeString(outDir.resolve("stale.bin"), "old");
-
-    ConvertGeometryTask.cleanDirectory(outDir);
-
-    assertTrue(Files.isDirectory(outDir));
-    assertFalse(Files.exists(outDir.resolve("vikings")));
-    assertFalse(Files.exists(outDir.resolve("stale.bin")));
-  }
-
-  @Test
-  void pluginWiresConverterClasspathOntoAllBakerTasks(@TempDir Path tempDir) {
+  void pluginWiresConverterClasspathOntoAllBakerTasks(@TempDir Path tempDir) throws IOException {
     Project project = ProjectBuilder.builder().withProjectDir(tempDir.toFile()).build();
     project.getPlugins().apply(AssetPipelinePlugin.class);
 
@@ -53,5 +38,28 @@ final class AssetBakerTasksTest {
     assertEquals(1, fontTask.getConverterClasspath().getFiles().size());
     assertEquals(1, treeTask.getConverterClasspath().getFiles().size());
     assertEquals(1, geomTask.getConverterClasspath().getFiles().size());
+    assertFalse(geomTask.getSourceDir().isPresent(), "sourceDir must be optional for post-XML pure-glTF builds");
+    assertFalse(geomTask.getModelsDir().isPresent());
+    assertEquals("geometry.xml", geomTask.getXmlFileName().get());
+    assertTrue(
+        geomTask.getStampFile().get().getAsFile().toPath().endsWith(Path.of("stamps", "geometry", "genGeom.sha256")));
+
+    // Verify ConvertGeometryTask fails fast when neither sourceDir nor modelsDir exists
+    geomTask.getOutputDir().set(tempDir.resolve("out").toFile());
+    geomTask.getBoundsFile().set(tempDir.resolve("bounds.json").toFile());
+    org.junit.jupiter.api.Assertions.assertThrows(org.gradle.api.GradleException.class, geomTask::convert);
+
+    Path models = tempDir.resolve("models");
+    geomTask.getModelsDir().set(models.toFile());
+    assertTrue(geomTask.getModelsDir().isPresent());
+    assertEquals(models.toFile(), geomTask.getModelsDir().get().getAsFile());
+
+    // Verify shared TaskStamps round-trip
+    Path stampPath = tempDir.resolve("stamps/test.sha256");
+    TaskStamps.BatchStamp written =
+        new TaskStamps.BatchStamp("abc123", java.util.Map.of("warrior.png", "hash1", "peon.png", "hash2"));
+    TaskStamps.writeStamp(stampPath, written);
+    TaskStamps.BatchStamp reloaded = TaskStamps.readStamp(stampPath);
+    assertEquals(written, reloaded);
   }
 }

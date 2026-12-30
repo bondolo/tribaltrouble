@@ -23,15 +23,8 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 final class TribeDataTest {
 
-  private static int expectedAnimationCount(Tribe tribe, UnitType unitType) {
-    return switch (unitType) {
-      case CHIEFTAIN -> tribe == Tribe.VIKINGS ? 6 : 5;
-      case WARRIOR_ROCK, WARRIOR_IRON, WARRIOR_RUBBER, PEON -> 4;
-    };
-  }
-
-  private static void assertImmutableValidBounds(List<FixedBounds> bounds, int expectedCount) {
-    assertEquals(expectedCount, bounds.size());
+  private static void assertImmutableValidBounds(List<FixedBounds> bounds) {
+    assertEquals(1, bounds.size());
     assertThrows(UnsupportedOperationException.class, () -> bounds.add(FixedBounds.EMPTY));
     for (FixedBounds box : bounds) {
       assertTrue(box.isValid());
@@ -63,9 +56,9 @@ final class TribeDataTest {
         assertFalse(buildingTemplate.getNameKey().isBlank());
         assertTrue(buildingTemplate.getMaxHitPoints() > 0);
         assertNotNull(buildingTemplate.getRoleFactory());
-        assertImmutableValidBounds(buildingTemplate.getBuiltBounds(), 1);
-        assertImmutableValidBounds(buildingTemplate.getHalfbuiltBounds(), 1);
-        assertImmutableValidBounds(buildingTemplate.getStartBounds(), 1);
+        assertImmutableValidBounds(buildingTemplate.getBuiltBounds());
+        assertImmutableValidBounds(buildingTemplate.getHalfbuiltBounds());
+        assertImmutableValidBounds(buildingTemplate.getStartBounds());
       }
 
       // Validate units
@@ -75,7 +68,7 @@ final class TribeDataTest {
         assertFalse(unitTemplate.getNameKey().isBlank());
         assertTrue(unitTemplate.getMaxHitPoints() > 0);
         assertTrue(unitTemplate.getMetersPerSecond() > 0);
-        assertImmutableValidBounds(unitTemplate.getBounds(), expectedAnimationCount(tribe, unitType));
+        assertImmutableValidBounds(unitTemplate.getBounds());
       }
 
       // Validate magics

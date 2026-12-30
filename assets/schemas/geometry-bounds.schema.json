@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tribaltrouble.org/schemas/geometry-bounds.schema.json",
   "title": "Tribal Trouble Geometry Bounds Manifest",
-  "description": "Build-computed XY-maximized per-animation bounding boxes and animation playback metadata keyed by logical model ID.",
+  "description": "Build-computed XY-maximized model bounding boxes and optional name-keyed animation clip bounds keyed by logical model ID.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "models"],
   "properties": {
     "version": {
-      "const": 1
+      "const": 2
     },
     "models": {
       "type": "object",
@@ -25,12 +25,20 @@
     "modelEntry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["animations"],
+      "required": ["min", "max", "animations"],
       "properties": {
+        "min": {
+          "$ref": "#/$defs/vec3"
+        },
+        "max": {
+          "$ref": "#/$defs/vec3"
+        },
         "animations": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1
+          },
+          "additionalProperties": {
             "$ref": "#/$defs/animationEntry"
           }
         }
@@ -39,12 +47,8 @@
     "animationEntry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "type", "wpc", "min", "max"],
+      "required": ["type", "wpc", "min", "max"],
       "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
         "type": {
           "type": "string",
           "enum": ["LOOP", "PLAIN"]

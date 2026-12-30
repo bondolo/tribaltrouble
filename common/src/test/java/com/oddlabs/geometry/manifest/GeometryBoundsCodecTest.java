@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.geometry.AnimationInfo;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -20,11 +19,11 @@ import org.junit.jupiter.api.Test;
 final class GeometryBoundsCodecTest {
 
   private static GeometryBoundsManifest singleAnimManifest(
-      String name, AnimationInfo.AnimationType type, float wpc, List<Float> min, List<Float> max) {
-    var anim = new GeometryBoundsManifest.AnimationBoundsEntry(name, type, wpc, min, max);
+      String name, GeometryBoundsManifest.PlaybackType type, float wpc, List<Float> min, List<Float> max) {
+    var anim = new GeometryBoundsManifest.AnimationBoundsEntry(type, wpc, min, max);
     return new GeometryBoundsManifest(
         GeometryBoundsManifest.FORMAT_VERSION,
-        Map.of("vikings/warrior", new GeometryBoundsManifest.ModelBoundsEntry(List.of(anim))));
+        Map.of("vikings/warrior", new GeometryBoundsManifest.ModelBoundsEntry(min, max, Map.of(name, anim))));
   }
 
   private static void assertBitExact(float expected, float actual) {
@@ -32,63 +31,66 @@ final class GeometryBoundsCodecTest {
   }
 
   @Test
-  void roundTripPreservesBitExactFloatsAndMetadata() throws IOException {
+  void roundTripPreservesStaticModelsNamedAnimationsAndBitExactFloats() throws IOException {
     var idle =
         new GeometryBoundsManifest.AnimationBoundsEntry(
-            "idle",
-            AnimationInfo.AnimationType.LOOP,
+            GeometryBoundsManifest.PlaybackType.LOOP,
             1.0f,
             List.of(-1.3711234f, -1.3711234f, -0.00031415f),
             List.of(1.3711234f, 1.3711234f, 2.313179f));
     var attack =
         new GeometryBoundsManifest.AnimationBoundsEntry(
-            "attack",
-            AnimationInfo.AnimationType.PLAIN,
+            GeometryBoundsManifest.PlaybackType.PLAIN,
             3.85f,
             List.of(-2.3132005f, -2.3132005f, 0.0f),
             List.of(2.3132005f, 2.3132005f, 1e-6f));
 
+    Map<String, GeometryBoundsManifest.AnimationBoundsEntry> warriorAnims = new LinkedHashMap<>();
+    warriorAnims.put("idle", idle);
+    warriorAnims.put("attack", attack);
+
     Map<String, GeometryBoundsManifest.ModelBoundsEntry> unsorted = new LinkedHashMap<>();
-    unsorted.put("vikings/warrior", new GeometryBoundsManifest.ModelBoundsEntry(List.of(idle, attack)));
+    unsorted.put("vikings/warrior", new GeometryBoundsManifest.ModelBoundsEntry(idle.min(), idle.max(), warriorAnims));
     unsorted.put(
-        "misc/chicken",
-        new GeometryBoundsManifest.ModelBoundsEntry(
-            List.of(
-                new GeometryBoundsManifest.AnimationBoundsEntry(
-                    "fly",
-                    AnimationInfo.AnimationType.LOOP,
-                    8.0f,
-                    List.of(-0.75f, -0.75f, -0.25f),
-                    List.of(0.75f, 0.75f, 1.5f)))));
+        "vikings/quarters/built",
+        new GeometryBoundsManifest.ModelBoundsEntry(List.of(-4.5f, -4.5f, 0.0f), List.of(4.5f, 4.5f, 6.0f), Map.of()));
     var manifest = new GeometryBoundsManifest(GeometryBoundsManifest.FORMAT_VERSION, unsorted);
 
     var out = new ByteArrayOutputStream();
     GeometryBoundsCodec.write(out, manifest);
     String json = out.toString(StandardCharsets.UTF_8);
 
-    // Keys must be serialized in deterministic alphabetical order.
-    assertTrue(json.indexOf("\"misc/chicken\"") < json.indexOf("\"vikings/warrior\""));
+    // Model and animation keys must be serialized in deterministic alphabetical order.
+    assertTrue(json.indexOf("\"vikings/quarters/built\"") < json.indexOf("\"vikings/warrior\""));
+    assertTrue(json.indexOf("\"attack\"") < json.indexOf("\"idle\""));
 
     var decoded = GeometryBoundsCodec.read(new ByteArrayInputStream(out.toByteArray()), "roundtrip.json");
     assertEquals(GeometryBoundsManifest.FORMAT_VERSION, decoded.version());
-    assertEquals(List.of("misc/chicken", "vikings/warrior"), List.copyOf(decoded.models().keySet()));
+    assertEquals(List.of("vikings/quarters/built", "vikings/warrior"), List.copyOf(decoded.models().keySet()));
 
-    var decodedAnims = decoded.models().get("vikings/warrior").animations();
-    assertEquals(2, decodedAnims.size());
-    assertEquals("idle", decodedAnims.get(0).name());
-    assertEquals(AnimationInfo.AnimationType.LOOP, decodedAnims.get(0).type());
-    assertBitExact(idle.wpc(), decodedAnims.get(0).wpc());
+    var staticModel = decoded.models().get("vikings/quarters/built");
+    assertTrue(staticModel.animations().isEmpty());
+    assertBitExact(-4.5f, staticModel.min().get(0));
+    assertBitExact(6.0f, staticModel.max().get(2));
+
+    var decodedWarrior = decoded.models().get("vikings/warrior");
+    assertEquals(List.of("attack", "idle"), List.copyOf(decodedWarrior.animations().keySet()));
+    var decodedIdle = decodedWarrior.animations().get("idle");
+    assertEquals(GeometryBoundsManifest.PlaybackType.LOOP, decodedIdle.type());
+    assertBitExact(idle.wpc(), decodedIdle.wpc());
     for (int i = 0; i < 3; i++) {
-      assertBitExact(idle.min().get(i), decodedAnims.get(0).min().get(i));
-      assertBitExact(idle.max().get(i), decodedAnims.get(0).max().get(i));
+      assertBitExact(idle.min().get(i), decodedWarrior.min().get(i));
+      assertBitExact(idle.max().get(i), decodedWarrior.max().get(i));
+      assertBitExact(idle.min().get(i), decodedIdle.min().get(i));
+      assertBitExact(idle.max().get(i), decodedIdle.max().get(i));
     }
 
-    assertEquals("attack", decodedAnims.get(1).name());
-    assertEquals(AnimationInfo.AnimationType.PLAIN, decodedAnims.get(1).type());
-    assertBitExact(attack.wpc(), decodedAnims.get(1).wpc());
+    var decodedAttack = decodedWarrior.animations().get("attack");
+    assertEquals(GeometryBoundsManifest.PlaybackType.PLAIN, decodedAttack.type());
+    assertBitExact(attack.wpc(), decodedAttack.wpc());
     for (int i = 0; i < 3; i++) {
-      assertBitExact(attack.min().get(i), decodedAnims.get(1).min().get(i));
-      assertBitExact(attack.max().get(i), decodedAnims.get(1).max().get(i));
+      assertBitExact(attack.min().get(i), decodedAttack.min().get(i));
+      assertBitExact(attack.max().get(i), decodedAttack.max().get(i));
     }
   }
 
@@ -96,63 +98,28 @@ final class GeometryBoundsCodecTest {
   void rejectsUnsupportedVersion() {
     var manifest =
         new GeometryBoundsManifest(
-            2,
+            1,
             Map.of(
                 "vikings/quarters/built",
-                new GeometryBoundsManifest.ModelBoundsEntry(
-                    List.of(
-                        new GeometryBoundsManifest.AnimationBoundsEntry(
-                            "identity",
-                            AnimationInfo.AnimationType.LOOP,
-                            1f,
-                            List.of(-1f, -1f, 0f),
-                            List.of(1f, 1f, 2f))))));
+                new GeometryBoundsManifest.ModelBoundsEntry(List.of(-1f, -1f, 0f), List.of(1f, 1f, 2f), Map.of())));
     assertThrows(IOException.class, () -> GeometryBoundsCodec.validate(manifest, "bad-version.json"));
   }
 
   @Test
-  void rejectsEmptyModelsAndBlankModelId() {
+  void rejectsEmptyModelsBlankIdsAndBlankAnimationNames() {
     var emptyModels = new GeometryBoundsManifest(GeometryBoundsManifest.FORMAT_VERSION, Map.of());
     assertThrows(IOException.class, () -> GeometryBoundsCodec.validate(emptyModels, "empty-models.json"));
 
-    var blankId =
-        new GeometryBoundsManifest(
-            GeometryBoundsManifest.FORMAT_VERSION,
-            Map.of(
-                "  ",
-                new GeometryBoundsManifest.ModelBoundsEntry(
-                    List.of(
-                        new GeometryBoundsManifest.AnimationBoundsEntry(
-                            "idle",
-                            AnimationInfo.AnimationType.LOOP,
-                            1f,
-                            List.of(-1f, -1f, 0f),
-                            List.of(1f, 1f, 1f))))));
-    assertThrows(IOException.class, () -> GeometryBoundsCodec.validate(blankId, "blank-id.json"));
-
-    var anim =
-        new GeometryBoundsManifest.AnimationBoundsEntry(
-            "idle", AnimationInfo.AnimationType.LOOP, 1f, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f));
-    for (String badId : List.of("/vikings/warrior", "vikings/warrior.binsprite", "warrior", "Vikings/Warrior")) {
-      var manifest =
-          new GeometryBoundsManifest(
-              GeometryBoundsManifest.FORMAT_VERSION,
-              Map.of(badId, new GeometryBoundsManifest.ModelBoundsEntry(List.of(anim))));
+    var entry = new GeometryBoundsManifest.ModelBoundsEntry(List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f), Map.of());
+    for (String badId : List.of("  ", "/vikings/warrior", "vikings/warrior.binsprite", "warrior", "Vikings/Warrior")) {
+      var manifest = new GeometryBoundsManifest(GeometryBoundsManifest.FORMAT_VERSION, Map.of(badId, entry));
       assertThrows(IOException.class, () -> GeometryBoundsCodec.validate(manifest, "bad-id.json"), badId);
     }
-  }
 
-  @Test
-  void rejectsEmptyAnimationsAndBlankAnimationName() {
-    var emptyAnims =
-        new GeometryBoundsManifest(
-            GeometryBoundsManifest.FORMAT_VERSION,
-            Map.of("vikings/peon", new GeometryBoundsManifest.ModelBoundsEntry(List.of())));
-    assertThrows(IOException.class, () -> GeometryBoundsCodec.validate(emptyAnims, "empty-anims.json"));
-
-    var blankName =
-        singleAnimManifest(" ", AnimationInfo.AnimationType.LOOP, 1f, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f));
-    assertThrows(IOException.class, () -> GeometryBoundsCodec.validate(blankName, "blank-name.json"));
+    var blankAnimName =
+        singleAnimManifest(
+            " ", GeometryBoundsManifest.PlaybackType.LOOP, 1f, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f));
+    assertThrows(IOException.class, () -> GeometryBoundsCodec.validate(blankAnimName, "blank-name.json"));
   }
 
   @Test
@@ -162,42 +129,46 @@ final class GeometryBoundsCodecTest {
         () ->
             GeometryBoundsCodec.validate(
                 singleAnimManifest(
-                    "idle", AnimationInfo.AnimationType.LOOP, 0f, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f)),
+                    "idle", GeometryBoundsManifest.PlaybackType.LOOP, 0f, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f)),
                 "zero-wpc.json"));
     assertThrows(
         IOException.class,
         () ->
             GeometryBoundsCodec.validate(
                 singleAnimManifest(
-                    "idle", AnimationInfo.AnimationType.LOOP, -2f, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f)),
+                    "idle", GeometryBoundsManifest.PlaybackType.LOOP, -2f, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f)),
                 "neg-wpc.json"));
     assertThrows(
         IOException.class,
         () ->
             GeometryBoundsCodec.validate(
                 singleAnimManifest(
-                    "idle", AnimationInfo.AnimationType.LOOP, Float.NaN, List.of(-1f, -1f, 0f), List.of(1f, 1f, 1f)),
+                    "idle",
+                    GeometryBoundsManifest.PlaybackType.LOOP,
+                    Float.NaN,
+                    List.of(-1f, -1f, 0f),
+                    List.of(1f, 1f, 1f)),
                 "nan-wpc.json"));
     assertThrows(
         IOException.class,
         () ->
             GeometryBoundsCodec.validate(
-                singleAnimManifest(
-                    "idle", AnimationInfo.AnimationType.LOOP, 1f, List.of(-1f, -1f), List.of(1f, 1f, 1f)),
+                new GeometryBoundsManifest(
+                    GeometryBoundsManifest.FORMAT_VERSION,
+                    Map.of(
+                        "vikings/peon",
+                        new GeometryBoundsManifest.ModelBoundsEntry(List.of(-1f, -1f), List.of(1f, 1f, 1f), Map.of()))),
                 "short-min.json"));
     assertThrows(
         IOException.class,
         () ->
             GeometryBoundsCodec.validate(
-                singleAnimManifest(
-                    "idle", AnimationInfo.AnimationType.LOOP, 1f, List.of(-1f, -1f, 0f), List.of(1f, 1f)),
-                "short-max.json"));
-    assertThrows(
-        IOException.class,
-        () ->
-            GeometryBoundsCodec.validate(
-                singleAnimManifest(
-                    "idle", AnimationInfo.AnimationType.LOOP, 1f, List.of(2f, -1f, 0f), List.of(1f, 1f, 1f)),
+                new GeometryBoundsManifest(
+                    GeometryBoundsManifest.FORMAT_VERSION,
+                    Map.of(
+                        "vikings/peon",
+                        new GeometryBoundsManifest.ModelBoundsEntry(
+                            List.of(2f, -1f, 0f), List.of(1f, 1f, 1f), Map.of()))),
                 "min-gt-max.json"));
     assertThrows(
         IOException.class,
@@ -205,7 +176,7 @@ final class GeometryBoundsCodecTest {
             GeometryBoundsCodec.validate(
                 singleAnimManifest(
                     "idle",
-                    AnimationInfo.AnimationType.LOOP,
+                    GeometryBoundsManifest.PlaybackType.LOOP,
                     1f,
                     List.of(Float.NEGATIVE_INFINITY, -1f, 0f),
                     List.of(1f, 1f, 1f)),
@@ -223,21 +194,14 @@ final class GeometryBoundsCodecTest {
     String jsonWithExtra =
         """
         {
-          "version": 1,
+          "version": 2,
           "extra": "ignored",
           "models": {
             "vikings/quarters/built": {
               "futureField": 123,
-              "animations": [
-                {
-                  "name": "identity",
-                  "type": "LOOP",
-                  "wpc": 1.0,
-                  "min": [-1.0, -1.0, 0.0],
-                  "max": [1.0, 1.0, 2.0],
-                  "note": "ignored"
-                }
-              ]
+              "min": [-1.0, -1.0, 0.0],
+              "max": [1.0, 1.0, 2.0],
+              "animations": {}
             }
           }
         }

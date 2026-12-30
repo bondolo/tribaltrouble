@@ -140,14 +140,13 @@ final class ConvertTextureBatchTaskTest {
   @Test
   void stampRoundTripsToolAndFileHashes(@TempDir Path tempDir) throws IOException {
     Path stampFile = tempDir.resolve("stamps/models.sha256");
-    ConvertTextureBatchTask.BatchStamp missing = ConvertTextureBatchTask.readStamp(stampFile);
+    TaskStamps.BatchStamp missing = ConvertTextureBatchTask.readStamp(stampFile);
     assertEquals("", missing.toolFingerprint());
     assertTrue(missing.fileHashes().isEmpty());
 
-    ConvertTextureBatchTask.BatchStamp expected =
-        new ConvertTextureBatchTask.BatchStamp("deadbeef", Map.of("a.png", "111", "b.png", "222"));
+    TaskStamps.BatchStamp expected = new TaskStamps.BatchStamp("deadbeef", Map.of("a.png", "111", "b.png", "222"));
     ConvertTextureBatchTask.writeStamp(stampFile, expected);
-    ConvertTextureBatchTask.BatchStamp actual = ConvertTextureBatchTask.readStamp(stampFile);
+    TaskStamps.BatchStamp actual = ConvertTextureBatchTask.readStamp(stampFile);
     assertEquals(expected, actual);
   }
 

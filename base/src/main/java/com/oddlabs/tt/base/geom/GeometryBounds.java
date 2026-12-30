@@ -1,6 +1,5 @@
 package com.oddlabs.tt.base.geom;
 
-import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.geometry.manifest.GeometryBoundsCodec;
 import com.oddlabs.geometry.manifest.GeometryBoundsManifest;
 import java.io.IOException;
@@ -11,22 +10,21 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/// Immutable runtime registry of build-computed per-model animation bounds loaded from `geometry-bounds.json`.
+/// Immutable runtime registry of build-computed model and animation bounds loaded from `geometry-bounds.json`.
 public final class GeometryBounds {
   private final Map<String, ModelBounds> models;
 
-  /// Bounds and playback metadata for a single animation clip.
-  public record AnimationBounds(String name, AnimationInfo.AnimationType type, float wpc, FixedBounds bounds) {}
+  /// Bounds and playback metadata for a single named animation clip.
+  public record AnimationBounds(String name, GeometryBoundsManifest.PlaybackType type, float wpc, FixedBounds bounds) {}
 
-  /// All animation bounds for a single logical model ID.
-  public record ModelBounds(List<AnimationBounds> animations, List<FixedBounds> bounds) {
+  /// Default/idle bounding box and optional name-keyed animation bounds for a single logical model ID.
+  public record ModelBounds(FixedBounds defaultBounds, Map<String, AnimationBounds> animations) {
     public ModelBounds {
-      animations = List.copyOf(animations);
-      bounds = List.copyOf(bounds);
+      animations = animations.isEmpty() ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(animations));
     }
 
-    public ModelBounds(List<AnimationBounds> animations) {
-      this(animations, animations.stream().map(AnimationBounds::bounds).toList());
+    public ModelBounds(FixedBounds defaultBounds) {
+      this(defaultBounds, Map.of());
     }
   }
 
@@ -54,18 +52,24 @@ public final class GeometryBounds {
     GeometryBoundsManifest manifest = GeometryBoundsCodec.read(in, sourceName);
     Map<String, ModelBounds> converted = new TreeMap<>();
     for (Map.Entry<String, GeometryBoundsManifest.ModelBoundsEntry> entry : manifest.models().entrySet()) {
-      List<AnimationBounds> animations =
-          entry.getValue().animations().stream()
-              .map(anim -> {
-                List<Float> min = anim.min();
-                List<Float> max = anim.max();
-                var bounds = new FixedBounds(min.get(0), max.get(0), min.get(1), max.get(1), min.get(2), max.get(2));
-                return new AnimationBounds(anim.name(), anim.type(), anim.wpc(), bounds);
-              })
-              .toList();
-      converted.put(entry.getKey(), new ModelBounds(animations));
+      GeometryBoundsManifest.ModelBoundsEntry rawModel = entry.getValue();
+      FixedBounds defaultBounds = toFixedBounds(rawModel.min(), rawModel.max());
+      Map<String, AnimationBounds> animMap = new TreeMap<>();
+      for (Map.Entry<String, GeometryBoundsManifest.AnimationBoundsEntry> animEntry :
+          rawModel.animations().entrySet()) {
+        String animName = animEntry.getKey();
+        GeometryBoundsManifest.AnimationBoundsEntry rawAnim = animEntry.getValue();
+        animMap.put(
+            animName,
+            new AnimationBounds(animName, rawAnim.type(), rawAnim.wpc(), toFixedBounds(rawAnim.min(), rawAnim.max())));
+      }
+      converted.put(entry.getKey(), new ModelBounds(defaultBounds, animMap));
     }
     return new GeometryBounds(converted);
+  }
+
+  private static FixedBounds toFixedBounds(List<Float> min, List<Float> max) {
+    return new FixedBounds(min.get(0), max.get(0), min.get(1), max.get(1), min.get(2), max.get(2));
   }
 
   /// Returns the {@link ModelBounds} registered for `logicalId`, or throws if blank or missing.
@@ -80,14 +84,14 @@ public final class GeometryBounds {
     return entry;
   }
 
-  /// Returns the unmodifiable per-animation bounds list for `logicalId`.
+  /// Returns an unmodifiable singleton list containing the default/idle bounding box for `logicalId`.
   public List<FixedBounds> bounds(String logicalId) {
-    return model(logicalId).bounds();
+    return List.of(model(logicalId).defaultBounds());
   }
 
-  /// Returns the first animation's bounds for `logicalId`.
+  /// Returns the default/idle bounding box for `logicalId`.
   public FixedBounds firstBounds(String logicalId) {
-    return model(logicalId).bounds().getFirst();
+    return model(logicalId).defaultBounds();
   }
 
   /// Returns the unmodifiable sorted set of logical model IDs in this registry.

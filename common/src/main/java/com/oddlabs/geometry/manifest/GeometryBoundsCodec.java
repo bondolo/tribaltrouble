@@ -42,6 +42,32 @@ public final class GeometryBoundsCodec {
     return manifest;
   }
 
+  /// Validates and serializes a single {@link GeometryBoundsManifest.ModelBoundsEntry} as compact single-line JSON.
+  public static String encodeModelEntry(GeometryBoundsManifest.ModelBoundsEntry entry) throws IOException {
+    validateModelEntry("encoded", entry, "output");
+    try {
+      return MAPPER.writeValueAsString(entry);
+    } catch (IllegalArgumentException e) {
+      throw new IOException("Failed to serialize model bounds entry", e);
+    }
+  }
+
+  /// Deserializes and validates a single {@link GeometryBoundsManifest.ModelBoundsEntry} from JSON.
+  public static GeometryBoundsManifest.ModelBoundsEntry decodeModelEntry(String json, String sourceName)
+      throws IOException {
+    GeometryBoundsManifest.ModelBoundsEntry entry;
+    try {
+      entry = MAPPER.readValue(json, GeometryBoundsManifest.ModelBoundsEntry.class);
+    } catch (IllegalArgumentException e) {
+      throw new IOException("Invalid model bounds entry in " + sourceName, e);
+    }
+    if (entry == null) {
+      throw new IOException("Model bounds entry was null in " + sourceName);
+    }
+    validateModelEntry("decoded", entry, sourceName);
+    return entry;
+  }
+
   /// Validates structural and numerical invariants of `manifest`.
   static void validate(GeometryBoundsManifest manifest, String sourceName) throws IOException {
     if (manifest.version() != GeometryBoundsManifest.FORMAT_VERSION) {
@@ -62,29 +88,33 @@ public final class GeometryBoundsCodec {
       if (modelId.isBlank() || !LOGICAL_ID_PATTERN.matcher(modelId).matches()) {
         throw new IOException("Invalid logical model ID '" + modelId + "' in " + sourceName);
       }
-      GeometryBoundsManifest.ModelBoundsEntry modelEntry = entry.getValue();
-      List<GeometryBoundsManifest.AnimationBoundsEntry> animations = modelEntry.animations();
-      if (animations.isEmpty()) {
-        throw new IOException("Model '" + modelId + "' has no animations in " + sourceName);
-      }
-      for (int i = 0; i < animations.size(); i++) {
-        validateAnimation(modelId, i, animations.get(i), sourceName);
-      }
+      validateModelEntry(modelId, entry.getValue(), sourceName);
+    }
+  }
+
+  private static void validateModelEntry(
+      String modelId, GeometryBoundsManifest.ModelBoundsEntry modelEntry, String sourceName) throws IOException {
+    validateBoundsPair("Model '" + modelId + "' in " + sourceName + ": ", modelEntry.min(), modelEntry.max());
+    for (Map.Entry<String, GeometryBoundsManifest.AnimationBoundsEntry> animEntry :
+        modelEntry.animations().entrySet()) {
+      validateAnimation(modelId, animEntry.getKey(), animEntry.getValue(), sourceName);
     }
   }
 
   private static void validateAnimation(
-      String modelId, int index, GeometryBoundsManifest.AnimationBoundsEntry anim, String sourceName)
+      String modelId, String animName, GeometryBoundsManifest.AnimationBoundsEntry anim, String sourceName)
       throws IOException {
-    String prefix = "Model '" + modelId + "' animation[" + index + "] in " + sourceName + ": ";
-    if (anim.name().isBlank()) {
+    String prefix = "Model '" + modelId + "' animation '" + animName + "' in " + sourceName + ": ";
+    if (animName.isBlank()) {
       throw new IOException(prefix + "animation name must not be blank");
     }
     if (!Float.isFinite(anim.wpc()) || anim.wpc() <= 0f) {
       throw new IOException(prefix + "wpc must be finite and > 0, got " + anim.wpc());
     }
-    List<Float> min = anim.min();
-    List<Float> max = anim.max();
+    validateBoundsPair(prefix, anim.min(), anim.max());
+  }
+
+  private static void validateBoundsPair(String prefix, List<Float> min, List<Float> max) throws IOException {
     if (min.size() != AXIS_COUNT || max.size() != AXIS_COUNT) {
       throw new IOException(
           prefix + "min/max must have length " + AXIS_COUNT + ", got " + min.size() + "/" + max.size());

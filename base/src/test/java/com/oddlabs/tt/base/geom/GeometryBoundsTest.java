@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.oddlabs.geometry.AnimationInfo;
+import com.oddlabs.geometry.manifest.GeometryBoundsManifest;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,47 +22,58 @@ final class GeometryBoundsTest {
   }
 
   @Test
-  void loadsSyntheticManifestAndEnforcesImmutability() throws IOException {
+  void loadsSyntheticManifestWithStaticAndAnimatedModelsAndEnforcesImmutability() throws IOException {
     GeometryBounds registry =
         loadJson(
             """
             {
-              "version": 1,
+              "version": 2,
               "models": {
+                "vikings/quarters/built": {
+                  "min": [-4.0, -4.0, 0.0],
+                  "max": [4.0, 4.0, 5.0],
+                  "animations": {}
+                },
                 "vikings/warrior": {
-                  "animations": [
-                    {
-                      "name": "idle",
-                      "type": "LOOP",
-                      "wpc": 1.0,
-                      "min": [-1.5, -1.5, -0.25],
-                      "max": [1.5, 1.5, 2.5]
-                    },
-                    {
-                      "name": "attack",
+                  "min": [-1.5, -1.5, -0.25],
+                  "max": [1.5, 1.5, 2.5],
+                  "animations": {
+                    "attack": {
                       "type": "PLAIN",
                       "wpc": 2.0,
                       "min": [-2.25, -2.25, 0.0],
                       "max": [2.25, 2.25, 3.0]
+                    },
+                    "idle": {
+                      "type": "LOOP",
+                      "wpc": 1.0,
+                      "min": [-1.5, -1.5, -0.25],
+                      "max": [1.5, 1.5, 2.5]
                     }
-                  ]
+                  }
                 }
               }
             }
             """);
 
-    var model = registry.model("vikings/warrior");
-    assertEquals(2, model.animations().size());
-    assertEquals("idle", model.animations().get(0).name());
-    assertEquals(AnimationInfo.AnimationType.LOOP, model.animations().get(0).type());
-    assertEquals(1.0f, model.animations().get(0).wpc());
+    var staticModel = registry.model("vikings/quarters/built");
+    assertTrue(staticModel.animations().isEmpty());
+    assertEquals(new FixedBounds(-4.0f, 4.0f, -4.0f, 4.0f, 0.0f, 5.0f), staticModel.defaultBounds());
+
+    var warrior = registry.model("vikings/warrior");
+    assertEquals(2, warrior.animations().size());
+    var idle = warrior.animations().get("idle");
+    assertEquals("idle", idle.name());
+    assertEquals(GeometryBoundsManifest.PlaybackType.LOOP, idle.type());
+    assertEquals(1.0f, idle.wpc());
     assertEquals(new FixedBounds(-1.5f, 1.5f, -1.5f, 1.5f, -0.25f, 2.5f), registry.firstBounds("vikings/warrior"));
-    assertEquals(new FixedBounds(-2.25f, 2.25f, -2.25f, 2.25f, 0.0f, 3.0f), model.bounds().get(1));
+    assertEquals(
+        new FixedBounds(-2.25f, 2.25f, -2.25f, 2.25f, 0.0f, 3.0f), warrior.animations().get("attack").bounds());
 
     var boundsList = registry.bounds("vikings/warrior");
+    assertEquals(1, boundsList.size());
     assertThrows(UnsupportedOperationException.class, () -> boundsList.add(FixedBounds.EMPTY));
-    assertThrows(UnsupportedOperationException.class, () -> boundsList.set(0, FixedBounds.EMPTY));
-    assertThrows(UnsupportedOperationException.class, () -> model.animations().clear());
+    assertThrows(UnsupportedOperationException.class, () -> warrior.animations().clear());
     assertThrows(UnsupportedOperationException.class, () -> registry.modelIds().add("fake/model"));
   }
 
@@ -72,18 +83,12 @@ final class GeometryBoundsTest {
         loadJson(
             """
             {
-              "version": 1,
+              "version": 2,
               "models": {
-                "misc/chicken": {
-                  "animations": [
-                    {
-                      "name": "idle",
-                      "type": "LOOP",
-                      "wpc": 1.0,
-                      "min": [-0.5, -0.5, 0.0],
-                      "max": [0.5, 0.5, 1.0]
-                    }
-                  ]
+                "misc/rock_1": {
+                  "min": [-0.5, -0.5, 0.0],
+                  "max": [0.5, 0.5, 1.0],
+                  "animations": {}
                 }
               }
             }
@@ -147,5 +152,9 @@ final class GeometryBoundsTest {
       assertEquals(-first.minY(), first.maxY(), 1e-6f, "Expected symmetric Y for " + id);
       assertEquals(first.maxX(), first.maxY(), 1e-6f, "Expected XY-maximized bounds for " + id);
     }
+    // Static buildings must not synthesize fake "identity" animations.
+    assertTrue(bounds.model("vikings/quarters/built").animations().isEmpty());
+    // Animated units carry name-keyed clips.
+    assertTrue(bounds.model("vikings/warrior").animations().containsKey("idle"));
   }
 }

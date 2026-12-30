@@ -4,7 +4,6 @@ import com.oddlabs.geometry.AnimationInfo;
 import com.oddlabs.geometry.SkeletonData;
 import com.oddlabs.geometry.SpriteInfo;
 import com.oddlabs.tt.base.geom.FixedBounds;
-import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.tt.engine.vbo.ByteVBO;
 import com.oddlabs.tt.engine.vbo.FloatVBO;
@@ -112,17 +111,7 @@ public final class SpriteList implements AutoCloseable {
     } else {
       this.initial_pose_matrices = null;
     }
-    GeometryBounds.ModelBounds modelBounds = sprite_file.getModelBounds();
-    if (modelBounds.animations().size() != animation_infos.length) {
-      throw new IllegalStateException(
-          "Bounds animation count mismatch for '"
-              + sprite_file.getLogicalId()
-              + "': manifest has "
-              + modelBounds.animations().size()
-              + ", sprite has "
-              + animation_infos.length);
-    }
-    this.bounds = modelBounds.bounds();
+    this.bounds = List.of(sprite_file.getModelBounds().defaultBounds());
 
     int total_indices = info.getIndices().length;
     int total_vertices = info.getTexCoords().length / 2;

@@ -9,6 +9,11 @@ module com.oddlabs.common {
   requires java.logging;
 
   exports com.oddlabs.geometry;
+  exports com.oddlabs.geometry.gltf to
+      com.oddlabs.tools,
+      com.oddlabs.tt.engine,
+      com.oddlabs.tt.client,
+      io.micronaut.micronaut_core;
   exports com.oddlabs.geometry.manifest to
       com.oddlabs.tt.base,
       com.oddlabs.tools,

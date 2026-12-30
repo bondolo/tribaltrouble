@@ -33,10 +33,12 @@ final class SupplyGeometryTest {
 
   @Test
   void supplyBoundsHaveExpectedCountsAndDimensions() throws IOException {
-    SupplyGeometry geometry = new SupplyGeometry(GeometryBounds.load());
+    GeometryBounds registry = GeometryBounds.load();
+    SupplyGeometry geometry = new SupplyGeometry(registry);
     assertValidSymmetricBounds(geometry.boundsFor(SupplyType.ROCK), 1);
     assertSame(geometry.boundsFor(SupplyType.ROCK), geometry.boundsFor(SupplyType.IRON));
-    assertValidSymmetricBounds(geometry.boundsFor(SupplyType.RUBBER), 5);
+    assertValidSymmetricBounds(geometry.boundsFor(SupplyType.RUBBER), 1);
+    assertEquals(5, registry.model("misc/chicken").animations().size());
     assertThrows(IllegalArgumentException.class, () -> geometry.boundsFor(SupplyType.WOOD));
   }
 
