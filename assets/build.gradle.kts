@@ -196,9 +196,9 @@ tasks.processResources {
     from("sfx") { into("sfx") }
     from("music") { into("music") }
 
-    // Everything else from repo, excluding legacy model/decal/gui folders
+    // Everything else from repo, excluding legacy model/decal/gui and authoring-only original folders
     from("textures") {
         into("textures")
-        exclude("models/**", "teamdecals/**", "gui/**", "pointer/**", "pixelperfect/**")
+        exclude("models/**", "teamdecals/**", "gui/**", "pointer/**", "pixelperfect/**", "originals/**")
     }
 }
