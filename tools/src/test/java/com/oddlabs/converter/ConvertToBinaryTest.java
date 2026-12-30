@@ -355,7 +355,7 @@ final class ConvertToBinaryTest {
   }
 
   @Test
-  void compilesSeparateGltfAndGlbWhileKeepingXmlAuthoritative(@TempDir Path tempDir) throws Exception {
+  void compilesSeparateGltfAndGlbWithGltfAuthoritative(@TempDir Path tempDir) throws Exception {
     Path srcDir = tempDir.resolve("geometry");
     Path modelsDir = tempDir.resolve("models");
     Path buildDir = tempDir.resolve("geometry_bin");
@@ -404,10 +404,10 @@ final class ConvertToBinaryTest {
     }
     assertEquals(List.of("natives/totem_new", "vikings/quarters/built"), List.copyOf(manifest.models().keySet()));
 
-    // Confirm XML entry remained bit-exactly authoritative (-0.5f / 2.5f rather than -0.5005f / 2.5005f)
+    // Confirm glTF entry is authoritative (-0.5005f / 2.5005f rather than XML's -0.5f / 2.5f)
     var dualModel = manifest.models().get("vikings/quarters/built");
-    assertEquals(-0.5f, dualModel.min().get(2));
-    assertEquals(2.5f, dualModel.max().get(2));
+    assertEquals(-0.5005f, dualModel.min().get(2));
+    assertEquals(2.5005f, dualModel.max().get(2));
     assertTrue(dualModel.animations().isEmpty());
 
     // Confirm GLB-only entry emitted valid static bounds with empty animations map

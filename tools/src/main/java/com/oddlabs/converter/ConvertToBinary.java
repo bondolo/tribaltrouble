@@ -135,7 +135,7 @@ public final class ConvertToBinary {
 
   /// Dual-format converter compiling XML definitions in `srcDir.resolve(xmlFile)` to `.binsprite` and glTF 2.0 assets
   /// (`.gltf` + `.bin` or self-contained `.glb`) in `modelsDir` to lean runtime `.glb` files under `buildDir`,
-  /// verifying bounds parity whenever both formats exist while keeping XML bounds authoritative during the transition.
+  /// verifying bounds parity and recording glTF bounds as authoritative whenever both formats exist.
   public static void convert(
       @Nullable Path xmlFile, @Nullable Path srcDir, @Nullable Path modelsDir, Path buildDir, Path boundsJsonFile)
       throws IOException, ParserConfigurationException, SAXException {
@@ -292,9 +292,8 @@ public final class ConvertToBinary {
       GeometryBoundsManifest.ModelBoundsEntry existingXml = manifestModels.get(logicalId);
       if (existingXml != null) {
         verifyBoundsParity(logicalId, existingXml, glbBounds);
-      } else {
-        manifestModels.put(logicalId, glbBounds);
       }
+      manifestModels.put(logicalId, glbBounds);
     }
   }
 
