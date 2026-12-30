@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import os
-import struct
-from typing import Dict, List, Optional, Set, Tuple
+from typing import List, Optional, Set, Tuple
 
 import bpy
 

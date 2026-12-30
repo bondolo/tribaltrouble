@@ -21,10 +21,9 @@ public final class Sprite {
   public final @Nullable Texture[][] textures;
   private final int num_triangles;
   private final int num_vertices;
-  public final boolean alpha;
   private final boolean alpha_blended;
   public final boolean lighted;
-  public final boolean culled;
+  private final boolean culled;
   public final boolean modulate_color;
   private final float alpha_test_value;
   private final boolean[] variant_culled;
@@ -36,7 +35,6 @@ public final class Sprite {
     this.textures = new Texture[0][0];
     this.num_vertices = num_vertices;
     this.num_triangles = num_triangles;
-    this.alpha = true;
     this.alpha_blended = false;
     this.lighted = false;
     this.culled = false;
@@ -57,8 +55,10 @@ public final class Sprite {
       boolean modulate_color,
       boolean max_alpha,
       int mipmap_cutoff) {
-    GltfMaterialSpec primary = material_specs[0];
-    this.alpha = primary.alphaMode() != GltfMaterialSpec.AlphaMode.OPAQUE;
+    if (material_specs.length == 0) {
+      throw new IllegalArgumentException("Sprite requires at least one glTF material");
+    }
+    var primary = material_specs[0];
     this.alpha_blended = primary.alphaMode() == GltfMaterialSpec.AlphaMode.BLEND;
     this.culled = !modulate_color && !primary.doubleSided();
     this.lighted = lighted;
@@ -67,18 +67,18 @@ public final class Sprite {
     this.num_triangles = num_triangles;
     this.alpha_test_value = computeGltfAlphaTestValue(primary, modulate_color);
 
-    TextureFile.Format color_format = this.alpha ? TextureFile.Format.RGBA : TextureFile.Format.RGB;
     int variantCount = material_specs.length;
     textures = new Texture[variantCount][TEXTURE_COUNT];
     variant_culled = new boolean[variantCount];
     variant_alpha_blended = new boolean[variantCount];
     variant_alpha_test_values = new float[variantCount];
     for (int i = 0; i < variantCount; i++) {
-      GltfMaterialSpec spec = material_specs[i];
+      var spec = material_specs[i];
+      var color_format = colorFormatFor(spec);
       variant_culled[i] = !modulate_color && !spec.doubleSided();
       variant_alpha_blended[i] = spec.alphaMode() == GltfMaterialSpec.AlphaMode.BLEND;
       variant_alpha_test_values[i] = computeGltfAlphaTestValue(spec, modulate_color);
-      @Nullable Texture[] slots =
+      var slots =
           resolveTextureSlots(
               spec.albedoTexture(), spec.teamTexture(), spec.normalTexture(), color_format, mipmap_cutoff, max_alpha);
       System.arraycopy(slots, 0, textures[i], 0, TEXTURE_COUNT);
@@ -88,7 +88,6 @@ public final class Sprite {
   /// Creates an untextured static mesh sprite for externally supplied textures.
   Sprite(int num_vertices, int num_triangles, boolean lighted, boolean culled) {
     this.culled = culled;
-    this.alpha = false;
     this.alpha_blended = false;
     this.lighted = lighted;
     this.modulate_color = false;
@@ -99,6 +98,10 @@ public final class Sprite {
     this.variant_culled = new boolean[0];
     this.variant_alpha_blended = new boolean[0];
     this.variant_alpha_test_values = new float[0];
+  }
+
+  static TextureFile.Format colorFormatFor(GltfMaterialSpec spec) {
+    return spec.alphaMode() != GltfMaterialSpec.AlphaMode.OPAQUE ? TextureFile.Format.RGBA : TextureFile.Format.RGB;
   }
 
   static float computeGltfAlphaTestValue(GltfMaterialSpec spec, boolean modulateColor) {
@@ -113,10 +116,6 @@ public final class Sprite {
 
   public boolean modulateColor() {
     return modulate_color;
-  }
-
-  public boolean isAlphaBlended() {
-    return alpha_blended;
   }
 
   public boolean isAlphaBlended(int texIndex) {
@@ -165,14 +164,14 @@ public final class Sprite {
       TextureFile.Format colorFormat,
       int mipmapCutoff,
       boolean maxAlpha) {
-    @Nullable Texture[] slots = new Texture[TEXTURE_COUNT];
+    var slots = new @Nullable Texture[TEXTURE_COUNT];
     if (albedoName.startsWith(GENERATOR_STRING)) {
-      String generatorName = albedoName.substring(GENERATOR_STRING.length());
-      TextureGenerator generator = TextureGenerator.findNamed(generatorName);
+      var generatorName = albedoName.substring(GENERATOR_STRING.length());
+      var generator = TextureGenerator.findNamed(generatorName);
       if (generator == null) {
         throw new IllegalStateException("Unknown texture generator: " + generatorName);
       }
-      Texture[] generated = Resources.findResource(generator);
+      var generated = Resources.findResource(generator);
       slots[TEXTURE_NORMAL] = generated[0];
       if (generated.length > 1) {
         slots[TEXTURE_BUMP] = generated[1];

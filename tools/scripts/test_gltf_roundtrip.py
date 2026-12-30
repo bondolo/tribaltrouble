@@ -90,6 +90,70 @@ def test_gltf_roundtrip_both_formats() -> None:
             print(f"[PASS] Round-trip verified for '{rel_id}' (GLTF_SEPARATE & GLB).")
 
 
+def test_gltf_separate_excludes_build_companion_maps() -> None:
+    def _save_png(path: str, rgba: tuple[float, float, float, float], *, is_data: bool = False) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        img = bpy.data.images.new(os.path.basename(path), width=4, height=4, alpha=True)
+        img.colorspace_settings.name = "Non-Color" if is_data else "sRGB"
+        img.pixels.foreach_set(list(rgba) * 16)
+        img.file_format = "PNG"
+        img.save(filepath=path, save_copy=True)
+        bpy.data.images.remove(img)
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    tt_io._texture_cache.clear()
+    tt_io._alpha_cutout_cache.clear()
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        assets_dir = os.path.join(tmpdir, "assets")
+        _save_png(os.path.join(assets_dir, "textures", "models", "test_tree.png"), (0.3, 0.6, 0.2, 1.0))
+        _save_png(
+            os.path.join(assets_dir, "build", "tree_normals", "test_tree_normal.png"),
+            (0.5, 0.5, 1.0, 1.0),
+            is_data=True,
+        )
+        _save_png(
+            os.path.join(assets_dir, "build", "tree_normals", "test_tree_orm.png"),
+            (1.0, 0.8, 0.0, 1.0),
+            is_data=True,
+        )
+
+        mesh = bpy.data.meshes.new("test_tree_mesh")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+        uv_layer = mesh.uv_layers.new(name="UVMap")
+        uv_layer.data[0].uv = (0.0, 0.0)
+        uv_layer.data[1].uv = (1.0, 0.0)
+        uv_layer.data[2].uv = (0.0, 1.0)
+        mat = tt_io.create_material("test_tree", None, assets_dir=assets_dir)
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new("test_tree_obj", mesh)
+
+        group_coll = bpy.data.collections.new("misc")
+        group_coll["tt_group_name"] = "misc"
+        bpy.context.scene.collection.children.link(group_coll)
+        sprite_coll = bpy.data.collections.new("test_tree")
+        sprite_coll["tt_group_name"] = "misc"
+        sprite_coll["tt_sprite_name"] = "test_tree"
+        group_coll.children.link(sprite_coll)
+        sprite_coll.objects.link(obj)
+
+        models_dir = os.path.join(assets_dir, "models")
+        exported = tt_io.export_sprites_to_glb(models_dir, selected_only=False, export_format="GLTF_SEPARATE")
+        assert len(exported) == 1
+        out_path = exported[0]
+
+        errs = validate_assets.validate_gltf_file(out_path, models_dir)
+        assert not errs, f"Validation failed for GLTF_SEPARATE tree export: {errs}"
+
+        doc = _read_doc(out_path)
+        image_names = [img.get("name") for img in doc.get("images", [])]
+        assert image_names == ["test_tree"], f"Expected only diffuse image 'test_tree', got {image_names}"
+        image_uris = [img.get("uri", "") for img in doc.get("images", [])]
+        assert all("build/" not in u.replace("\\", "/") for u in image_uris), f"build/ leaked in URIs: {image_uris}"
+        print("[PASS] GLTF_SEPARATE excludes build/ companion maps.")
+
+
 if __name__ == "__main__":
     test_gltf_roundtrip_both_formats()
+    test_gltf_separate_excludes_build_companion_maps()
     print("\n[SUCCESS] All glTF 2.0 round-trip tests passed.")

@@ -26,7 +26,7 @@ public final class SpriteFileFactory {
     return create(logicalId, mipmapCutoff, false, false, true);
   }
 
-  public SpriteFile create(
+  private SpriteFile create(
       String logicalId, int mipmapCutoff, boolean lighting, boolean modulateColor, boolean maxAlpha) {
     return new SpriteFile(logicalId, geometryBounds.model(logicalId), mipmapCutoff, lighting, modulateColor, maxAlpha);
   }

@@ -1,12 +1,10 @@
 package com.oddlabs.tt.engine.resource;
 
-import com.oddlabs.geometry.gltf.GltfAsset;
 import com.oddlabs.geometry.gltf.GltfLoader;
 import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.resource.File;
 import com.oddlabs.tt.engine.render.SpriteList;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import org.jspecify.annotations.Nullable;
@@ -15,7 +13,6 @@ import org.jspecify.annotations.Nullable;
 public final class SpriteFile extends File<SpriteList> {
   private static final String GEOMETRY_PREFIX = "/geometry/";
   private static final String GLB_EXTENSION = ".glb";
-  private static final String LEGACY_BINSPRITE_EXTENSION = ".binsprite";
 
   /// CPU mesh payload extracted from a runtime `.glb` resource for ray-triangle picking.
   public record CpuMesh(
@@ -83,10 +80,7 @@ public final class SpriteFile extends File<SpriteList> {
   }
 
   private static void validateLogicalId(String logicalId) {
-    if (logicalId.isBlank()
-        || logicalId.startsWith("/")
-        || logicalId.endsWith(LEGACY_BINSPRITE_EXTENSION)
-        || logicalId.endsWith(GLB_EXTENSION)) {
+    if (!GeometryBounds.isValidLogicalId(logicalId)) {
       throw new IllegalArgumentException("Expected logical model ID, got: " + logicalId);
     }
   }
@@ -110,8 +104,8 @@ public final class SpriteFile extends File<SpriteList> {
 
   /// Decodes raw CPU mesh arrays from the `.glb` resource for ray-triangle picking.
   public CpuMesh loadCpuMesh() {
-    try (InputStream in = getURL().openStream()) {
-      GltfAsset asset = GltfLoader.read(in, getLocation());
+    try (var in = getURL().openStream()) {
+      var asset = GltfLoader.read(in, getLocation());
       return new CpuMesh(
           asset.indices(),
           asset.vertices(),

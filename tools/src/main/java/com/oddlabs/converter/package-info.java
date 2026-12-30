@@ -1,4 +1,4 @@
-/** Provides utilities and converters for geometry XML files and binary asset compilation. */
+/// Compiles glTF 2.0 geometry assets into runtime `.glb` files and emits `geometry-bounds.json`.
 @NullMarked
 package com.oddlabs.converter;
 

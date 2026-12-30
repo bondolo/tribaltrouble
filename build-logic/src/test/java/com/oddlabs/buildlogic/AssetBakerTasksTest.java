@@ -2,11 +2,13 @@ package com.oddlabs.buildlogic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import org.gradle.api.Project;
+import java.util.Map;
+import org.gradle.api.GradleException;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -25,15 +27,15 @@ final class AssetBakerTasksTest {
 
   @Test
   void pluginWiresConverterClasspathOntoAllBakerTasks(@TempDir Path tempDir) throws IOException {
-    Project project = ProjectBuilder.builder().withProjectDir(tempDir.toFile()).build();
+    var project = ProjectBuilder.builder().withProjectDir(tempDir.toFile()).build();
     project.getPlugins().apply(AssetPipelinePlugin.class);
 
-    AssetPipelineExtension ext = project.getExtensions().getByType(AssetPipelineExtension.class);
+    var ext = project.getExtensions().getByType(AssetPipelineExtension.class);
     ext.getConverterClasspath().from(tempDir.resolve("tools.jar"));
 
-    RenderFontTask fontTask = project.getTasks().register("renderFont", RenderFontTask.class).get();
-    GenerateTreeNormalTask treeTask = project.getTasks().register("genTrees", GenerateTreeNormalTask.class).get();
-    ConvertGeometryTask geomTask = project.getTasks().register("genGeom", ConvertGeometryTask.class).get();
+    var fontTask = project.getTasks().register("renderFont", RenderFontTask.class).get();
+    var treeTask = project.getTasks().register("genTrees", GenerateTreeNormalTask.class).get();
+    var geomTask = project.getTasks().register("genGeom", ConvertGeometryTask.class).get();
 
     assertEquals(1, fontTask.getConverterClasspath().getFiles().size());
     assertEquals(1, treeTask.getConverterClasspath().getFiles().size());
@@ -45,20 +47,19 @@ final class AssetBakerTasksTest {
     // Verify ConvertGeometryTask fails fast when modelsDir is unset or missing
     geomTask.getOutputDir().set(tempDir.resolve("out").toFile());
     geomTask.getBoundsFile().set(tempDir.resolve("bounds.json").toFile());
-    org.junit.jupiter.api.Assertions.assertThrows(org.gradle.api.GradleException.class, geomTask::convert);
+    assertThrows(GradleException.class, geomTask::convert);
 
-    Path models = tempDir.resolve("models");
+    var models = tempDir.resolve("models");
     geomTask.getModelsDir().set(models.toFile());
     assertTrue(geomTask.getModelsDir().isPresent());
     assertEquals(models.toFile(), geomTask.getModelsDir().get().getAsFile());
-    org.junit.jupiter.api.Assertions.assertThrows(org.gradle.api.GradleException.class, geomTask::convert);
+    assertThrows(GradleException.class, geomTask::convert);
 
     // Verify shared TaskStamps round-trip
-    Path stampPath = tempDir.resolve("stamps/test.sha256");
-    TaskStamps.BatchStamp written =
-        new TaskStamps.BatchStamp("abc123", java.util.Map.of("warrior.png", "hash1", "peon.png", "hash2"));
+    var stampPath = tempDir.resolve("stamps/test.sha256");
+    var written = new TaskStamps.BatchStamp("abc123", Map.of("warrior.png", "hash1", "peon.png", "hash2"));
     TaskStamps.writeStamp(stampPath, written);
-    TaskStamps.BatchStamp reloaded = TaskStamps.readStamp(stampPath);
+    var reloaded = TaskStamps.readStamp(stampPath);
     assertEquals(written, reloaded);
   }
 }

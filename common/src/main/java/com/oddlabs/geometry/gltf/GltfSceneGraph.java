@@ -114,25 +114,25 @@ public final class GltfSceneGraph {
     this.clipNames = new String[clips.length];
     this.clipChannelsByNode = buildChannelsByNode(clips, nodes.length);
 
-    Map<String, Integer> clipMap = new HashMap<>(clips.length);
+    var clipMap = new HashMap<String, Integer>(clips.length);
     for (int i = 0; i < clips.length; i++) {
-      String cName = clips[i].name();
+      var cName = clips[i].name();
       this.clipNames[i] = cName;
       clipMap.putIfAbsent(cName.toLowerCase(Locale.ROOT), i);
     }
     this.clipIndexByLowerName = Collections.unmodifiableMap(clipMap);
 
-    Map<String, Integer> nodeMap = new HashMap<>(nodes.length);
+    var nodeMap = new HashMap<String, Integer>(nodes.length);
     for (int i = 0; i < nodes.length; i++) {
-      String nName = nodes[i].name();
+      var nName = nodes[i].name();
       if (!nName.isEmpty()) {
         nodeMap.putIfAbsent(nName, i);
       }
     }
     this.nodeIndexByExactName = Collections.unmodifiableMap(nodeMap);
 
-    Matrix4f[] restWorlds = new Matrix4f[nodes.length];
-    Matrix4f localTmp = new Matrix4f();
+    var restWorlds = new Matrix4f[nodes.length];
+    var localTmp = new Matrix4f();
     for (int nodeIdx : topologicalOrder) {
       Node node = nodes[nodeIdx];
       if (node.hasExplicitMatrix()) {
@@ -176,13 +176,13 @@ public final class GltfSceneGraph {
 
   /// Resolves a clip index by case-insensitive name, returning `-1` if absent.
   public int findClipIndex(String name) {
-    Integer found = clipIndexByLowerName.get(name.toLowerCase(Locale.ROOT));
+    var found = clipIndexByLowerName.get(name.toLowerCase(Locale.ROOT));
     return found != null ? found : -1;
   }
 
   /// Finds a node index by exact name, returning `-1` if absent.
   public int findNodeIndex(String name) {
-    Integer exact = nodeIndexByExactName.get(name);
+    var exact = nodeIndexByExactName.get(name);
     return exact != null ? exact : -1;
   }
 

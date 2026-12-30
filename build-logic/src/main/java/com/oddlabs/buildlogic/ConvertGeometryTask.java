@@ -2,7 +2,6 @@ package com.oddlabs.buildlogic;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import javax.inject.Inject;
 import org.gradle.api.DefaultTask;
@@ -50,26 +49,26 @@ public abstract class ConvertGeometryTask extends DefaultTask {
     if (!getModelsDir().isPresent()) {
       throw new GradleException("ConvertGeometryTask requires modelsDir to be configured");
     }
-    Path modelsDir = getModelsDir().get().getAsFile().toPath();
+    var modelsDir = getModelsDir().get().getAsFile().toPath();
     if (!Files.isDirectory(modelsDir)) {
       throw new GradleException("ConvertGeometryTask modelsDir does not exist: " + modelsDir);
     }
 
-    Path outDir = getOutputDir().get().getAsFile().toPath();
-    Path bounds = getBoundsFile().get().getAsFile().toPath();
-    Path stamp = getStampFile().get().getAsFile().toPath();
+    var outDir = getOutputDir().get().getAsFile().toPath();
+    var bounds = getBoundsFile().get().getAsFile().toPath();
+    var stamp = getStampFile().get().getAsFile().toPath();
     Files.createDirectories(outDir);
-    Path boundsParent = bounds.getParent();
+    var boundsParent = bounds.getParent();
     if (boundsParent != null) {
       Files.createDirectories(boundsParent);
     }
-    Path stampParent = stamp.getParent();
+    var stampParent = stamp.getParent();
     if (stampParent != null) {
       Files.createDirectories(stampParent);
     }
 
-    String toolHash = TaskStamps.computeToolFingerprint(getConverterClasspath().getFiles(), List.of(), false);
-    List<String> converterArgs =
+    var toolHash = TaskStamps.computeToolFingerprint(getConverterClasspath().getFiles(), List.of(), false);
+    var converterArgs =
         List.of(
             "--models-dir",
             modelsDir.toAbsolutePath().toString(),

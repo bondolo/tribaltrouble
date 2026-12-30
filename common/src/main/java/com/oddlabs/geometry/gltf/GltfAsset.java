@@ -21,7 +21,7 @@ public record GltfAsset(
     float @Nullable [] boneWeights,
     GltfSceneGraph sceneGraph) {
 
-  private static final int BONES_PER_VERTEX = 4;
+  static final int BONES_PER_VERTEX = 4;
 
   public int vertexCount() {
     return vertices.length / 3;
@@ -42,9 +42,9 @@ public record GltfAsset(
       return new GeometryBoundsManifest.ModelBoundsEntry(staticBounds.min(), staticBounds.max(), Map.of());
     }
 
-    Map<String, GeometryBoundsManifest.AnimationBoundsEntry> animEntries = new TreeMap<>();
-    GltfSceneGraph.Scratch scratch = sceneGraph.createScratch();
-    Matrix4f[] jointMatrices = new Matrix4f[sceneGraph.jointCount()];
+    var animEntries = new TreeMap<String, GeometryBoundsManifest.AnimationBoundsEntry>();
+    var scratch = sceneGraph.createScratch();
+    var jointMatrices = new Matrix4f[sceneGraph.jointCount()];
     for (int j = 0; j < jointMatrices.length; j++) {
       jointMatrices[j] = new Matrix4f();
     }
@@ -54,13 +54,12 @@ public record GltfAsset(
     int defaultClipIdx = idleIdx >= 0 ? idleIdx : 0;
 
     for (int c = 0; c < sceneGraph.clipCount(); c++) {
-      GltfSceneGraph.AnimationClip clip = sceneGraph.clip(c);
-      GeometryBoundsManifest.AxisBounds clipBounds = computeClipBounds(c, clip, scratch, jointMatrices);
+      var clip = sceneGraph.clip(c);
+      var clipBounds = computeClipBounds(c, clip, scratch, jointMatrices);
       if (c == defaultClipIdx) {
         defaultBounds = clipBounds;
       }
-      GeometryBoundsManifest.PlaybackType loopType =
-          clip.loop() ? GeometryBoundsManifest.PlaybackType.LOOP : GeometryBoundsManifest.PlaybackType.PLAIN;
+      var loopType = clip.loop() ? GeometryBoundsManifest.PlaybackType.LOOP : GeometryBoundsManifest.PlaybackType.PLAIN;
       animEntries.put(
           clip.name(),
           new GeometryBoundsManifest.AnimationBoundsEntry(
@@ -75,9 +74,9 @@ public record GltfAsset(
   }
 
   private GeometryBoundsManifest.AxisBounds computeStaticVertexBounds() {
-    Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
-    Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
-    Vector3f point = new Vector3f();
+    var min = new Vector3f(Float.POSITIVE_INFINITY);
+    var max = new Vector3f(Float.NEGATIVE_INFINITY);
+    var point = new Vector3f();
 
     int vCount = vertexCount();
     for (int v = 0; v < vCount; v++) {
@@ -90,15 +89,15 @@ public record GltfAsset(
 
   private GeometryBoundsManifest.AxisBounds computeClipBounds(
       int clipIndex, GltfSceneGraph.AnimationClip clip, GltfSceneGraph.Scratch scratch, Matrix4f[] jointMatrices) {
-    Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
-    Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
-    Vector3f pos = new Vector3f();
-    Vector3f transformed = new Vector3f();
-    Vector3f accum = new Vector3f();
+    var min = new Vector3f(Float.POSITIVE_INFINITY);
+    var max = new Vector3f(Float.NEGATIVE_INFINITY);
+    var pos = new Vector3f();
+    var transformed = new Vector3f();
+    var accum = new Vector3f();
     int vCount = vertexCount();
-    byte[] joints = boneIndices;
-    float[] weights = boneWeights;
-    float[] timestamps = clip.distinctKeyframeTimes();
+    var joints = boneIndices;
+    var weights = boneWeights;
+    var timestamps = clip.distinctKeyframeTimes();
     // For LOOP clips whose final keyframe t == durationSeconds duplicates t == 0, evaluate [0 .. durationSeconds).
     int sampleLimit =
         (clip.loop()

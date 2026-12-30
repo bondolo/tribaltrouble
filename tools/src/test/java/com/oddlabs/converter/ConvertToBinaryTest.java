@@ -165,34 +165,42 @@ final class ConvertToBinaryTest {
     Files.writeString(staleBin, "stale");
 
     // 1. Cold build compiles both and prunes stale file
-    ConvertToBinary.Stats s1 =
-        ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
+    var s1 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
     assertEquals(new ConvertToBinary.Stats(2, 0, 1), s1);
     assertFalse(Files.exists(staleBin));
 
     // 2. Warm rebuild with no changes hits cache for both
-    ConvertToBinary.Stats s2 =
-        ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
+    var s2 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
     assertEquals(new ConvertToBinary.Stats(0, 2, 0), s2);
 
     // 3. Updating one .bin recompiles only that sprite
     Files.write(quartersDir.resolve("built.bin"), buildStaticBin(0.0f, 2.25f, 0.0f));
-    ConvertToBinary.Stats s3 =
-        ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
+    var s3 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
     assertEquals(new ConvertToBinary.Stats(1, 1, 0), s3);
 
     // 4. Deleting one output .glb recompiles only the missing .glb
     Files.delete(buildDir.resolve("natives/totem.glb"));
-    ConvertToBinary.Stats s4 =
-        ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
+    var s4 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
     assertEquals(new ConvertToBinary.Stats(1, 1, 0), s4);
     assertTrue(Files.isRegularFile(buildDir.resolve("natives/totem.glb")));
 
     // 5. Removing a source model prunes its orphaned output .glb
     Files.delete(totem);
-    ConvertToBinary.Stats s5 =
-        ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
+    var s5 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v1");
     assertEquals(new ConvertToBinary.Stats(0, 1, 1), s5);
     assertFalse(Files.exists(buildDir.resolve("natives/totem.glb")));
+
+    // 6. Changing toolFingerprint invalidates cached entries and forces recompile
+    var s6 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v2");
+    assertEquals(new ConvertToBinary.Stats(1, 0, 0), s6);
+
+    // 7. Corrupt or legacy-kind stamp file gracefully falls back to a full rebuild
+    Files.writeString(stampFile, "tool=tool-v2\nxml\tvikings/quarters/built\tabc\t{}\n", StandardCharsets.UTF_8);
+    var s7 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v2");
+    assertEquals(new ConvertToBinary.Stats(1, 0, 0), s7);
+
+    Files.writeString(stampFile, "corrupt-header", StandardCharsets.UTF_8);
+    var s8 = ConvertToBinary.convertIncremental(modelsDir, buildDir, boundsFile, stampFile, "tool-v2");
+    assertEquals(new ConvertToBinary.Stats(1, 0, 0), s8);
   }
 }

@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import org.joml.Vector3fc;
 
 /// Format-independent manifest of build-computed, XY-maximized model bounding boxes and optional name-keyed animation
@@ -13,9 +14,15 @@ import org.joml.Vector3fc;
 public record GeometryBoundsManifest(int version, Map<String, ModelBoundsEntry> models) {
   public static final int FORMAT_VERSION = 2;
   public static final String RESOURCE_PATH = "/data/geometry-bounds.json";
+  private static final Pattern LOGICAL_ID_PATTERN = Pattern.compile("^[a-z0-9_]+(/[a-z0-9_]+)+$");
 
   public GeometryBoundsManifest {
     models = Collections.unmodifiableMap(new TreeMap<>(models));
+  }
+
+  /// Returns whether `logicalId` matches the canonical lowercase `<group>/<name>[/...]` model ID format.
+  public static boolean isValidLogicalId(String logicalId) {
+    return LOGICAL_ID_PATTERN.matcher(logicalId).matches();
   }
 
   /// XY-maximized axis-aligned min/max bounds pair ready for manifest serialization.

@@ -85,14 +85,6 @@
   ],
   "images": [
     {
-      "name": "viking_trees_normal",
-      "uri": "../../textures/models/viking_trees_normal.png"
-    },
-    {
-      "name": "viking_trees_orm",
-      "uri": "../../textures/models/viking_trees_orm.png"
-    },
-    {
       "name": "viking_trees",
       "uri": "../../textures/models/viking_trees.png"
     }
@@ -102,19 +94,11 @@
       "alphaMode": "MASK",
       "doubleSided": true,
       "name": "viking_trees",
-      "normalTexture": {
-        "index": 0
-      },
-      "occlusionTexture": {
-        "index": 1
-      },
       "pbrMetallicRoughness": {
         "baseColorTexture": {
-          "index": 2
+          "index": 0
         },
-        "metallicRoughnessTexture": {
-          "index": 1
-        }
+        "metallicFactor": 0
       }
     }
   ],
@@ -160,14 +144,6 @@
     {
       "sampler": 0,
       "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
     }
   ]
 }

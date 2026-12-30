@@ -7,12 +7,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /// Reflection-free Micronaut Serde codec and validator for {@link GeometryBoundsManifest}.
 public final class GeometryBoundsCodec {
   private static final int AXIS_COUNT = 3;
-  private static final Pattern LOGICAL_ID_PATTERN = Pattern.compile("^[a-z0-9_]+(/[a-z0-9_]+)+$");
   private static final ObjectMapper MAPPER = SerdeMappers.strictJsonMapper();
 
   private GeometryBoundsCodec() {}
@@ -85,7 +83,7 @@ public final class GeometryBoundsCodec {
     }
     for (Map.Entry<String, GeometryBoundsManifest.ModelBoundsEntry> entry : manifest.models().entrySet()) {
       String modelId = entry.getKey();
-      if (modelId.isBlank() || !LOGICAL_ID_PATTERN.matcher(modelId).matches()) {
+      if (modelId.isBlank() || !GeometryBoundsManifest.isValidLogicalId(modelId)) {
         throw new IOException("Invalid logical model ID '" + modelId + "' in " + sourceName);
       }
       validateModelEntry(modelId, entry.getValue(), sourceName);

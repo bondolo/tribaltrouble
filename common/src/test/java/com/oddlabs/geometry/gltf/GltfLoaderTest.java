@@ -208,7 +208,7 @@ final class GltfLoaderTest {
     Path embeddedGlb = tempDir.resolve("embedded.glb");
     Files.write(embeddedGlb, packGlb(buildStaticTriangleJson("", true, embeddedBin.length), embeddedBin));
 
-    byte[] runtimeBytes = GltfLoader.toRuntimeGlbBytes(embeddedGlb);
+    byte[] runtimeBytes = GltfLoader.compileRuntime(GltfLoader.readSource(embeddedGlb)).runtimeGlbBytes();
     assertTrue(runtimeBytes.length < Files.size(embeddedGlb), "Expected embedded PNG slice to be stripped");
     GltfAsset fromRuntime = GltfLoader.read(runtimeBytes, "runtime.glb");
     verifyStaticAsset(fromRuntime);
@@ -750,5 +750,59 @@ final class GltfLoaderTest {
     Path badBufGltf = tempDir.resolve("bad_buf.gltf");
     Files.writeString(badBufGltf, json.replace("\"buffer\": 1", "\"buffer\": 2"));
     assertThrows(IOException.class, () -> GltfLoader.read(badBufGltf));
+  }
+
+  @Test
+  void rejectsMissingOrTruncatedExternalBinBuffer(@TempDir Path tempDir) throws Exception {
+    var missingGltf = tempDir.resolve("missing.gltf");
+    var json =
+        """
+        {
+          "asset": {"version": "2.0"},
+          "meshes": [{"primitives": [{"attributes": {"POSITION": 1}, "indices": 0}]}],
+          "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 6},
+            {"buffer": 0, "byteOffset": 8, "byteLength": 36}
+          ],
+          "accessors": [
+            {"bufferView": 0, "componentType": 5123, "count": 3, "type": "SCALAR"},
+            {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"}
+          ],
+          "buffers": [{"uri": "external.bin", "byteLength": 44}]
+        }
+        """;
+    Files.writeString(missingGltf, json);
+
+    assertThrows(IOException.class, () -> GltfLoader.readSource(missingGltf));
+
+    Files.write(tempDir.resolve("external.bin"), new byte[12]);
+    var truncatedSource = GltfLoader.readSource(missingGltf);
+    assertThrows(IOException.class, () -> GltfLoader.compileRuntime(truncatedSource));
+  }
+
+  @Test
+  void rejectsGltfWithNoResolvableMaterials() throws IOException {
+    var bin = buildStaticTriangleBin(false);
+    var noMaterialsJson =
+        """
+        {
+          "asset": {"version": "2.0"},
+          "meshes": [{"primitives": [{"attributes": {"POSITION": 1}, "indices": 0}]}],
+          "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 6},
+            {"buffer": 0, "byteOffset": 8, "byteLength": 36}
+          ],
+          "accessors": [
+            {"bufferView": 0, "componentType": 5123, "count": 3, "type": "SCALAR"},
+            {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"}
+          ],
+          "buffers": [{"byteLength": %d}]
+        }
+        """
+            .formatted(bin.length);
+    assertThrows(IOException.class, () -> GltfLoader.read(packGlb(noMaterialsJson, bin), "no_materials.glb"));
+
+    var emptyMaterialJson = noMaterialsJson.replace("\"meshes\":", "\"materials\": [{}],\n  \"meshes\":");
+    assertThrows(IOException.class, () -> GltfLoader.read(packGlb(emptyMaterialJson, bin), "empty_material.glb"));
   }
 }

@@ -30,7 +30,7 @@ public final class SpriteList implements AutoCloseable {
 
   private final List<FixedBounds> bounds;
   private final Sprite sprite;
-  private final String[] animation_names;
+  private final List<String> animation_names;
   private final Map<String, Integer> animation_index_by_name;
 
   private final @Nullable GltfSceneGraph gltf_scene_graph;
@@ -102,13 +102,13 @@ public final class SpriteList implements AutoCloseable {
     }
   }
 
-  private static Map<String, Integer> buildAnimationNameMap(String[] names) {
-    if (names.length == 0) {
+  private static Map<String, Integer> buildAnimationNameMap(List<String> names) {
+    if (names.isEmpty()) {
       return Map.of();
     }
-    Map<String, Integer> map = new HashMap<>(names.length);
-    for (int i = 0; i < names.length; i++) {
-      map.putIfAbsent(names[i].toLowerCase(Locale.ROOT), i);
+    var map = new HashMap<String, Integer>(names.size());
+    for (int i = 0; i < names.size(); i++) {
+      map.putIfAbsent(names.get(i).toLowerCase(Locale.ROOT), i);
     }
     return Collections.unmodifiableMap(map);
   }
@@ -122,7 +122,7 @@ public final class SpriteList implements AutoCloseable {
       boolean lighted,
       boolean culled) {
     this.bounds = List.of(bounds);
-    this.animation_names = new String[0];
+    this.animation_names = List.of();
     this.animation_index_by_name = Map.of();
     this.gltf_scene_graph = null;
     this.gltf_scratch = null;
@@ -151,7 +151,7 @@ public final class SpriteList implements AutoCloseable {
 
   private SpriteList(float[] quad_texcoords) {
     this.bounds = List.of(FixedBounds.EMPTY);
-    this.animation_names = new String[] {"default"};
+    this.animation_names = List.of("default");
     this.animation_index_by_name = buildAnimationNameMap(this.animation_names);
     this.gltf_scene_graph = null;
     this.gltf_scratch = null;
@@ -195,17 +195,17 @@ public final class SpriteList implements AutoCloseable {
       throw new UncheckedIOException(e);
     }
 
-    GltfSceneGraph sceneGraph = asset.sceneGraph();
+    var sceneGraph = asset.sceneGraph();
     this.gltf_scene_graph = sceneGraph;
     this.gltf_scratch = sceneGraph.createScratch();
-    this.animation_names = sceneGraph.clipNames();
+    this.animation_names = List.of(sceneGraph.clipNames());
     this.animation_index_by_name = buildAnimationNameMap(this.animation_names);
     this.bounds = List.of(sprite_file.getModelBounds().defaultBounds());
 
-    short[] rawIndices = asset.indices();
-    float[] rawVertices = asset.vertices();
-    float[] rawNormals = asset.normals();
-    float[] rawTexCoords = asset.texCoords();
+    var rawIndices = asset.indices();
+    var rawVertices = asset.vertices();
+    var rawNormals = asset.normals();
+    var rawTexCoords = asset.texCoords();
     int total_indices = rawIndices.length;
     int total_vertices = rawTexCoords.length / 2;
 
@@ -235,8 +235,8 @@ public final class SpriteList implements AutoCloseable {
     all_texcoords.flip();
     this.texcoords = new FloatVBO(GL15.GL_STATIC_DRAW, all_texcoords);
 
-    byte[] glbBoneIndices = asset.boneIndices();
-    float[] glbBoneWeights = asset.boneWeights();
+    var glbBoneIndices = asset.boneIndices();
+    var glbBoneWeights = asset.boneWeights();
     if (asset.isSkeletal() && glbBoneIndices != null && glbBoneWeights != null) {
       ByteBuffer all_bone_indices = BufferUtils.createByteBuffer(glbBoneIndices.length).put(glbBoneIndices);
       all_bone_indices.flip();
@@ -259,19 +259,14 @@ public final class SpriteList implements AutoCloseable {
     return sprite;
   }
 
-  public String[] getAnimationNames() {
+  public List<String> getAnimationNames() {
     return animation_names;
-  }
-
-  public int getAnimationIndex(String name) {
-    Integer found = animation_index_by_name.get(name.toLowerCase(Locale.ROOT));
-    return found != null ? found : -1;
   }
 
   /// Resolves an animation clip index by semantic `animationName` (case-insensitive), falling back to a clamped
   /// `fallbackIndex` when `animationName` is null or absent.
   public int resolveAnimationIndex(@Nullable String animationName, int fallbackIndex) {
-    if (animation_names.length == 0) {
+    if (animation_names.isEmpty()) {
       return 0;
     }
     if (animationName != null) {
@@ -280,7 +275,7 @@ public final class SpriteList implements AutoCloseable {
         return found;
       }
     }
-    return Math.clamp(fallbackIndex, 0, animation_names.length - 1);
+    return Math.clamp(fallbackIndex, 0, animation_names.size() - 1);
   }
 
   public ShortVBO getIndices() {

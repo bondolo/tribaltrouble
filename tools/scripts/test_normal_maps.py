@@ -258,8 +258,6 @@ def test_export_pbr_maps_operator() -> None:
                     )
                 bpy.data.images.remove(reloaded)
 
-        assert not os.path.exists(os.path.join(assets_dir, "geometry", "geometry.xml"))
-
         # Verify overwrite=False preserves existing file
         norm_node_1 = next(
             n for n in obj1.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE" and n.label == "Normal Map"
@@ -288,8 +286,6 @@ def test_export_pbr_maps_operator() -> None:
         assert not os.path.exists(os.path.join(sel_models, "labeled_prop_normal.png"))
         assert not os.path.exists(os.path.join(sel_models, "labeled_prop_emissive.png"))
         assert not os.path.exists(os.path.join(sel_models, "unlabeled_prop_orm.png"))
-
-        assert not os.path.exists(os.path.join(assets_dir, "geometry", "geometry.xml"))
 
     print("[PASS] ExportTTNormalMaps (_normal, _orm, _emissive) verified.")
 

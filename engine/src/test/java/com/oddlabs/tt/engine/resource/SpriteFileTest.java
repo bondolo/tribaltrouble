@@ -73,6 +73,8 @@ final class SpriteFileTest {
     assertThrows(IllegalArgumentException.class, () -> new SpriteFile("/test/sprite", bounds, 0, true, false));
     assertThrows(IllegalArgumentException.class, () -> new SpriteFile("test/sprite.binsprite", bounds, 0, true, false));
     assertThrows(IllegalArgumentException.class, () -> new SpriteFile("test/sprite.glb", bounds, 0, true, false));
+    assertThrows(IllegalArgumentException.class, () -> new SpriteFile("test/sprite.gltf", bounds, 0, true, false));
+    assertThrows(IllegalArgumentException.class, () -> new SpriteFile("../escape", bounds, 0, true, false));
     assertThrows(UncheckedIOException.class, () -> new SpriteFile("test/does_not_exist", bounds, 0, true, false));
   }
 
@@ -121,13 +123,13 @@ final class SpriteFileTest {
     Path glbPath = tempDir.resolve("rock.glb");
     Files.write(glbPath, glb.array());
 
-    GeometryBounds.ModelBounds bounds = modelBoundsWithMaxX(5.0f);
-    SpriteFile litFile = SpriteFile.forUri(glbPath.toUri(), "misc/rock_1", bounds, 0, true, false, false);
-    SpriteFile unlitFile = SpriteFile.forUri(glbPath.toUri(), "misc/rock_1", bounds, 0, false, false, false);
+    var bounds = modelBoundsWithMaxX(5.0f);
+    var litFile = SpriteFile.forUri(glbPath.toUri(), "misc/rock_1", bounds, 0, true, false, false);
+    var unlitFile = SpriteFile.forUri(glbPath.toUri(), "misc/rock_1", bounds, 0, false, false, false);
 
     assertNotEquals(litFile, unlitFile);
 
-    SpriteFile.CpuMesh cpuMesh = litFile.loadCpuMesh();
+    var cpuMesh = litFile.loadCpuMesh();
     assertArrayEquals(new short[] {0, 1, 2}, cpuMesh.indices());
     assertArrayEquals(new float[] {1.0f, 3.0f, 2.0f, 4.0f, 6.0f, 5.0f, 0.0f, 0.0f, 0.0f}, cpuMesh.vertices(), 1e-6f);
     assertArrayEquals(new float[] {0.25f, 0.25f, 0.5f, 0.5f, 1.0f, 1.0f}, cpuMesh.texcoords(), 1e-6f);

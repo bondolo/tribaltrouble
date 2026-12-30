@@ -143,7 +143,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         texture,
         teamTexture,
         bumpTexture,
-        sprite.culled,
+        sprite.isCulled(0),
         sprite.getAlphaTestValue(),
         respond,
         blend,

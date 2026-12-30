@@ -11,7 +11,7 @@ from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 import bpy
 from bpy_extras.io_utils import ImportHelper
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 from .coords import (
     DEFAULT_EMISSIVE_STRENGTH,
@@ -51,8 +51,30 @@ def _infer_variant_label(tex_name: str, index: int) -> str:
     return tex_name or f"variant_{index}"
 
 
+def _is_exportable_companion(
+    img: Optional[bpy.types.Image],
+    assets_dir: Optional[str],
+    export_format: str,
+) -> bool:
+    """Return True when a companion PBR map exists outside build/ (always True for embedded GLB)."""
+    if img is None:
+        return False
+    if export_format != "GLTF_SEPARATE" or not assets_dir:
+        return True
+    stem = os.path.splitext(clean_blender_name(img.name))[0].strip()
+    if not stem:
+        return False
+    disk_path = find_texture(assets_dir, stem, include_build=False)
+    return disk_path is not None and os.path.isfile(disk_path)
+
+
 @contextlib.contextmanager
-def _canonical_gltf_materials(materials: List[bpy.types.Material]) -> Iterator[None]:
+def _canonical_gltf_materials(
+    materials: List[bpy.types.Material],
+    *,
+    assets_dir: Optional[str] = None,
+    export_format: str = "GLB",
+) -> Iterator[None]:
     """Temporarily connect pure glTF 2.0 Principled BSDF sockets (preserving KHR_materials_emissive_strength)."""
     saved_states: List[
         Tuple[
@@ -112,7 +134,7 @@ def _canonical_gltf_materials(materials: List[bpy.types.Material]) -> Iterator[N
 
             if orm_sep is not None:
                 orm_tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.label == "ORM Map"), None)
-                if orm_tex is not None and orm_tex.image is not None:
+                if orm_tex is not None and _is_exportable_companion(orm_tex.image, assets_dir, export_format):
                     nt.links.new(orm_tex.outputs["Color"], orm_sep.inputs["Color"])
                     nt.links.new(orm_sep.outputs["Green"], shader.inputs["Roughness"])
                     nt.links.new(orm_sep.outputs["Blue"], shader.inputs["Metallic"])
@@ -121,11 +143,11 @@ def _canonical_gltf_materials(materials: List[bpy.types.Material]) -> Iterator[N
 
             if norm_map is not None:
                 norm_tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.label == "Normal Map"), None)
-                if norm_tex is not None and norm_tex.image is not None:
+                if norm_tex is not None and _is_exportable_companion(norm_tex.image, assets_dir, export_format):
                     nt.links.new(norm_tex.outputs["Color"], norm_map.inputs["Color"])
                     nt.links.new(norm_map.outputs["Normal"], shader.inputs["Normal"])
 
-            if emis_tex is not None and emis_tex.image is not None:
+            if emis_tex is not None and _is_exportable_companion(emis_tex.image, assets_dir, export_format):
                 nt.links.new(emis_tex.outputs["Color"], shader.inputs["Emission Color"])
                 # Keep Emission Strength (e.g. 2.0) so io_scene_gltf2 emits KHR_materials_emissive_strength.
                 shader.inputs["Emission Strength"].default_value = (
@@ -143,54 +165,6 @@ def _canonical_gltf_materials(materials: List[bpy.types.Material]) -> Iterator[N
                 shader.inputs["Roughness"].default_value = prev_rough
                 shader.inputs["Metallic"].default_value = prev_metal
                 shader.inputs["Emission Strength"].default_value = prev_emis_strength
-
-
-@contextlib.contextmanager
-def _temporary_loop_closing_keyframes(actions: List[Tuple[bpy.types.Action, str]]) -> Iterator[None]:
-    """Append frame N (frame 0 on LOOP, frame N-1 hold on PLAIN) so glTF clip duration N/fps aligns with k/N ratios."""
-    modified: List[Tuple[bpy.types.FCurve, int]] = []
-    try:
-        for act, loop_type in actions:
-            is_loop = loop_type.upper() == "LOOP"
-            num_frames = int(act.get("tt_frame_count", 0))
-            if num_frames <= 1:
-                continue
-            src_idx = 0 if is_loop else (num_frames - 1)
-            quat_group: Dict[str, List[bpy.types.FCurve]] = {}
-            for fc in act.fcurves:
-                if len(fc.keyframe_points) != num_frames:
-                    continue
-                if fc.data_path.endswith(".rotation_quaternion"):
-                    quat_group.setdefault(fc.data_path, []).append(fc)
-                else:
-                    end_val = float(fc.keyframe_points[src_idx].co[1])
-                    kp = fc.keyframe_points.insert(float(num_frames), end_val, options={"FAST"})
-                    kp.interpolation = "LINEAR"
-                    fc.update()
-                    modified.append((fc, num_frames))
-
-            for _, q_fcs in quat_group.items():
-                if len(q_fcs) != 4:
-                    continue
-                q_fcs_sorted = sorted(q_fcs, key=lambda c: c.array_index)
-                q_end = [float(c.keyframe_points[src_idx].co[1]) for c in q_fcs_sorted]
-                q_last = [float(c.keyframe_points[num_frames - 1].co[1]) for c in q_fcs_sorted]
-                dot = sum(a * b for a, b in zip(q_end, q_last))
-                if dot < 0.0:
-                    q_end = [-v for v in q_end]
-                for c, val in zip(q_fcs_sorted, q_end):
-                    kp = c.keyframe_points.insert(float(num_frames), val, options={"FAST"})
-                    kp.interpolation = "LINEAR"
-                    c.update()
-                    modified.append((c, num_frames))
-        yield
-    finally:
-        for fc, target_frame in reversed(modified):
-            for idx in range(len(fc.keyframe_points) - 1, -1, -1):
-                if abs(fc.keyframe_points[idx].co[0] - float(target_frame)) < 1e-4:
-                    fc.keyframe_points.remove(fc.keyframe_points[idx], fast=True)
-                    break
-            fc.update()
 
 
 def _finalize_exported_gltf(
@@ -468,12 +442,10 @@ def export_sprite_glb(
 
     anim_records: List[Dict[str, Any]] = []
     animation_meta: Dict[str, Dict[str, Any]] = {}
-    actions_for_loop_pad: List[Tuple[bpy.types.Action, str]] = []
 
     if arm_obj is not None:
         anim_records = _resolve_sprite_animations(coll, arm_obj, group_name, sprite_name)
         for rec in anim_records:
-            act = rec["action"]
             a_name = rec["name"]
             l_type = rec["type"].upper()
             wpc = float(rec["wpc"])
@@ -481,7 +453,6 @@ def export_sprite_glb(
                 "loop": l_type == "LOOP",
                 "worldUnitsPerCycle": wpc,
             }
-            actions_for_loop_pad.append((act, l_type))
 
     _ensure_gltf_variants_registered()
     scene = bpy.context.scene
@@ -555,7 +526,7 @@ def export_sprite_glb(
         fd, tmp_glb_path = tempfile.mkstemp(suffix=".glb", prefix="__tt_gltf_")
         os.close(fd)
         try:
-            with _canonical_gltf_materials(materials), _temporary_loop_closing_keyframes(actions_for_loop_pad):
+            with _canonical_gltf_materials(materials, assets_dir=assets_dir, export_format=norm_fmt):
                 if arm_obj is not None and arm_obj.animation_data is not None:
                     for track in arm_obj.animation_data.nla_tracks:
                         for strip in track.strips:

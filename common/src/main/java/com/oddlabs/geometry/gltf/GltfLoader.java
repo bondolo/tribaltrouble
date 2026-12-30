@@ -20,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -46,7 +45,6 @@ public final class GltfLoader {
   private static final int TRIANGLES_MODE = 4;
   private static final int MAX_VERTICES_USHORT = 65535;
   private static final int MAX_BONES = 255;
-  private static final int BONES_PER_VERTEX = 4;
   private static final float DEFAULT_ALPHA_CUTOFF = 0.5f;
   private static final String DATA_URI_BASE64_MARKER = ";base64,";
 
@@ -106,7 +104,7 @@ public final class GltfLoader {
   /// Reads and validates a `.gltf` (with external `.bin` or `data:` buffers) or `.glb` file from `path`.
   public static GltfAsset read(Path path) throws IOException {
     byte[] rawBytes = Files.readAllBytes(path);
-    ParsedContainer container = parseContainer(rawBytes, path.getParent(), null, null, path.toString());
+    var container = parseContainer(rawBytes, path.getParent(), null, null, path.toString());
     return decodeDocument(container.document(), container.buffers(), path.toString());
   }
 
@@ -117,38 +115,38 @@ public final class GltfLoader {
 
   /// Reads and validates an in-memory `.glb` or self-contained (`data:`-URI) `.gltf` byte buffer.
   public static GltfAsset read(byte[] rawBytes, String sourceName) throws IOException {
-    ParsedContainer container = parseContainer(rawBytes, null, null, null, sourceName);
+    var container = parseContainer(rawBytes, null, null, null, sourceName);
     return decodeDocument(container.document(), container.buffers(), sourceName);
   }
 
   /// Pre-reads a `.gltf` (including external `.bin` buffers) or `.glb` source once so callers can hash and compile it
   /// without duplicate disk reads or JSON parsing.
   public static GltfSource readSource(Path sourcePath) throws IOException {
-    byte[] rawBytes = Files.readAllBytes(sourcePath);
+    var rawBytes = Files.readAllBytes(sourcePath);
     if (isGlbMagic(rawBytes)) {
       return new GltfSource(sourcePath, rawBytes, null, List.of(), Map.of());
     }
-    GltfJson.Document doc = deserializeJson(rawBytes, sourcePath.toString());
-    List<GltfJson.BufferDef> buffers = doc.buffers();
-    Path baseDir = sourcePath.getParent();
+    var doc = deserializeJson(rawBytes, sourcePath.toString());
+    var buffers = doc.buffers();
+    var baseDir = sourcePath.getParent();
     if (buffers == null || buffers.isEmpty() || baseDir == null) {
       return new GltfSource(sourcePath, rawBytes, doc, List.of(), Map.of());
     }
-    List<ExternalBuffer> externalBuffers = new ArrayList<>(buffers.size());
-    Map<Path, byte[]> bytesByPath = new LinkedHashMap<>();
-    for (GltfJson.BufferDef buf : buffers) {
-      String uri = buf.uri();
+    var externalBuffers = new ArrayList<ExternalBuffer>(buffers.size());
+    var bytesByPath = new LinkedHashMap<Path, byte[]>();
+    for (var buf : buffers) {
+      var uri = buf.uri();
       if (uri == null || uri.isBlank() || uri.startsWith("data:")) {
         continue;
       }
-      Path resolvedBin = baseDir.resolve(uri).normalize();
+      var resolvedBin = baseDir.resolve(uri).normalize();
       if (bytesByPath.containsKey(resolvedBin)) {
         continue;
       }
       if (!Files.isRegularFile(resolvedBin)) {
         throw new IOException("External glTF binary buffer not found: " + resolvedBin + " (from " + sourcePath + ")");
       }
-      byte[] bytes = Files.readAllBytes(resolvedBin);
+      var bytes = Files.readAllBytes(resolvedBin);
       bytesByPath.put(resolvedBin, bytes);
       externalBuffers.add(new ExternalBuffer(resolvedBin, bytes));
     }
@@ -156,57 +154,20 @@ public final class GltfLoader {
         sourcePath, rawBytes, doc, List.copyOf(externalBuffers), Collections.unmodifiableMap(bytesByPath));
   }
 
-  /// Resolves any external `.bin` buffer files referenced by a `.gltf` file (returns empty for `.glb` or `data:` URIs).
-  public static List<Path> resolveExternalBuffers(Path sourcePath) throws IOException {
-    byte[] rawBytes = Files.readAllBytes(sourcePath);
-    if (isGlbMagic(rawBytes)) {
-      return List.of();
-    }
-    GltfJson.Document doc = deserializeJson(rawBytes, sourcePath.toString());
-    List<GltfJson.BufferDef> buffers = doc.buffers();
-    if (buffers == null || buffers.isEmpty()) {
-      return List.of();
-    }
-    Path baseDir = sourcePath.getParent();
-    if (baseDir == null) {
-      return List.of();
-    }
-    List<Path> resolved = new ArrayList<>(buffers.size());
-    for (GltfJson.BufferDef buf : buffers) {
-      String uri = buf.uri();
-      if (uri != null && !uri.isBlank() && !uri.startsWith("data:")) {
-        resolved.add(baseDir.resolve(uri).normalize());
-      }
-    }
-    return List.copyOf(resolved);
-  }
-
   /// Single-pass decode and runtime `.glb` compaction for build bakers from a pre-read {@link GltfSource}.
   public static CompiledGltf compileRuntime(GltfSource source) throws IOException {
-    String sourceName = source.sourcePath().toString();
-    ParsedContainer container =
+    var sourceName = source.sourcePath().toString();
+    var container =
         parseContainer(
             source.rawBytes(),
             source.sourcePath().getParent(),
             source.parsedJsonDoc,
             source.externalBytesByPath,
             sourceName);
-    GltfJson.Document doc = container.document();
-    ByteBuffer[] buffers = container.buffers();
-    GltfAsset asset = decodeDocument(doc, buffers, sourceName);
+    var doc = container.document();
+    var buffers = container.buffers();
+    var asset = decodeDocument(doc, buffers, sourceName);
     return new CompiledGltf(asset, packRuntimeGlbBytes(doc, buffers, sourceName));
-  }
-
-  /// Single-pass decode and runtime `.glb` compaction for build bakers, avoiding duplicate file parsing and validation.
-  public static CompiledGltf compileRuntime(Path sourcePath) throws IOException {
-    return compileRuntime(readSource(sourcePath));
-  }
-
-  /// Compacts a `.gltf` (+ external `.bin`) or self-contained embedded-PNG `.glb` into a lean runtime `.glb` byte array
-  /// containing only geometry, skinning, and animation buffer views (stripping embedded PNG bytes, since the OpenGL
-  /// runtime loads pre-compressed `.dds` textures via `TextureFile`).
-  public static byte[] toRuntimeGlbBytes(Path sourcePath) throws IOException {
-    return compileRuntime(sourcePath).runtimeGlbBytes();
   }
 
   private static boolean isGlbMagic(byte[] rawBytes) {
@@ -227,13 +188,13 @@ public final class GltfLoader {
   private static byte[] packRuntimeGlbBytes(GltfJson.Document doc, ByteBuffer[] buffers, String sourceName)
       throws IOException {
 
-    Set<Integer> keepBufferViews = new HashSet<>();
+    var keepBufferViews = new HashSet<Integer>();
     if (doc.accessors() != null) {
-      for (GltfJson.Accessor acc : doc.accessors()) {
+      for (var acc : doc.accessors()) {
         if (acc.bufferView() != null) {
           keepBufferViews.add(acc.bufferView());
         }
-        GltfJson.SparseAccessor sparse = acc.sparse();
+        var sparse = acc.sparse();
         if (sparse != null) {
           if (sparse.indices() != null) {
             keepBufferViews.add(sparse.indices().bufferView());
@@ -245,11 +206,11 @@ public final class GltfLoader {
       }
     }
 
-    List<GltfJson.BufferView> oldViews = doc.bufferViews() != null ? doc.bufferViews() : List.of();
-    int[] viewRemap = new int[oldViews.size()];
+    var oldViews = doc.bufferViews() != null ? doc.bufferViews() : List.<GltfJson.BufferView>of();
+    var viewRemap = new int[oldViews.size()];
     Arrays.fill(viewRemap, -1);
-    List<GltfJson.BufferView> newViews = new ArrayList<>(keepBufferViews.size());
-    ByteArrayOutputStream newBinOut = new ByteArrayOutputStream();
+    var newViews = new ArrayList<GltfJson.BufferView>(keepBufferViews.size());
+    var newBinOut = new ByteArrayOutputStream();
 
     for (int oldIdx = 0; oldIdx < oldViews.size(); oldIdx++) {
       if (!keepBufferViews.contains(oldIdx)) {
@@ -395,8 +356,8 @@ public final class GltfLoader {
           "Invalid GLB declared byte length " + declaredLength + " (actual " + rawBytes.length + ") in " + sourceName);
     }
 
-    byte @Nullable [] jsonChunk = null;
-    ByteBuffer binChunk = ByteBuffer.allocate(0).order(ByteOrder.LITTLE_ENDIAN);
+    byte[] jsonChunk = null;
+    var binChunk = ByteBuffer.allocate(0).order(ByteOrder.LITTLE_ENDIAN);
     int offset = GLB_HEADER_BYTES;
     while (offset < declaredLength) {
       if (offset + CHUNK_HEADER_BYTES > declaredLength) {
@@ -492,8 +453,8 @@ public final class GltfLoader {
       if (baseDir == null) {
         throw new IOException("Cannot resolve external .bin URI '" + uri + "' without base directory in " + sourceName);
       }
-      Path resolvedBin = baseDir.resolve(uri).normalize();
-      byte @Nullable [] cached = preloadedFiles != null ? preloadedFiles.get(resolvedBin) : null;
+      var resolvedBin = baseDir.resolve(uri).normalize();
+      var cached = preloadedFiles != null ? preloadedFiles.get(resolvedBin) : null;
       if (cached != null) {
         binBytes = cached;
       } else {
@@ -543,15 +504,15 @@ public final class GltfLoader {
     GltfSceneGraph.Node[] nodesTt = buildZUpNodes(nodeDefs, parentOf);
 
     // Build temporary graph without clips/joints to read exact rest world transforms.
-    GltfSceneGraph restGraph =
+    var restGraph =
         new GltfSceneGraph(
             nodesTt, topologicalOrder, new int[0], new Matrix4fc[0], new GltfSceneGraph.AnimationClip[0]);
 
     int meshIndex = 0;
     int skinIndex = -1;
-    Matrix4f meshWorldTt = new Matrix4f();
+    var meshWorldTt = new Matrix4f();
     for (int i = 0; i < nodeDefs.size(); i++) {
-      GltfJson.NodeDef node = nodeDefs.get(i);
+      var node = nodeDefs.get(i);
       if (node.mesh() != null) {
         meshIndex = node.mesh();
         meshWorldTt.set(restGraph.restWorldMatrix(i));
@@ -565,14 +526,14 @@ public final class GltfLoader {
       throw new IOException("Node mesh index " + meshIndex + " out of range in " + sourceName);
     }
 
-    GltfJson.MeshDef meshDef = meshes.get(meshIndex);
+    var meshDef = meshes.get(meshIndex);
     if (meshDef.primitives().isEmpty()) {
       throw new IOException("Mesh '" + meshDef.name() + "' has no primitives in " + sourceName);
     }
 
     boolean isSkinned = skinIndex >= 0;
-    List<GltfJson.SkinDef> skins = doc.skins() != null ? doc.skins() : List.of();
-    GltfJson.@Nullable SkinDef skinDef = null;
+    var skins = doc.skins() != null ? doc.skins() : List.<GltfJson.SkinDef>of();
+    GltfJson.SkinDef skinDef = null;
     if (isSkinned) {
       if (skinIndex >= skins.size()) {
         throw new IOException("Node skin index " + skinIndex + " out of range in " + sourceName);
@@ -588,13 +549,13 @@ public final class GltfLoader {
 
     // Per glTF 2.0 §3.7.3.2, skinned mesh vertices live in bind space (ignoring the mesh node's own world transform),
     // whereas static mesh vertices include the mesh node's world transform.
-    Matrix4f geomToTt = isSkinned ? new Matrix4f(GLTF_TO_TT) : new Matrix4f(meshWorldTt).mul(GLTF_TO_TT);
-    Matrix3f normalToTt = new Matrix3f();
+    var geomToTt = isSkinned ? new Matrix4f(GLTF_TO_TT) : new Matrix4f(meshWorldTt).mul(GLTF_TO_TT);
+    var normalToTt = new Matrix3f();
     geomToTt.normal(normalToTt);
-    Matrix3f tangentToTt = new Matrix3f(geomToTt);
+    var tangentToTt = new Matrix3f(geomToTt);
     float handednessFlip = geomToTt.determinant() < 0.0f ? -1.0f : 1.0f;
 
-    DecodedGeometry geometry =
+    var geometry =
         decodePrimitives(
             doc,
             buffers,
@@ -606,9 +567,11 @@ public final class GltfLoader {
             handednessFlip,
             sourceName);
 
-    GltfMaterialSpec[] materials = resolveMaterials(doc, meshDef.primitives().getFirst());
-    GltfSceneGraph sceneGraph =
-        buildSceneGraph(doc, buffers, nodesTt, topologicalOrder, restGraph, skinDef, sourceName);
+    var materials = resolveMaterials(doc, meshDef.primitives().getFirst());
+    if (materials.length == 0) {
+      throw new IOException("glTF contains no resolvable materials in " + sourceName);
+    }
+    var sceneGraph = buildSceneGraph(doc, buffers, nodesTt, topologicalOrder, restGraph, skinDef, sourceName);
 
     return new GltfAsset(
         geometry.indices(),
@@ -874,8 +837,8 @@ public final class GltfLoader {
     float[] allNormals = new float[totalVerts * 3];
     float[] allTangents = new float[totalVerts * 4];
     float[] allTexCoords = new float[totalVerts * 2];
-    byte[] allBoneIndices = isSkinned ? new byte[totalVerts * BONES_PER_VERTEX] : null;
-    float[] allBoneWeights = isSkinned ? new float[totalVerts * BONES_PER_VERTEX] : null;
+    byte[] allBoneIndices = isSkinned ? new byte[totalVerts * GltfAsset.BONES_PER_VERTEX] : null;
+    float[] allBoneWeights = isSkinned ? new float[totalVerts * GltfAsset.BONES_PER_VERTEX] : null;
     boolean allHaveTangents = true;
 
     Vector3f vecScratch = new Vector3f();
@@ -960,17 +923,20 @@ public final class GltfLoader {
         Integer jointsAccIdx = prim.attributes().get("JOINTS_0");
         Integer weightsAccIdx = prim.attributes().get("WEIGHTS_0");
         if (jointsAccIdx != null && weightsAccIdx != null) {
-          int[] rawJoints = readUnsignedIntAccessor(doc, buffers, jointsAccIdx, BONES_PER_VERTEX, "VEC4", sourceName);
+          int[] rawJoints =
+              readUnsignedIntAccessor(doc, buffers, jointsAccIdx, GltfAsset.BONES_PER_VERTEX, "VEC4", sourceName);
           float[] rawWeights =
-              readNormalizedOrFloatAccessor(doc, buffers, weightsAccIdx, BONES_PER_VERTEX, "VEC4", sourceName);
-          if (rawJoints.length != vCount * BONES_PER_VERTEX || rawWeights.length != vCount * BONES_PER_VERTEX) {
+              readNormalizedOrFloatAccessor(
+                  doc, buffers, weightsAccIdx, GltfAsset.BONES_PER_VERTEX, "VEC4", sourceName);
+          if (rawJoints.length != vCount * GltfAsset.BONES_PER_VERTEX
+              || rawWeights.length != vCount * GltfAsset.BONES_PER_VERTEX) {
             throw new IOException("JOINTS_0 / WEIGHTS_0 count mismatch in " + sourceName);
           }
           for (int v = 0; v < vCount; v++) {
-            int srcBase = v * BONES_PER_VERTEX;
-            int dstBase = (vertBase + v) * BONES_PER_VERTEX;
+            int srcBase = v * GltfAsset.BONES_PER_VERTEX;
+            int dstBase = (vertBase + v) * GltfAsset.BONES_PER_VERTEX;
             float sum = 0.0f;
-            for (int i = 0; i < BONES_PER_VERTEX; i++) {
+            for (int i = 0; i < GltfAsset.BONES_PER_VERTEX; i++) {
               int jIdx = rawJoints[srcBase + i];
               if (jIdx < 0 || jIdx > MAX_BONES) {
                 throw new IOException("Joint index " + jIdx + " exceeds 8-bit bone limit in " + sourceName);
@@ -982,7 +948,7 @@ public final class GltfLoader {
             }
             if (sum > 0.0f) {
               float invSum = 1.0f / sum;
-              for (int i = 0; i < BONES_PER_VERTEX; i++) {
+              for (int i = 0; i < GltfAsset.BONES_PER_VERTEX; i++) {
                 allBoneWeights[dstBase + i] *= invSum;
               }
             } else {
@@ -992,7 +958,7 @@ public final class GltfLoader {
           }
         } else {
           for (int v = 0; v < vCount; v++) {
-            allBoneWeights[(vertBase + v) * BONES_PER_VERTEX] = 1.0f;
+            allBoneWeights[(vertBase + v) * GltfAsset.BONES_PER_VERTEX] = 1.0f;
           }
         }
       }
@@ -1071,8 +1037,8 @@ public final class GltfLoader {
   }
 
   private static @Nullable GltfMaterialSpec decodeMaterialSpec(GltfJson.Document doc, GltfJson.MaterialDef mat) {
-    GltfJson.OddlabsMaterialExtras oddlabs = mat.extras() != null ? mat.extras().oddlabs() : null;
-    @Nullable String teamMask =
+    var oddlabs = mat.extras() != null ? mat.extras().oddlabs() : null;
+    var teamMask =
         (oddlabs != null && oddlabs.teamMask() != null && !oddlabs.teamMask().isBlank())
             ? oddlabs.teamMask().trim()
             : null;
@@ -1090,15 +1056,14 @@ public final class GltfLoader {
       return null;
     }
 
-    @Nullable String normalStem =
-        mat.normalTexture() != null ? resolveTextureImageStem(doc, mat.normalTexture().index()) : null;
-    @Nullable String ormStem = null;
+    var normalStem = mat.normalTexture() != null ? resolveTextureImageStem(doc, mat.normalTexture().index()) : null;
+    String ormStem = null;
     if (mat.pbrMetallicRoughness() != null && mat.pbrMetallicRoughness().metallicRoughnessTexture() != null) {
       ormStem = resolveTextureImageStem(doc, mat.pbrMetallicRoughness().metallicRoughnessTexture().index());
     } else if (mat.occlusionTexture() != null) {
       ormStem = resolveTextureImageStem(doc, mat.occlusionTexture().index());
     }
-    @Nullable String emissiveStem =
+    var emissiveStem =
         mat.emissiveTexture() != null ? resolveTextureImageStem(doc, mat.emissiveTexture().index()) : null;
 
     String rawAlphaMode = mat.alphaMode() != null ? mat.alphaMode().trim().toUpperCase(Locale.ROOT) : "OPAQUE";

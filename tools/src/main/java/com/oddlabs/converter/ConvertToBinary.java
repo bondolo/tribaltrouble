@@ -18,7 +18,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -29,7 +28,6 @@ public final class ConvertToBinary {
   private static final String GLTF_SUFFIX = ".gltf";
   private static final String STAMP_TOOL_PREFIX = "tool=";
   private static final String STAMP_GLTF_KIND = "gltf";
-  private static final Pattern LOGICAL_ID_PATTERN = Pattern.compile("^[a-z0-9_]+(/[a-z0-9_]+)+$");
 
   /// Summary counts of compiled, cache-reused, and pruned runtime `.glb` outputs from an incremental run.
   public record Stats(int compiledGltf, int cachedGltf, int deletedOutputs) {}
@@ -100,16 +98,16 @@ public final class ConvertToBinary {
       throw new IOException("Models directory does not exist: " + modelsDir);
     }
     Files.createDirectories(buildDir);
-    String effectiveTool = toolFingerprint != null ? toolFingerprint : "";
-    GeometryStamp previous =
+    var effectiveTool = toolFingerprint != null ? toolFingerprint : "";
+    var previous =
         (stampFile != null && !effectiveTool.isEmpty())
             ? readGeometryStamp(stampFile)
             : new GeometryStamp("", Map.of());
     boolean sameTool = !effectiveTool.isEmpty() && effectiveTool.equals(previous.toolFingerprint());
 
-    Map<String, GeometryBoundsManifest.ModelBoundsEntry> manifestModels = new TreeMap<>();
-    Map<String, CachedSprite> nextGltfStamp = new TreeMap<>();
-    Set<Path> expectedOutputs = new HashSet<>();
+    var manifestModels = new TreeMap<String, GeometryBoundsManifest.ModelBoundsEntry>();
+    var nextGltfStamp = new TreeMap<String, CachedSprite>();
+    var expectedOutputs = new HashSet<Path>();
 
     List<Path> sourceFiles;
     try (Stream<Path> walk = Files.walk(modelsDir)) {
@@ -122,14 +120,14 @@ public final class ConvertToBinary {
 
     int compiledGltf = 0;
     int cachedGltf = 0;
-    Path normalizedBuild = buildDir.toAbsolutePath().normalize();
-    Set<String> seenIds = new HashSet<>();
-    Map<String, CachedSprite> prevEntries = sameTool ? previous.gltfSprites() : Map.of();
+    var normalizedBuild = buildDir.toAbsolutePath().normalize();
+    var seenIds = new HashSet<String>();
+    var prevEntries = sameTool ? previous.gltfSprites() : Map.<String, CachedSprite>of();
 
-    for (Path sourceFile : sourceFiles) {
-      String relPath = toUnixPath(modelsDir.relativize(sourceFile));
-      String logicalId = stripGltfSuffix(relPath);
-      if (!LOGICAL_ID_PATTERN.matcher(logicalId).matches()) {
+    for (var sourceFile : sourceFiles) {
+      var relPath = toUnixPath(modelsDir.relativize(sourceFile));
+      var logicalId = stripGltfSuffix(relPath);
+      if (!GeometryBoundsManifest.isValidLogicalId(logicalId)) {
         throw new IllegalArgumentException(
             "Invalid glTF logical model ID '" + logicalId + "' derived from " + sourceFile);
       }
@@ -138,20 +136,20 @@ public final class ConvertToBinary {
             "Ambiguous duplicate glTF sources (.gltf and .glb) for logical ID '" + logicalId + "'");
       }
 
-      Path targetGlb = normalizedBuild.resolve(logicalId + GLB_SUFFIX).normalize();
+      var targetGlb = normalizedBuild.resolve(logicalId + GLB_SUFFIX).normalize();
       expectedOutputs.add(targetGlb);
 
-      GltfLoader.GltfSource source = GltfLoader.readSource(sourceFile);
-      String inputHash = computeGltfInputHash(logicalId, source);
-      CachedSprite cached = prevEntries.get(logicalId);
+      var source = GltfLoader.readSource(sourceFile);
+      var inputHash = computeGltfInputHash(logicalId, source);
+      var cached = prevEntries.get(logicalId);
       GeometryBoundsManifest.ModelBoundsEntry glbBounds;
       if (cached != null && inputHash.equals(cached.sha256()) && Files.isRegularFile(targetGlb)) {
         glbBounds = cached.bounds();
         cachedGltf++;
       } else {
-        GltfLoader.CompiledGltf compiled = GltfLoader.compileRuntime(source);
+        var compiled = GltfLoader.compileRuntime(source);
         glbBounds = compiled.asset().computeModelBoundsEntry();
-        Path targetParent = targetGlb.getParent();
+        var targetParent = targetGlb.getParent();
         if (targetParent != null) {
           Files.createDirectories(targetParent);
         }

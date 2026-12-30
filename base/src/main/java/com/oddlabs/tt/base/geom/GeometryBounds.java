@@ -32,6 +32,11 @@ public final class GeometryBounds {
     this.models = Collections.unmodifiableMap(new TreeMap<>(models));
   }
 
+  /// Returns whether `logicalId` matches the canonical lowercase `<group>/<name>[/...]` model ID format.
+  public static boolean isValidLogicalId(String logicalId) {
+    return GeometryBoundsManifest.isValidLogicalId(logicalId);
+  }
+
   /// Loads a fresh bounds registry from the bundled classpath resource at `/data/geometry-bounds.json`.
   public static GeometryBounds load() throws IOException {
     return loadFromResource(GeometryBoundsManifest.RESOURCE_PATH);

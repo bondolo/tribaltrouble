@@ -6,13 +6,6 @@ import struct
 
 LOGICAL_ID_RE = re.compile(r'^[a-z0-9_]+(/[a-z0-9_]+)+$')
 
-BUILD_GENERATED_MODEL_MAPS = frozenset({
-    "trees_normal.png",
-    "trees_orm.png",
-    "viking_trees_normal.png",
-    "viking_trees_orm.png",
-})
-
 
 def _validate_extras_namespace(owner_label, extras, errors, *, allow_oddlabs=True):
     if not extras:
@@ -146,7 +139,7 @@ def validate_gltf_file(filepath, models_root):
                 if '/build/' in norm_uri or norm_uri.startswith('build/'):
                     errors.append(f"images[{idx}] URI leaks build directory path: '{uri}'")
                 resolved_img = os.path.normpath(os.path.join(asset_dir, uri))
-                if not os.path.isfile(resolved_img) and os.path.basename(resolved_img) not in BUILD_GENERATED_MODEL_MAPS:
+                if not os.path.isfile(resolved_img):
                     errors.append(f"images[{idx}] external URI not found on disk: '{uri}'")
         else:
             errors.append(f"images[{idx}] missing both bufferView and uri")

@@ -1,10 +1,11 @@
 package com.oddlabs.tt.engine.render;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.geometry.gltf.GltfMaterialSpec;
 import com.oddlabs.tt.base.geom.FixedBounds;
 import com.oddlabs.tt.base.geom.GeometryBounds;
 import com.oddlabs.tt.base.resource.NativeResource;
@@ -14,6 +15,7 @@ import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.render.state.SceneLighting;
 import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.resource.SpriteFile;
+import com.oddlabs.tt.engine.resource.TextureFile;
 import com.oddlabs.util.Color;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -21,6 +23,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assumptions;
@@ -233,8 +236,8 @@ final class GltfSpriteLoadingGlTest {
                 InstancedSpriteRenderer renderer = new InstancedSpriteRenderer();
                 FBO fbo = FBO.createSceneFBO(64, 64)) {
               assertFalse(staticList.isSkeletal());
-              assertEquals(0, staticList.getAnimationNames().length);
-              assertFalse(staticList.getSprite().culled);
+              assertTrue(staticList.getAnimationNames().isEmpty());
+              assertFalse(staticList.getSprite().isCulled(0));
               assertEquals(0.0f, staticList.getSprite().getAlphaTestValue(), 1e-6f);
               assertTrue(staticList.hasSocket("socket_chimney"));
               Matrix4f staticSock = new Matrix4f();
@@ -244,12 +247,12 @@ final class GltfSpriteLoadingGlTest {
               assertEquals(4.0f, staticSock.m32(), 1e-5f);
 
               assertTrue(skelList.isSkeletal());
-              assertArrayEquals(new String[] {"attack", "idle"}, skelList.getAnimationNames());
+              assertEquals(List.of("attack", "idle"), skelList.getAnimationNames());
               assertEquals(1, skelList.resolveAnimationIndex("idle", 0));
               assertEquals(0, skelList.resolveAnimationIndex("attack", 4));
-              assertTrue(skelList.getSprite().culled);
-              assertTrue(skelList.getSprite().alpha);
-              assertEquals(0.1f, skelList.getSprite().getAlphaTestValue(), 1e-6f);
+              assertTrue(skelList.getSprite().isCulled(0));
+              assertFalse(skelList.getSprite().isAlphaBlended(0));
+              assertEquals(0.1f, skelList.getSprite().getAlphaTestValue(0), 1e-6f);
 
               int idleIdx = skelList.resolveAnimationIndex("idle", 0);
               Matrix4f propEnd = new Matrix4f();
@@ -534,5 +537,20 @@ final class GltfSpriteLoadingGlTest {
             return null;
           });
     }
+  }
+
+  @Test
+  void spriteColorFormatIsPerVariantAndEmptyMaterialsRejected() {
+    var opaque =
+        new GltfMaterialSpec("a", null, null, null, null, GltfMaterialSpec.AlphaMode.OPAQUE, 0.5f, false, 1.0f);
+    var mask = new GltfMaterialSpec("b", null, null, null, null, GltfMaterialSpec.AlphaMode.MASK, 0.5f, false, 1.0f);
+    var blend = new GltfMaterialSpec("c", null, null, null, null, GltfMaterialSpec.AlphaMode.BLEND, 0.5f, false, 1.0f);
+
+    assertEquals(TextureFile.Format.RGB, Sprite.colorFormatFor(opaque));
+    assertEquals(TextureFile.Format.RGBA, Sprite.colorFormatFor(mask));
+    assertEquals(TextureFile.Format.RGBA, Sprite.colorFormatFor(blend));
+
+    assertThrows(
+        IllegalArgumentException.class, () -> new Sprite(new GltfMaterialSpec[0], 3, 1, true, false, false, 0));
   }
 }

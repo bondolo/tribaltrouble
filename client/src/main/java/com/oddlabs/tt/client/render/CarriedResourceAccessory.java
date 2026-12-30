@@ -5,7 +5,6 @@ import static com.oddlabs.tt.simulation.model.Ability.BUILD;
 import com.oddlabs.tt.engine.render.CameraState;
 import com.oddlabs.tt.engine.render.ModelState;
 import com.oddlabs.tt.engine.render.SpriteKey;
-import com.oddlabs.tt.engine.render.SpriteList;
 import com.oddlabs.tt.engine.render.StaticAccessory;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.SupplyType;
@@ -57,7 +56,7 @@ final class CarriedResourceAccessory implements StaticAccessory {
 
   @Override
   public void getRelativeTransform(Matrix4f dest, ModelState<?> parentState) {
-    SpriteList spriteList = parentState.getSpriteList();
+    var spriteList = parentState.getSpriteList();
     if (spriteList == null) {
       return;
     }
