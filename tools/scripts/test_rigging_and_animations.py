@@ -32,10 +32,10 @@ def _expected_rigs() -> dict[str, tuple[list[str], set[str]]]:
     return {
         "vikings/warrior": (["idle", "run", "attack", "die"], {"socket_weapon_carry", "socket_weapon_hand"}),
         "vikings/chieftain": (["idle", "run", "attack", "die", "magic", "thor"], set()),
-        "vikings/peon": (["idle", "run", "attack", "die"], set()),
+        "vikings/peon": (["idle", "run", "attack", "die"], {"socket_carry_resource"}),
         "natives/chieftain": (["idle", "run", "attack", "die", "magic"], set()),
         "natives/warrior": (["idle", "run", "attack", "die"], {"socket_weapon_carry"}),
-        "natives/peon": (["idle", "run", "attack", "die"], set()),
+        "natives/peon": (["idle", "run", "attack", "die"], {"socket_carry_resource"}),
         "misc/chicken": (["idle", "peck", "die", "run", "fly"], set()),
     }
 
@@ -76,6 +76,25 @@ def test_rigged_gltf_assets() -> None:
         print(f"[PASS] '{rel_id}': root='{root_bones[0]}', clips={len(clip_names)}, sockets={sorted(socket_names)}")
 
 
+def test_static_carried_resources() -> None:
+    models_root = os.path.join(os.getcwd(), "assets", "models")
+    for tribe in ("vikings", "natives"):
+        for kind, expected_variants in (("rock", 2), ("wood", 1), ("rubber", 1)):
+            rel_id = f"{tribe}/{kind}_resource"
+            path = os.path.join(models_root, tribe, f"{kind}_resource.gltf")
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            bpy.ops.import_scene.tt_glb(filepath=path)
+            arm_objs = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+            assert len(arm_objs) == 0, f"Expected static mesh (0 armatures) for '{rel_id}', got {len(arm_objs)}"
+            assert len(bpy.data.actions) == 0, f"Expected 0 actions for '{rel_id}', got {len(bpy.data.actions)}"
+            mesh_obj = next(o for o in bpy.data.objects if o.type == "MESH")
+            assert len(mesh_obj.data.materials) == expected_variants, (
+                f"Expected {expected_variants} variants for '{rel_id}', got {len(mesh_obj.data.materials)}"
+            )
+            print(f"[PASS] Static carried resource '{rel_id}' verified (variants={expected_variants}).")
+
+
 if __name__ == "__main__":
     test_rigged_gltf_assets()
+    test_static_carried_resources()
     print("\n[SUCCESS] All glTF rigging and animation tests passed.")

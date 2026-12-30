@@ -2,8 +2,11 @@ package com.oddlabs.tt.client.render;
 
 import static com.oddlabs.tt.simulation.model.Ability.BUILD;
 
-import com.oddlabs.tt.engine.render.*;
 import com.oddlabs.tt.engine.render.CameraState;
+import com.oddlabs.tt.engine.render.ModelState;
+import com.oddlabs.tt.engine.render.SpriteKey;
+import com.oddlabs.tt.engine.render.SpriteList;
+import com.oddlabs.tt.engine.render.StaticAccessory;
 import com.oddlabs.tt.simulation.model.Model;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Unit;
@@ -12,10 +15,13 @@ import java.util.Map;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
-/// An accessory representing resources (wood, rock, iron, rubber) currently being carried by a unit.
+/// Socket-attached accessory representing resources (wood, rock, iron, rubber) currently carried by a peon.
 final class CarriedResourceAccessory implements StaticAccessory {
+  static final String SOCKET_CARRY_RESOURCE = "socket_carry_resource";
+
   private final Unit unit;
   private final Map<SupplyType, SpriteKey> carriedSupplySprites;
+  private final Matrix4f socketTransform = new Matrix4f();
 
   CarriedResourceAccessory(Unit unit, Map<SupplyType, SpriteKey> carriedSupplySprites) {
     assert null != unit.getSupplyContainer() : "Unit must have a supply container";
@@ -50,18 +56,15 @@ final class CarriedResourceAccessory implements StaticAccessory {
   }
 
   @Override
-  public void getRelativeTransform(Matrix4f dest, Model parent) {
-    // Carried resources currently use the parent's exact transform in the old code.
-    // We can add offsets here later if needed.
-  }
-
-  @Override
-  public int getAnimation(ModelState<?> parentState) {
-    return parentState.getAnimation();
-  }
-
-  @Override
-  public @Nullable String getAnimationName(ModelState<?> parentState) {
-    return parentState.getAnimationName();
+  public void getRelativeTransform(Matrix4f dest, ModelState<?> parentState) {
+    SpriteList spriteList = parentState.getSpriteList();
+    if (spriteList == null) {
+      return;
+    }
+    int animIndex = spriteList.resolveAnimationIndex(parentState.getAnimationName(), parentState.getAnimation());
+    if (spriteList.getSocketTransform(
+        SOCKET_CARRY_RESOURCE, animIndex, parentState.getAnimationTicks(), socketTransform)) {
+      dest.mul(socketTransform);
+    }
   }
 }

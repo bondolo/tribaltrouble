@@ -2,14 +2,20 @@ package com.oddlabs.tt.client.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.oddlabs.geometry.gltf.GltfAsset;
+import com.oddlabs.geometry.gltf.GltfLoader;
+import com.oddlabs.geometry.gltf.GltfSceneGraph;
 import com.oddlabs.tt.base.animation.AnimationManager;
 import com.oddlabs.tt.base.model.GameSpeed;
 import com.oddlabs.tt.engine.render.CameraState;
+import com.oddlabs.tt.engine.render.ModelState;
 import com.oddlabs.tt.engine.render.SpriteKey;
 import com.oddlabs.tt.engine.render.TextureKey;
+import com.oddlabs.tt.engine.render.VisualPattern;
 import com.oddlabs.tt.simulation.landscape.NotificationListener;
 import com.oddlabs.tt.simulation.landscape.TestWorlds;
 import com.oddlabs.tt.simulation.landscape.World;
@@ -22,10 +28,14 @@ import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.tt.simulation.model.UnitType;
 import com.oddlabs.tt.simulation.pathfinder.UnitGrid;
 import com.oddlabs.tt.simulation.player.Player;
+import com.oddlabs.util.Color;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import org.joml.Matrix4f;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -349,6 +359,101 @@ final class UnitVisualModelTest {
       assertEquals(0f, gamePausedDt, 1e-6f);
       vm.update(gamePausedDt);
       assertEquals(ticksAfterMove, vm.getAnimationTicks(), 1e-6f);
+    }
+  }
+
+  @Test
+  void carriedResourceAccessoryUsesStaticDefaultsAndPackagedCarrySockets() throws IOException {
+    World world = createWorld();
+    Player viking = world.getPlayers().get(0);
+    Unit peon =
+        new Unit(
+            viking,
+            UnitGrid.coordinateFromGrid(12),
+            UnitGrid.coordinateFromGrid(12),
+            null,
+            viking.getTribeInfo().getUnitTemplate(UnitType.PEON));
+    CarriedResourceAccessory accessory = new CarriedResourceAccessory(peon, Map.of());
+
+    ModelState<Unit> nullSpriteState =
+        new ModelState<>() {
+          @Override
+          public Matrix4f getTransform(Matrix4f dest) {
+            return dest.identity();
+          }
+
+          @Override
+          public Unit getModel() {
+            return peon;
+          }
+
+          @Override
+          public int getAnimation() {
+            return 2;
+          }
+
+          @Override
+          public String getAnimationName() {
+            return UnitAnimation.MOVING.clipName();
+          }
+
+          @Override
+          public float getAnimationTicks() {
+            return 0.5f;
+          }
+
+          @Override
+          public Color getTeamColor() {
+            return Color.Linear.WHITE;
+          }
+
+          @Override
+          public Color getSelectionColor() {
+            return Color.Linear.TRANSPARENT;
+          }
+
+          @Override
+          public Color getColor() {
+            return Color.Linear.WHITE;
+          }
+
+          @Override
+          public VisualPattern getPattern() {
+            return VisualPattern.NONE;
+          }
+
+          @Override
+          public float getNoDetailSize() {
+            return 0f;
+          }
+        };
+    assertEquals(0, accessory.getAnimation(nullSpriteState));
+    assertNull(accessory.getAnimationName(nullSpriteState));
+
+    Matrix4f dest = new Matrix4f().identity();
+    accessory.getRelativeTransform(dest, nullSpriteState);
+    assertEquals(new Matrix4f().identity(), dest);
+
+    for (String tribe : List.of("vikings", "natives")) {
+      String peonPath = "/geometry/" + tribe + "/peon.glb";
+      try (InputStream in = Objects.requireNonNull(getClass().getResourceAsStream(peonPath))) {
+        GltfAsset peonAsset = GltfLoader.read(in, peonPath);
+        GltfSceneGraph graph = peonAsset.sceneGraph();
+        int socketIdx = graph.findNodeIndex(CarriedResourceAccessory.SOCKET_CARRY_RESOURCE);
+        assertTrue(socketIdx >= 0, "Missing socket_carry_resource on " + peonPath);
+        Matrix4f socketMat = new Matrix4f();
+        assertTrue(graph.evaluateNodeWorld(socketIdx, 0, 0.0f, graph.createScratch(), socketMat));
+      }
+
+      for (String kind : List.of("rock", "wood", "rubber")) {
+        String resPath = "/geometry/" + tribe + "/" + kind + "_resource.glb";
+        try (InputStream in = Objects.requireNonNull(getClass().getResourceAsStream(resPath))) {
+          GltfAsset resAsset = GltfLoader.read(in, resPath);
+          assertFalse(resAsset.isSkeletal(), resPath + " must be static");
+          assertEquals(0, resAsset.sceneGraph().clipCount(), resPath + " must have 0 animations");
+          assertEquals("rock".equals(kind) ? 2 : 1, resAsset.materials().length);
+        }
+      }
     }
   }
 }
