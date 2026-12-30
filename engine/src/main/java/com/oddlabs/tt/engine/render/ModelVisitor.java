@@ -42,6 +42,10 @@ public abstract class ModelVisitor<M extends Model> {
     return 0;
   }
 
+  public @Nullable String getAnimationName(ElementSceneContext<M> render_state) {
+    return null;
+  }
+
   public float getAnimationTicks(ElementSceneContext<M> render_state) {
     return 0f;
   }

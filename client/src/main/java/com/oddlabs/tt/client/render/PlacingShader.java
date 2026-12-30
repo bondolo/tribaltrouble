@@ -156,13 +156,13 @@ final class PlacingShader extends ShaderProgram implements FogShader, LitShader 
                       finalColor.rgb = mixedColor;
 
                       // Write to Mask Buffer (Team Color)
-                      if (base.a > 0.1) {
+                      if (base.a > max(0.1, u_alphaTestValue)) {
                           out_MaskColor = u_decalColor;
                       }
                   }
               }
 
-              if (finalColor.a <= u_alphaTestValue) discard;
+              if (base.a <= u_alphaTestValue) discard;
 
               float fogFactor = calculateFogFactor(fs_in.fogDist, gl_FragCoord.xy);
               vec3 litColor = mix(u_fogColor.rgb, finalColor.rgb, fogFactor);

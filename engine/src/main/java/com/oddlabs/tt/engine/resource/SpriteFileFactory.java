@@ -29,7 +29,35 @@ public final class SpriteFileFactory {
       boolean alpha,
       boolean modulateColor,
       boolean maxAlpha) {
+    return create(
+        logicalId,
+        mipmapCutoff,
+        lighting,
+        cullface,
+        alpha,
+        modulateColor,
+        maxAlpha,
+        GeometryFormatPreference.fromSystemProperty());
+  }
+
+  public SpriteFile create(
+      String logicalId,
+      int mipmapCutoff,
+      boolean lighting,
+      boolean cullface,
+      boolean alpha,
+      boolean modulateColor,
+      boolean maxAlpha,
+      GeometryFormatPreference preference) {
     return new SpriteFile(
-        logicalId, geometryBounds.model(logicalId), mipmapCutoff, lighting, cullface, alpha, modulateColor, maxAlpha);
+        logicalId,
+        geometryBounds.model(logicalId),
+        mipmapCutoff,
+        lighting,
+        cullface,
+        alpha,
+        modulateColor,
+        maxAlpha,
+        preference);
   }
 }

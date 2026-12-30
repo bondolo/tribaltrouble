@@ -35,10 +35,26 @@ final class RubberSupplyVisualModel extends AbstractSupplyVisualModel<RubberSupp
     };
   }
 
+  private static String clipName(RubberSupply.State state) {
+    return switch (state) {
+      case IDLING -> "idle";
+      case PECKING -> "peck";
+      case DYING -> "die";
+      case RUNNING -> "run";
+      case FLYING -> "fly";
+    };
+  }
+
   @Override
   public int getAnimation() {
     syncState();
     return getModel().getState().ordinal();
+  }
+
+  @Override
+  public String getAnimationName() {
+    syncState();
+    return clipName(getModel().getState());
   }
 
   @Override

@@ -28,6 +28,11 @@ public sealed interface Accessory extends AutoCloseable permits StaticAccessory,
     return getAnimation();
   }
 
+  /// {@return semantic animation clip name for the attached state, or null when static or index-only.}
+  default @Nullable String getAnimationName(ModelState<?> parentState) {
+    return null;
+  }
+
   default float getAnimationTicks(ModelState<?> parentState) {
     return parentState.getAnimationTicks();
   }

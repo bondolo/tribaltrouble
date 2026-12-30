@@ -13,6 +13,7 @@ import com.oddlabs.tt.engine.vbo.VertexArray;
 import com.oddlabs.util.Color;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -39,11 +40,14 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
   private final Texture whiteTexture;
   private final Texture respondTexture;
 
+  private static final int INITIAL_SCRATCH_BONES = 48;
+
   private FloatVBO boneMatrixVBO;
   private final int boneMatrixTboHandle;
+  private boolean boneMatrixTboDirty = true;
   private FloatBuffer boneMatrixBuffer;
   private int boneMatrixTexels = 0;
-  private final Matrix4f[] scratchBones = new Matrix4f[48];
+  private Matrix4f[] scratchBones = new Matrix4f[INITIAL_SCRATCH_BONES];
   private final BoneOffsetCache boneOffsetCache = new BoneOffsetCache(512);
 
   /// Unique batch key identifying a shared sprite list, textures, and render states.
@@ -52,6 +56,8 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       Texture texture,
       @Nullable Texture teamTexture,
       @Nullable Texture bumpTexture,
+      boolean culled,
+      float alphaTestValue,
       boolean respond,
       boolean blend,
       boolean depthWrite,
@@ -84,13 +90,22 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
     boneMatrixBuffer = BufferUtils.createFloatBuffer(initialFloats);
     boneMatrixVBO = new FloatVBO(GL15.GL_STREAM_DRAW, initialFloats);
     boneMatrixTboHandle = GL11.glGenTextures();
-    GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, boneMatrixTboHandle);
-    GL31.glTexBuffer(GL31.GL_TEXTURE_BUFFER, GL30.GL_RGBA32F, boneMatrixVBO.getHandle());
-    GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, 0);
 
     for (int i = 0; i < scratchBones.length; i++) {
       scratchBones[i] = new Matrix4f();
     }
+  }
+
+  static Matrix4f[] growScratchBones(Matrix4f[] current, int requiredBones) {
+    if (requiredBones <= current.length) {
+      return current;
+    }
+    int newLength = Math.max(current.length * 2, requiredBones);
+    Matrix4f[] expanded = Arrays.copyOf(current, newLength);
+    for (int i = current.length; i < newLength; i++) {
+      expanded[i] = new Matrix4f();
+    }
+    return expanded;
   }
 
   Texture getWhiteTexture() {
@@ -109,6 +124,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
 
       boneMatrixVBO.close();
       boneMatrixVBO = new FloatVBO(GL15.GL_STREAM_DRAW, newCapacity);
+      boneMatrixTboDirty = true;
     }
   }
 
@@ -121,7 +137,43 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       boolean blend,
       boolean depthWrite,
       boolean depthTest) {
-    BatchKey key = new BatchKey(spriteList, texture, teamTexture, bumpTexture, respond, blend, depthWrite, depthTest);
+    Sprite sprite = spriteList.getSprite();
+    return getBatch(
+        spriteList,
+        texture,
+        teamTexture,
+        bumpTexture,
+        sprite.culled,
+        sprite.getAlphaTestValue(),
+        respond,
+        blend,
+        depthWrite,
+        depthTest);
+  }
+
+  RenderBatch getBatch(
+      SpriteList spriteList,
+      Texture texture,
+      @Nullable Texture teamTexture,
+      @Nullable Texture bumpTexture,
+      boolean culled,
+      float alphaTestValue,
+      boolean respond,
+      boolean blend,
+      boolean depthWrite,
+      boolean depthTest) {
+    BatchKey key =
+        new BatchKey(
+            spriteList,
+            texture,
+            teamTexture,
+            bumpTexture,
+            culled,
+            alphaTestValue,
+            respond,
+            blend,
+            depthWrite,
+            depthTest);
     return batches.computeIfAbsent(key, RenderBatch::new);
   }
 
@@ -139,6 +191,9 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       return cached;
     }
 
+    if (boneCount > scratchBones.length) {
+      scratchBones = growScratchBones(scratchBones, boneCount);
+    }
     spriteList.evaluateSkeleton(animation, animTicks, scratchBones);
     int boneBaseOffset = boneMatrixTexels;
     int neededFloats = boneCount * 16;
@@ -182,7 +237,10 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
     try (var _ = shader.use()) {
       shader.setUniform(shader.locBoneMatrixBuffer, 5);
       context.setTexture(5, boneMatrixTboHandle, GL31.GL_TEXTURE_BUFFER);
-      GL31.glTexBuffer(GL31.GL_TEXTURE_BUFFER, GL30.GL_RGBA32F, boneMatrixVBO.getHandle());
+      if (boneMatrixTboDirty) {
+        GL31.glTexBuffer(GL31.GL_TEXTURE_BUFFER, GL30.GL_RGBA32F, boneMatrixVBO.getHandle());
+        boneMatrixTboDirty = false;
+      }
 
       sortedBatches.clear();
       for (RenderBatch batch : batches.values()) {
@@ -454,10 +512,10 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0, buffer);
       }
 
-      void draw(RenderContext context) {
+      void draw(RenderContext context, boolean culled) {
         vao.bind();
         Sprite sprite = spriteList.getSprite();
-        context.setCullMode(sprite.culled ? CullMode.BACK : CullMode.NONE);
+        context.setCullMode(culled ? CullMode.BACK : CullMode.NONE);
         GL31.glDrawElementsInstanced(
             GL11.GL_TRIANGLES, sprite.getTriangleCount() * 3, GL11.GL_UNSIGNED_SHORT, 0L, count);
       }
@@ -571,7 +629,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
             var _ = context.withBlendMode(BlendMode.NONE);
             var _ = context.withSampleAlphaToCoverage(false);
             var _ = context.withDrawBuffers(false)) {
-          group.draw(context);
+          group.draw(context, key.culled);
         }
 
         try (var _ = context.withColorMask(true, true, true, true);
@@ -580,7 +638,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
             var _ = context.withBlendMode(BlendMode.ALPHA);
             var _ = context.withSampleAlphaToCoverage(false);
             var _ = context.withDrawBuffers(true)) {
-          group.draw(context);
+          group.draw(context, key.culled);
         }
       } else {
         context.setDepthMode(
@@ -589,11 +647,11 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         if (key.blend) {
           context.setBlendMode(BlendMode.ALPHA);
           context.setSampleAlphaToCoverage(false);
-          group.draw(context);
+          group.draw(context, key.culled);
         } else {
           context.setBlendMode(BlendMode.NONE);
           try (var _ = context.withSampleAlphaToCoverage(true)) {
-            group.draw(context);
+            group.draw(context, key.culled);
           }
         }
       }
@@ -619,7 +677,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         shader.setUniform(shader.locAlphaTestValue, 0.0f);
       } else {
         shader.setUniform(shader.locModulateColor, false);
-        shader.setUniform(shader.locAlphaTestValue, key.respond ? 0.5f : 0.1f);
+        shader.setUniform(shader.locAlphaTestValue, key.respond ? 0.5f : key.alphaTestValue);
         if (key.teamTexture != null || key.respond) {
           shader.setUniform(shader.locEnableTeamColor, true);
           Texture teamTexture = key.respond ? respondTexture : key.teamTexture;

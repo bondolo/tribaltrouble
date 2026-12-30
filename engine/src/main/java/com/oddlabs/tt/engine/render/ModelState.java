@@ -11,6 +11,11 @@ public interface ModelState<M extends Model> {
 
   int getAnimation();
 
+  /// Returns the semantic animation clip name (e.g. `"idle"`, `"run"`), or `null` when static or index-only.
+  default @Nullable String getAnimationName() {
+    return null;
+  }
+
   float getAnimationTicks();
 
   Color getTeamColor();

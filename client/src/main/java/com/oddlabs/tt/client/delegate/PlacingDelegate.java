@@ -157,6 +157,7 @@ public final class PlacingDelegate extends ControllableCameraDelegate<GameCamera
         context,
         sprite,
         built_renderer.getSpriteList(),
+        built_renderer.getTextureIndex(),
         placeColor,
         getViewer().getPlayerColors().getColor(getViewer().getLocalPlayer()),
         ghostMatrix);

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 /// Manages the geometry and textures for a single sprite type.
 public final class SpriteRenderer {
   private final SpriteList sprite_list;
+  private final int tex_index;
   private final List<ModelState<?>> render_list = new ArrayList<>();
   private final List<ModelState<?>> respond_render_list = new ArrayList<>();
   private final Texture texture;
@@ -22,6 +23,7 @@ public final class SpriteRenderer {
 
   SpriteRenderer(SpriteList sprite_list, int tex_index, InstancedSpriteRenderer instancedSpriteRenderer) {
     this.sprite_list = sprite_list;
+    this.tex_index = tex_index;
     this.instancedSpriteRenderer = instancedSpriteRenderer;
 
     Sprite sprite = sprite_list.getSprite();
@@ -29,15 +31,20 @@ public final class SpriteRenderer {
     this.team_texture = sprite.textures[tex_index][Sprite.TEXTURE_TEAM];
     this.bump_texture = sprite.hasBumpMap(tex_index) ? sprite.textures[tex_index][Sprite.TEXTURE_BUMP] : null;
     boolean modulate = sprite.modulateColor();
+    boolean blend = modulate || sprite.isAlphaBlended(tex_index);
+    boolean culled = sprite.isCulled(tex_index);
+    float alphaTestValue = sprite.getAlphaTestValue(tex_index);
     this.opaqueBatch =
         instancedSpriteRenderer.getBatch(
-            sprite_list, texture, team_texture, bump_texture, false, modulate, !modulate, true);
+            sprite_list, texture, team_texture, bump_texture, culled, alphaTestValue, false, blend, !blend, true);
     this.respondBatch =
-        instancedSpriteRenderer.getBatch(sprite_list, texture, team_texture, bump_texture, true, true, false, true);
+        instancedSpriteRenderer.getBatch(
+            sprite_list, texture, team_texture, bump_texture, culled, alphaTestValue, true, true, false, true);
   }
 
   SpriteRenderer(SpriteList sprite_list, Texture texture, InstancedSpriteRenderer instancedSpriteRenderer) {
     this.sprite_list = sprite_list;
+    this.tex_index = 0;
     this.instancedSpriteRenderer = instancedSpriteRenderer;
     this.texture = texture;
     this.team_texture = null;
@@ -48,6 +55,10 @@ public final class SpriteRenderer {
             sprite_list, texture, team_texture, bump_texture, false, modulate, !modulate, true);
     this.respondBatch =
         instancedSpriteRenderer.getBatch(sprite_list, texture, team_texture, bump_texture, true, true, false, true);
+  }
+
+  public int getTextureIndex() {
+    return tex_index;
   }
 
   public SpriteList getSpriteList() {
@@ -74,7 +85,9 @@ public final class SpriteRenderer {
         int boneBaseOffset =
             skeletal
                 ? instancedSpriteRenderer.getOrEvaluateBoneOffset(
-                    sprite_list, modelState.getAnimation(), modelState.getAnimationTicks())
+                    sprite_list,
+                    sprite_list.resolveAnimationIndex(modelState.getAnimationName(), modelState.getAnimation()),
+                    modelState.getAnimationTicks())
                 : -1;
         Color maskColor = modelState.getMaskColor();
         opaqueBatch.addInstance(
@@ -100,7 +113,9 @@ public final class SpriteRenderer {
         int boneBaseOffset =
             skeletal
                 ? instancedSpriteRenderer.getOrEvaluateBoneOffset(
-                    sprite_list, model.getAnimation(), model.getAnimationTicks())
+                    sprite_list,
+                    sprite_list.resolveAnimationIndex(model.getAnimationName(), model.getAnimation()),
+                    model.getAnimationTicks())
                 : -1;
         Color maskColor = model.getMaskColor();
         respondBatch.addInstance(

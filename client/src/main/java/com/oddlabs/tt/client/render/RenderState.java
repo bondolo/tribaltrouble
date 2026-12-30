@@ -388,6 +388,10 @@ public final class RenderState implements SceneContext, AutoCloseable {
     return getOrCreateVisualModel(model) instanceof AnimatedVisualModel avm ? avm.getAnimation() : 0;
   }
 
+  @Nullable String getModelAnimationName(Model model) {
+    return getOrCreateVisualModel(model) instanceof AnimatedVisualModel avm ? avm.getAnimationName() : null;
+  }
+
   float getModelAnimationTicks(Model model) {
     return getOrCreateVisualModel(model) instanceof AnimatedVisualModel avm ? avm.getAnimationTicks() : 0f;
   }
@@ -550,6 +554,11 @@ public final class RenderState implements SceneContext, AutoCloseable {
         }
 
         @Override
+        public @Nullable String getAnimationName(ElementSceneContext<RubberSupply> render_state) {
+          return getModelAnimationName(render_state.getModel());
+        }
+
+        @Override
         public float getAnimationTicks(ElementSceneContext<RubberSupply> render_state) {
           return getModelAnimationTicks(render_state.getModel());
         }
@@ -595,6 +604,11 @@ public final class RenderState implements SceneContext, AutoCloseable {
         @Override
         public int getAnimation(ElementSceneContext<SceneryModel> render_state) {
           return getModelAnimation(render_state.getModel());
+        }
+
+        @Override
+        public @Nullable String getAnimationName(ElementSceneContext<SceneryModel> render_state) {
+          return getModelAnimationName(render_state.getModel());
         }
 
         @Override

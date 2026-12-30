@@ -9,15 +9,12 @@ import com.oddlabs.tt.effects.render.EmitterAttachedAccessory;
 import com.oddlabs.tt.engine.render.Accessory;
 import com.oddlabs.tt.engine.render.EntityVisualMetrics;
 import com.oddlabs.tt.engine.render.SpriteKey;
-import com.oddlabs.tt.engine.render.SpriteList;
 import com.oddlabs.tt.engine.render.TextureKey;
 import com.oddlabs.tt.simulation.landscape.World;
 import com.oddlabs.tt.simulation.model.SupplyType;
 import com.oddlabs.tt.simulation.model.Unit;
 import com.oddlabs.util.Color;
 import java.util.Map;
-import org.joml.Matrix4f;
-import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
@@ -33,9 +30,6 @@ final class UnitVisualModel extends SelectableVisualModel<Unit> implements Anima
 
   private final Unit unit;
   private final TextureKey[] starTextures;
-  private Matrix4f @Nullable [] evaluatedBones;
-  private int evaluatedAnimation = -1;
-  private float evaluatedTicks = -1f;
   private Unit.Pose lastPose;
   private int lastActionEpoch;
   private float animTicks;
@@ -115,6 +109,12 @@ final class UnitVisualModel extends SelectableVisualModel<Unit> implements Anima
   }
 
   @Override
+  public String getAnimationName() {
+    syncPose();
+    return toAnimation(lastPose).clipName();
+  }
+
+  @Override
   public float getAnimationTicks() {
     syncPose();
     return animTicks;
@@ -154,29 +154,6 @@ final class UnitVisualModel extends SelectableVisualModel<Unit> implements Anima
   public void visit(RenderState rs) {
     syncPose();
     super.visit(rs);
-  }
-
-  /// Evaluates and caches bone skinning matrices for the current animation and tick, or returns null if non-skeletal.
-  Matrix4fc @Nullable [] getEvaluatedBones(SpriteList spriteList, int animation, float ticks) {
-    int boneCount = spriteList.getBoneCount();
-    if (boneCount == 0) {
-      return null;
-    }
-    if (evaluatedBones == null || evaluatedBones.length != boneCount) {
-      evaluatedBones = new Matrix4f[boneCount];
-      for (int i = 0; i < boneCount; i++) {
-        evaluatedBones[i] = new Matrix4f();
-      }
-    }
-    if (animation != evaluatedAnimation || ticks != evaluatedTicks) {
-      if (spriteList.evaluateSkeleton(animation, ticks, evaluatedBones)) {
-        evaluatedAnimation = animation;
-        evaluatedTicks = ticks;
-      } else {
-        return null;
-      }
-    }
-    return evaluatedBones;
   }
 
   void updateStunStars(World world) {

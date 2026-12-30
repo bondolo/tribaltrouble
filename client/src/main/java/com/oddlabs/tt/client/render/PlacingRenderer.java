@@ -27,6 +27,18 @@ public final class PlacingRenderer implements AutoCloseable {
       Color.Linear color,
       Color.Linear teamColor,
       Matrix4fc modelView) {
+    renderGhost(context, sprite, spriteList, 0, color, teamColor, modelView);
+  }
+
+  public void renderGhost(
+      RenderContext context,
+      Sprite sprite,
+      SpriteList spriteList,
+      int texIndex,
+      Color.Linear color,
+      Color.Linear teamColor,
+      Matrix4fc modelView) {
+    int variant = texIndex >= 0 && texIndex < sprite.textures.length ? texIndex : 0;
 
     VertexArray vao =
         vaos.computeIfAbsent(
@@ -48,7 +60,7 @@ public final class PlacingRenderer implements AutoCloseable {
       shader.setUniform(shader.locDesaturate, 0.3f);
 
       // Setup uniform state
-      context.setTexture(0, sprite.textures[0][Sprite.TEXTURE_NORMAL]);
+      context.setTexture(0, sprite.textures[variant][Sprite.TEXTURE_NORMAL]);
       shader.setUniform(shader.locTexture0, 0);
 
       boolean useLighting = DebugFlags.draw_light && sprite.lighted;
@@ -61,31 +73,30 @@ public final class PlacingRenderer implements AutoCloseable {
         shader.setUniform(shader.locAlphaTestValue, 0.0f);
       } else {
         shader.setUniform(shader.locModulateColor, false);
-        shader.setUniform(shader.locAlphaTestValue, 0.3f);
-        if (sprite.hasTeamDecal()) {
+        shader.setUniform(shader.locAlphaTestValue, sprite.getAlphaTestValue(variant));
+        if (sprite.hasTeamDecal(variant)) {
           shader.setUniform(shader.locEnableTeamColor, true);
-          context.setTexture(1, sprite.textures[0][Sprite.TEXTURE_TEAM]);
+          context.setTexture(1, sprite.textures[variant][Sprite.TEXTURE_TEAM]);
           shader.setUniform(shader.locTexture1, 1);
         } else {
           shader.setUniform(shader.locEnableTeamColor, false);
         }
       }
 
-      if (sprite.hasBumpMap(0)) {
+      if (sprite.hasBumpMap(variant)) {
         shader.setUniform(shader.locEnableNormalMap, true);
-        context.setTexture(2, sprite.textures[0][Sprite.TEXTURE_BUMP]);
+        context.setTexture(2, sprite.textures[variant][Sprite.TEXTURE_BUMP]);
         shader.setUniform(shader.locNormalMap, 2);
       } else {
         shader.setUniform(shader.locEnableNormalMap, false);
       }
 
-      shader.setUniform(shader.locModulateColor, true);
-      shader.setUniform(shader.locAlphaTestValue, 0.5f);
       shader.setUniform(shader.locColor, color);
       shader.setUniform(shader.locDecalColor, teamColor);
       shader.setUniform(shader.locModelViewMatrix, modelView);
 
-      try (var _ = context.withCullMode(CullMode.BACK)) {
+      CullMode cullMode = sprite.isCulled(variant) ? CullMode.BACK : CullMode.NONE;
+      try (var _ = context.withCullMode(cullMode)) {
         // Pass 1: Depth Prime (Write Depth, No Color)
         try (var _ = context.withDepthMode(DepthMode.READ_WRITE);
             var _ = context.withColorMask(false, false, false, false);
@@ -102,7 +113,7 @@ public final class PlacingRenderer implements AutoCloseable {
       } finally {
         shader.setUniform(shader.locDesaturate, 0.0f);
         shader.setUniform(shader.locModulateColor, false);
-        shader.setUniform(shader.locAlphaTestValue, 0.3f);
+        shader.setUniform(shader.locAlphaTestValue, 0.0f);
       }
     }
   }

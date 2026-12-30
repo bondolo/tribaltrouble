@@ -59,4 +59,9 @@ final class CarriedResourceAccessory implements StaticAccessory {
   public int getAnimation(ModelState<?> parentState) {
     return parentState.getAnimation();
   }
+
+  @Override
+  public @Nullable String getAnimationName(ModelState<?> parentState) {
+    return parentState.getAnimationName();
+  }
 }

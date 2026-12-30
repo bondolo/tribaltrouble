@@ -127,6 +127,14 @@ public final class AttachedRenderState implements ModelState<Model> {
   }
 
   @Override
+  public @Nullable String getAnimationName() {
+    assert accessory != null;
+    assert parentState != null;
+
+    return accessory.getAnimationName(parentState);
+  }
+
+  @Override
   public float getAnimationTicks() {
     assert accessory != null;
     assert parentState != null;

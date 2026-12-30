@@ -47,6 +47,11 @@ public final class ElementSceneContext<M extends Model> implements ModelState<M>
   }
 
   @Override
+  public @Nullable String getAnimationName() {
+    return visitor.getAnimationName(this);
+  }
+
+  @Override
   public float getAnimationTicks() {
     return visitor.getAnimationTicks(this);
   }

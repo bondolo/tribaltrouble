@@ -65,6 +65,13 @@ final class SelectableVisitor<S extends Selectable<?>> extends ModelVisitor<S> {
   }
 
   @Override
+  public @Nullable String getAnimationName(ElementSceneContext<S> render_state) {
+    return render_state.model != null && render_state.sceneContext instanceof RenderState rs
+        ? rs.getModelAnimationName(render_state.model)
+        : null;
+  }
+
+  @Override
   public float getAnimationTicks(ElementSceneContext<S> render_state) {
     return render_state.model != null && render_state.sceneContext instanceof RenderState rs
         ? rs.getModelAnimationTicks(render_state.model)
