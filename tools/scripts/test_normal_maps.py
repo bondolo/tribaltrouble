@@ -30,27 +30,24 @@ def _save_test_png(path: str, rgba: tuple[float, float, float, float], *, is_dat
     bpy.data.images.remove(img)
 
 
-def test_manifest_variants_and_stage1_material_fixes() -> None:
-    print("\n[TEST] 1. Manifest import, multi-variant slots, zero model_tint & cutout rules...")
+def test_gltf_variants_and_material_rules() -> None:
+    print("\n[TEST] 1. glTF 2.0 import, multi-variant slots & cutout/opaque rules...")
+    repo_root = os.getcwd()
+    models_root = os.path.join(repo_root, "assets", "models")
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
     tt_io._texture_cache.clear()
     tt_io._alpha_cutout_cache.clear()
+    bpy.ops.import_scene.tt_glb(filepath=os.path.join(models_root, "vikings", "warrior.gltf"))
 
-    manifest_path = os.path.join(os.getcwd(), "assets", "geometry", "geometry.xml")
-    bpy.ops.import_scene.tt_xml(filepath=manifest_path, ignore_missing_assets=False)
-    repo_root = os.getcwd()
-
-    warrior = bpy.data.objects.get("warrior_mesh")
-    assert warrior is not None, "warrior_mesh not found after manifest import"
+    warrior = max((o for o in bpy.data.objects if o.type == "MESH" and o.parent and o.parent.type == "ARMATURE"), key=lambda o: len(o.data.vertices))
     warrior_texs = [m.get("tt_texture_name") for m in warrior.data.materials if m]
     assert warrior_texs == [
         "viking_warrior_rock",
         "viking_warrior_iron",
         "viking_warrior_rubber",
     ], f"Unexpected warrior material slots: {warrior_texs}"
-    assert "COLOR_0" not in warrior.data.color_attributes, "Uniform white COLOR_0 must be omitted"
 
-    # Check Stage 1 & 2 rules on warrior material (team mask Non-Color, ORM roughness/metallic masking, DITHERED cutout)
     w_mat = warrior.data.materials[0]
     assert w_mat.surface_render_method == "DITHERED", f"Expected DITHERED, got {w_mat.surface_render_method}"
     assert w_mat.use_backface_culling is True
@@ -62,30 +59,32 @@ def test_manifest_variants_and_stage1_material_fixes() -> None:
         assert len(orm_nodes) == 1 and orm_nodes[0].image is not None, "Missing auto-discovered ORM Map on warrior"
         assert orm_nodes[0].image.colorspace_settings.name == "Non-Color", "ORM Map must be Non-Color"
 
-    # Check oak_flat (<model r="0" g="0" b="0"/> in geometry.xml): must NOT multiply black model_tint into Base Color
-    oak_crown = bpy.data.objects.get("oak_flat")
-    assert oak_crown is not None, "oak_flat not found"
-    assert list(oak_crown["tt_rgb"]) == [0, 0, 0], "Expected preserved tt_rgb metadata [0, 0, 0]"
+    # Double-sided alpha-cutout crown
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    tt_io._texture_cache.clear()
+    tt_io._alpha_cutout_cache.clear()
+    bpy.ops.import_scene.tt_glb(filepath=os.path.join(models_root, "misc", "oak_tree_crown.gltf"))
+    oak_crown = next(o for o in bpy.data.objects if o.type == "MESH")
     oak_mat = oak_crown.data.materials[0]
     assert oak_mat.use_backface_culling is False, "Tree crowns must disable backface culling (doubleSided)"
-    multiply_rgbs = [
-        n
-        for n in oak_mat.node_tree.nodes
-        if n.type == "RGB" and tuple(round(c, 3) for c in n.outputs[0].default_value[:3]) == (0.0, 0.0, 0.0)
-    ]
-    assert not multiply_rgbs, "Retired <model r='0' g='0' b='0'/> clear_color must not be wired into shader graph"
     alpha_gt = [n for n in oak_mat.node_tree.nodes if n.type == "MATH" and n.label == "Alpha Cutout"]
     assert len(alpha_gt) == 1 and alpha_gt[0].operation == "GREATER_THAN", "Expected GREATER_THAN cutout node on crown"
 
-    # Check opaque rock_fragment_1: Alpha must stay unlinked (OPAQUE)
-    rock = bpy.data.objects.get("rock_fragment_1")
-    assert rock is not None
+    # Opaque procedural rock_1
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    tt_io._texture_cache.clear()
+    tt_io._alpha_cutout_cache.clear()
+    bpy.ops.import_scene.tt_glb(filepath=os.path.join(models_root, "misc", "rock_1.gltf"))
+    rock = next(o for o in bpy.data.objects if o.type == "MESH")
     rock_bsdf = next(n for n in rock.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    assert not rock_bsdf.inputs["Alpha"].is_linked, "Opaque rock_fragment_1 must not wire alpha cutout"
+    assert not rock_bsdf.inputs["Alpha"].is_linked, "Opaque rock_1 must not wire alpha cutout"
 
-    # Check live emissive auto-discovery on native_chieftain_mesh (native_chieftain_emissive.png)
-    native_chief = bpy.data.objects.get("native_chieftain_mesh")
-    assert native_chief is not None
+    # Emissive auto-discovery on natives/chieftain
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    tt_io._texture_cache.clear()
+    tt_io._alpha_cutout_cache.clear()
+    bpy.ops.import_scene.tt_glb(filepath=os.path.join(models_root, "natives", "chieftain.gltf"))
+    native_chief = max((o for o in bpy.data.objects if o.type == "MESH" and o.parent and o.parent.type == "ARMATURE"), key=lambda o: len(o.data.vertices))
     nc_mat = native_chief.data.materials[0]
     nc_bsdf = next(n for n in nc_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     if os.path.isfile(os.path.join(repo_root, "assets", "textures", "models", "native_chieftain_emissive.png")):
@@ -94,7 +93,7 @@ def test_manifest_variants_and_stage1_material_fixes() -> None:
         assert emis_nodes[0].image.colorspace_settings.name == "sRGB", "Emissive Map must be sRGB"
         assert abs(nc_bsdf.inputs["Emission Strength"].default_value - 2.0) < 1e-6, "Expected Emission Strength 2.0"
 
-    print("[PASS] Manifest variants, zero model_tint, cutout/opaque split, and live ORM/emissive verified.")
+    print("[PASS] glTF variants, cutout/opaque split, and live ORM/emissive verified.")
 
 
 def test_pbr_auto_discovery_and_shader_graph() -> None:
@@ -290,28 +289,13 @@ def test_export_pbr_maps_operator() -> None:
         assert not os.path.exists(os.path.join(sel_models, "labeled_prop_emissive.png"))
         assert not os.path.exists(os.path.join(sel_models, "unlabeled_prop_orm.png"))
 
-        # Verify non-white COLOR_0 preservation on synthetic mesh XML
-        vcol_xml = os.path.join(tmpdir, "colored_mesh.xml")
-        with open(vcol_xml, "w", encoding="utf-8") as f:
-            f.write(
-                """<mesh>
-  <polygons>
-    <polygon>
-      <vertex x="0" y="0" z="0" r="0.5" g="0.75" b="1" a="1" nx="0" ny="0" nz="1" u="0" v="0"><skin bone="b" weight="1"/></vertex>
-      <vertex x="1" y="0" z="0" r="1" g="1" b="1" a="1" nx="0" ny="0" nz="1" u="1" v="0"><skin bone="b" weight="1"/></vertex>
-      <vertex x="0" y="1" z="0" r="1" g="1" b="1" a="1" nx="0" ny="0" nz="1" u="0" v="1"><skin bone="b" weight="1"/></vertex>
-    </polygon>
-  </polygons>
-</mesh>"""
-            )
-        vcol_obj = tt_io.import_mesh(vcol_xml)
-        assert "COLOR_0" in vcol_obj.data.color_attributes, "Non-white vertex colors must create COLOR_0"
+        assert not os.path.exists(os.path.join(assets_dir, "geometry", "geometry.xml"))
 
-    print("[PASS] ExportTTNormalMaps (_normal, _orm, _emissive) & COLOR_0 handling verified.")
+    print("[PASS] ExportTTNormalMaps (_normal, _orm, _emissive) verified.")
 
 
 if __name__ == "__main__":
-    test_manifest_variants_and_stage1_material_fixes()
+    test_gltf_variants_and_material_rules()
     test_pbr_auto_discovery_and_shader_graph()
     test_export_pbr_maps_operator()
-    print("\n[SUCCESS] All Stage 1 & 2 PBR material tests passed.")
+    print("\n[SUCCESS] All PBR material tests passed.")

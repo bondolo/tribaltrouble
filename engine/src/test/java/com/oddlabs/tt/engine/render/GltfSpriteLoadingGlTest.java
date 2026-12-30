@@ -12,7 +12,6 @@ import com.oddlabs.tt.engine.render.state.GLRenderContext;
 import com.oddlabs.tt.engine.render.state.GlobalUniforms;
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.render.state.SceneLighting;
-import com.oddlabs.tt.engine.resource.GeometryFormat;
 import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.util.Color;
@@ -224,30 +223,10 @@ final class GltfSpriteLoadingGlTest {
 
             SpriteFile staticFile =
                 SpriteFile.forUri(
-                    staticGlb.toUri(),
-                    GeometryFormat.GLB,
-                    false,
-                    "misc/rock_1",
-                    modelBounds,
-                    RenderConfig.NO_MIPMAP_CUTOFF,
-                    true,
-                    true,
-                    false,
-                    false,
-                    false);
+                    staticGlb.toUri(), "misc/rock_1", modelBounds, RenderConfig.NO_MIPMAP_CUTOFF, true, false, false);
             SpriteFile skelFile =
                 SpriteFile.forUri(
-                    skelGlb.toUri(),
-                    GeometryFormat.GLB,
-                    true,
-                    "vikings/warrior",
-                    modelBounds,
-                    RenderConfig.NO_MIPMAP_CUTOFF,
-                    true,
-                    false,
-                    false,
-                    false,
-                    false);
+                    skelGlb.toUri(), "vikings/warrior", modelBounds, RenderConfig.NO_MIPMAP_CUTOFF, true, false, false);
 
             try (SpriteList staticList = new SpriteList(staticFile);
                 SpriteList skelList = new SpriteList(skelFile);
@@ -511,17 +490,7 @@ final class GltfSpriteLoadingGlTest {
 
             SpriteFile rigFile =
                 SpriteFile.forUri(
-                    rigGlb.toUri(),
-                    GeometryFormat.GLB,
-                    false,
-                    "vikings/rig60",
-                    bounds,
-                    RenderConfig.NO_MIPMAP_CUTOFF,
-                    true,
-                    true,
-                    false,
-                    false,
-                    false);
+                    rigGlb.toUri(), "vikings/rig60", bounds, RenderConfig.NO_MIPMAP_CUTOFF, true, false, false);
 
             try (SpriteList rigList = new SpriteList(rigFile);
                 InstancedSpriteRenderer renderer = new InstancedSpriteRenderer();

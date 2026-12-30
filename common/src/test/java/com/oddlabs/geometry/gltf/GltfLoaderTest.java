@@ -340,9 +340,9 @@ final class GltfLoaderTest {
     GltfSceneGraph graph = asset.sceneGraph();
     assertEquals(1, graph.jointCount());
     assertEquals(0, graph.findClipIndex("ATTACK"));
-    // Legacy suffix match ("root" -> "warrior root") and exact socket match ("socket_weapon_hand") both resolve on the
-    // graph
-    assertEquals(2, graph.findNodeIndex("root"));
+    // Exact node lookup only ("warrior root" resolves, retired legacy suffix "root" does not)
+    assertEquals(2, graph.findNodeIndex("warrior root"));
+    assertEquals(-1, graph.findNodeIndex("root"));
     int sockNode = graph.findNodeIndex("socket_weapon_hand");
     assertEquals(1, sockNode);
 

@@ -38,13 +38,11 @@ final class AssetBakerTasksTest {
     assertEquals(1, fontTask.getConverterClasspath().getFiles().size());
     assertEquals(1, treeTask.getConverterClasspath().getFiles().size());
     assertEquals(1, geomTask.getConverterClasspath().getFiles().size());
-    assertFalse(geomTask.getSourceDir().isPresent(), "sourceDir must be optional for post-XML pure-glTF builds");
     assertFalse(geomTask.getModelsDir().isPresent());
-    assertEquals("geometry.xml", geomTask.getXmlFileName().get());
     assertTrue(
         geomTask.getStampFile().get().getAsFile().toPath().endsWith(Path.of("stamps", "geometry", "genGeom.sha256")));
 
-    // Verify ConvertGeometryTask fails fast when neither sourceDir nor modelsDir exists
+    // Verify ConvertGeometryTask fails fast when modelsDir is unset or missing
     geomTask.getOutputDir().set(tempDir.resolve("out").toFile());
     geomTask.getBoundsFile().set(tempDir.resolve("bounds.json").toFile());
     org.junit.jupiter.api.Assertions.assertThrows(org.gradle.api.GradleException.class, geomTask::convert);
@@ -53,6 +51,7 @@ final class AssetBakerTasksTest {
     geomTask.getModelsDir().set(models.toFile());
     assertTrue(geomTask.getModelsDir().isPresent());
     assertEquals(models.toFile(), geomTask.getModelsDir().get().getAsFile());
+    org.junit.jupiter.api.Assertions.assertThrows(org.gradle.api.GradleException.class, geomTask::convert);
 
     // Verify shared TaskStamps round-trip
     Path stampPath = tempDir.resolve("stamps/test.sha256");

@@ -16,7 +16,6 @@ import com.oddlabs.tt.engine.render.state.GLRenderContext;
 import com.oddlabs.tt.engine.render.state.GlobalUniforms;
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.render.state.SceneLighting;
-import com.oddlabs.tt.engine.resource.GeometryFormat;
 import com.oddlabs.tt.engine.resource.Resources;
 import com.oddlabs.tt.engine.resource.SpriteFile;
 import com.oddlabs.tt.engine.resource.TextureFile;
@@ -74,11 +73,9 @@ final class PlacingRendererGlTest {
             OffscreenGlContext.clearGlErrors();
 
             SpriteFile pbrFile =
-                new SpriteFile(
-                    "vikings/quarters/built", quartersBounds, RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+                new SpriteFile("vikings/quarters/built", quartersBounds, RenderConfig.NO_MIPMAP_CUTOFF, true, false);
             SpriteFile modulatedFile =
-                new SpriteFile(
-                    "vikings/quarters/built", quartersBounds, RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, true);
+                new SpriteFile("vikings/quarters/built", quartersBounds, RenderConfig.NO_MIPMAP_CUTOFF, true, true);
 
             try (PlacingRenderer renderer = new PlacingRenderer();
                 SpriteList pbrList = new SpriteList(pbrFile);
@@ -152,27 +149,19 @@ final class PlacingRendererGlTest {
             SpriteFile doubleSidedFile =
                 SpriteFile.forUri(
                     doubleSidedGlb.toUri(),
-                    GeometryFormat.GLB,
-                    false,
                     "vikings/quarters/built",
                     quartersBounds,
                     RenderConfig.NO_MIPMAP_CUTOFF,
                     true,
-                    true,
-                    false,
                     false,
                     false);
             SpriteFile singleSidedFile =
                 SpriteFile.forUri(
                     singleSidedGlb.toUri(),
-                    GeometryFormat.GLB,
-                    false,
                     "vikings/quarters/built",
                     quartersBounds,
                     RenderConfig.NO_MIPMAP_CUTOFF,
                     true,
-                    false,
-                    false,
                     false,
                     false);
 

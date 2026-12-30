@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import sys
-import tempfile
 
 import bpy
 
@@ -20,125 +20,62 @@ spec.loader.exec_module(tt_io)
 tt_io.register()
 
 assert os.path.isfile(os.path.join(pkg_dir, "blender_manifest.toml")), "Missing blender_manifest.toml"
-for _sub in ("coords", "materials", "gltf_io", "xml_io"):
+for _sub in ("coords", "materials", "gltf_io"):
     assert hasattr(tt_io, _sub), f"Missing tt_io.{_sub} submodule"
+assert not hasattr(tt_io, "xml_io"), "Legacy xml_io must be removed"
 assert tt_io._texture_cache is tt_io.coords._texture_cache
-assert "xml_io" not in tt_io.gltf_io.__dict__, "gltf_io must not depend on legacy xml_io"
+assert tt_io._alpha_cutout_cache is tt_io.coords._alpha_cutout_cache
 
 
-def test_manifest_import_and_welded_mesh_validity() -> None:
-    print("\n[TEST] 1. Full 66-sprite manifest import & welded mesh topology validation...")
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-
-    project_root = os.getcwd()
-    manifest_path = os.path.join(project_root, "assets", "geometry", "geometry.xml")
-    bpy.ops.import_scene.tt_xml(filepath=manifest_path, ignore_missing_assets=False)
-
-    mesh_objs = [o for o in bpy.data.objects if o.type == "MESH"]
-    assert len(mesh_objs) == 66, f"Expected 66 imported sprite meshes, got {len(mesh_objs)}"
-
-    total_verts = 0
-    total_tris = 0
-    for obj in mesh_objs:
-        poly_before = len(obj.data.polygons)
-        had_invalid = obj.data.validate(verbose=True)
-        assert not had_invalid, f"Blender mesh.validate() flagged corrupt topology on '{obj.name}'"
-        assert len(obj.data.polygons) == poly_before, f"mesh.validate() dropped faces on '{obj.name}'"
-        total_verts += len(obj.data.vertices)
-        total_tris += len(obj.data.polygons)
-
-    # Raw unwelded corner count across the 66 sprites is ~85,074; welded should be ~20,080 (< 25,000)
-    assert total_verts < 25000, f"Expected welded vertex count < 25000, got {total_verts}"
-
-    # Verify double-sided leaf cards on tree_flat deduplicate opposite-winding coplanar duplicates (208 raw -> 200 single-sided cards)
-    tree_flat = bpy.data.objects.get("tree_flat")
-    assert tree_flat is not None
-    assert len(tree_flat.data.polygons) == 200, (
-        f"Expected 200 deduplicated single-sided leaf cards on tree_flat, got {len(tree_flat.data.polygons)}"
-    )
-
-    # Verify single-sided buildings with distinct interior/exterior wall UVs preserve both faces (1908 tris)
-    viking_quarters = bpy.data.objects.get("viking_main_build")
-    assert viking_quarters is not None
-    assert len(viking_quarters.data.polygons) == 1908, (
-        f"Expected all 1908 interior/exterior tris on viking_main_build, got {len(viking_quarters.data.polygons)}"
-    )
-
-    # Verify exact coplanar duplicates were cleanly deduplicated on peon_mesh (499 raw -> 498 unique)
-    peon_mesh = bpy.data.objects.get("peon_mesh")
-    assert peon_mesh is not None
-    assert len(peon_mesh.data.polygons) == 498, f"Expected 498 deduplicated tris on peon_mesh, got {len(peon_mesh.data.polygons)}"
-
-    print(f"[PASS] All 66 meshes valid ({total_verts} welded verts, {total_tris} tris; 0 mesh.validate() errors).")
+def _discover_models() -> list[str]:
+    models_root = os.path.join(os.getcwd(), "assets", "models")
+    found: list[str] = []
+    for root, _, files in os.walk(models_root):
+        for fname in sorted(files):
+            if fname.lower().endswith(".gltf"):
+                found.append(os.path.join(root, fname))
+    return sorted(found)
 
 
-def test_single_mesh_geometry_manifest_lookup() -> None:
-    print("\n[TEST] 2. Standalone *_mesh.xml import with automatic geometry.xml lookup...")
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+def test_all_66_gltf_models_import_cleanly() -> None:
+    print("\n[TEST] 1. Full 66-model glTF 2.0 import & topology validation...")
+    model_paths = _discover_models()
+    assert len(model_paths) == 66, f"Expected 66 glTF models under assets/models/, got {len(model_paths)}"
 
-    # 2a. warrior_mesh.xml -> should resolve 3 rock/iron/rubber variant materials WITH team masks
-    warrior_path = os.path.join(os.getcwd(), "assets", "geometry", "vikings", "warrior", "warrior_mesh.xml")
-    bpy.ops.import_scene.tt_xml(filepath=warrior_path, ignore_missing_assets=False)
-    warrior = bpy.data.objects.get("warrior_mesh")
-    assert warrior is not None
-    mat_slots = [(m.get("tt_texture_name"), m.get("tt_team_texture_name")) for m in warrior.data.materials if m]
-    assert mat_slots == [
-        ("viking_warrior_rock", "viking_warrior_rock_team"),
-        ("viking_warrior_iron", "viking_warrior_iron_team"),
-        ("viking_warrior_rubber", "viking_warrior_rubber_team"),
-    ], f"Standalone warrior_mesh.xml failed to resolve geometry.xml variant/team slots: {mat_slots}"
-
-    # 2b. rock_fragment_1.xml -> geometry.xml specifies scale="5" and Generator:Rock + Generator:Iron
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    rock_path = os.path.join(os.getcwd(), "assets", "geometry", "misc", "rock_fragment_1.xml")
-    bpy.ops.import_scene.tt_xml(filepath=rock_path, ignore_missing_assets=False)
-    rock = bpy.data.objects.get("rock_fragment_1")
-    assert rock is not None
-    assert abs(float(rock["tt_scale"]) - 5.0) < 1e-6, f"Expected scale=5.0 from geometry.xml, got {rock.get('tt_scale')}"
-    rock_mats = [m.get("tt_texture_name") for m in rock.data.materials if m]
-    assert rock_mats == ["Generator:Rock", "Generator:Iron"], f"Unexpected rock materials: {rock_mats}"
-
-    # 2c. Multi-sprite shared mesh fallback + sprite_id filter in synthetic manifest
-    with tempfile.TemporaryDirectory() as tmpdir:
-        geom_dir = os.path.join(tmpdir, "assets", "geometry")
-        os.makedirs(geom_dir, exist_ok=True)
-        shared_mesh = os.path.join(geom_dir, "shared_mesh.xml")
-        with open(shared_mesh, "w", encoding="utf-8") as f:
-            f.write(
-                """<mesh>
-  <polygons>
-    <polygon>
-      <vertex x="0" y="0" z="0" r="1" g="1" b="1" a="1" nx="0" ny="0" nz="1" u="0" v="0"><skin bone="b" weight="1"/></vertex>
-      <vertex x="1" y="0" z="0" r="1" g="1" b="1" a="1" nx="0" ny="0" nz="1" u="1" v="0"><skin bone="b" weight="1"/></vertex>
-      <vertex x="0" y="1" z="0" r="1" g="1" b="1" a="1" nx="0" ny="0" nz="1" u="0" v="1"><skin bone="b" weight="1"/></vertex>
-    </polygon>
-  </polygons>
-</mesh>"""
-            )
-        with open(os.path.join(geom_dir, "geometry.xml"), "w", encoding="utf-8") as f:
-            f.write(
-                """<geometry>
-  <group name="props">
-    <sprite name="small_statue" scale="1.5">
-      <model r="90" g="60" b="30">shared_mesh.xml<texture name="Generator:Rock"/></model>
-    </sprite>
-    <sprite name="giant_statue" scale="4.0">
-      <model r="90" g="60" b="30">shared_mesh.xml<texture name="Generator:Iron"/></model>
-    </sprite>
-  </group>
-</geometry>"""
-            )
+    for path in model_paths:
+        rel = os.path.relpath(path, os.path.join(os.getcwd(), "assets", "models")).replace("\\", "/")
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.tt_xml(filepath=shared_mesh, sprite_id="props/giant_statue")
-        statue = bpy.data.objects.get("shared_mesh")
-        assert statue is not None
-        assert abs(float(statue["tt_scale"]) - 4.0) < 1e-6
-        assert [m.get("tt_texture_name") for m in statue.data.materials] == ["Generator:Iron"]
+        tt_io._texture_cache.clear()
+        tt_io._alpha_cutout_cache.clear()
 
-    print("[PASS] Standalone *_mesh.xml geometry.xml lookup verified.")
+        bpy.ops.import_scene.tt_glb(filepath=path)
+        arm_objs = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+        mesh_objs = [o for o in bpy.data.objects if o.type == "MESH" and (o.parent is None or o.parent.type != "EMPTY")]
+        assert len(mesh_objs) >= 1, f"'{rel}' imported zero meshes"
+        primary_mesh = max(mesh_objs, key=lambda o: len(o.data.vertices))
+        had_invalid = primary_mesh.data.validate(verbose=True)
+        assert not had_invalid, f"Blender mesh.validate() flagged corrupt topology on '{rel}'"
+        assert len(primary_mesh.data.polygons) > 0, f"'{rel}' has zero polygons"
+
+        if rel == "vikings/warrior.gltf":
+            assert len(primary_mesh.data.materials) == 3, (
+                f"Expected 3 variant materials on vikings/warrior, got {len(primary_mesh.data.materials)}"
+            )
+            assert len(arm_objs) == 1
+            with open(path, "r", encoding="utf-8") as f:
+                doc = json.load(f)
+            assert all(
+                "teamMask" in (m.get("extras") or {}).get("oddlabs", {}) for m in doc.get("materials", [])
+            ), "Missing extras.oddlabs.teamMask on vikings/warrior materials"
+        elif rel == "misc/rock_1.gltf":
+            assert len(primary_mesh.data.materials) == 2, (
+                f"Expected 2 variant materials on misc/rock_1, got {len(primary_mesh.data.materials)}"
+            )
+            assert len(arm_objs) == 0
+
+    print(f"[PASS] All {len(model_paths)} glTF 2.0 assets imported cleanly with valid topology.")
 
 
 if __name__ == "__main__":
-    test_manifest_import_and_welded_mesh_validity()
-    test_single_mesh_geometry_manifest_lookup()
-    print("\n[SUCCESS] All Stage 3 manifest & welding tests passed.")
+    test_all_66_gltf_models_import_cleanly()
+    print("\n[SUCCESS] All glTF manifest import tests passed.")

@@ -113,11 +113,8 @@ final class TreeRenderer implements SubSceneRenderer, AutoCloseable, Animated {
   }
 
   private static Tree loadTree(TreeType type, SpriteFileFactory spriteFiles) {
-    SpriteList crown =
-        Resources.findResource(
-            spriteFiles.create(crownModelId(type), CROWN_MIPMAP_CUTOFF, false, false, true, false, true));
-    SpriteList trunk =
-        Resources.findResource(spriteFiles.create(trunkModelId(type), CROWN_MIPMAP_CUTOFF, true, true, true, false));
+    SpriteList crown = Resources.findResource(spriteFiles.unlitFoliage(crownModelId(type), CROWN_MIPMAP_CUTOFF));
+    SpriteList trunk = Resources.findResource(spriteFiles.standard(trunkModelId(type), CROWN_MIPMAP_CUTOFF));
     var shadow = EntityVisualMetrics.tree(type);
     return new Tree(trunk, crown, shadow.shadowDiameter(), shadow.shadowOpacity(), shadow.shadowVerticalCenter());
   }

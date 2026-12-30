@@ -145,18 +145,10 @@ val convertVikingTreesNormal = convertTexture("convertVikingTreesNormal",
     generateVikingTreesNormalMap.flatMap { it.normalOutput }, "models", "-normal", "-flip", "-mipmaps", "-format", "dds")
 
 // 5. Geometry
-val geometryDirectory = layout.projectDirectory.dir("geometry")
-val modelsDirectory = layout.projectDirectory.dir("models")
 val geometry = tasks.register<ConvertGeometryTask>("geometry") {
     group = "build"
-    description = "Converts XML and glTF (.glb / .gltf) geometry definitions and emits geometry-bounds.json."
-    if (geometryDirectory.asFile.isDirectory) {
-        sourceDir.set(geometryDirectory)
-    }
-    if (modelsDirectory.asFile.isDirectory) {
-        modelsDir.set(modelsDirectory)
-    }
-    xmlFileName.set("geometry.xml")
+    description = "Compiles glTF 2.0 (.gltf / .glb) geometry assets to runtime .glb files and emits geometry-bounds.json."
+    modelsDir.set(layout.projectDirectory.dir("models"))
     outputDir.set(layout.buildDirectory.dir("geometry_bin"))
     boundsFile.set(layout.buildDirectory.file("data/geometry-bounds.json"))
 }
@@ -195,7 +187,7 @@ tasks.processResources {
     // RAW PNGs for Cursors (required by PointerInput)
     from("textures/pointer") { into("textures/gui") }
 
-    // Essential static assets (raw authoring XMLs under geometry/ are excluded from runtime JAR)
+    // Essential static assets
     from("widget") { into("widget") }
     from("schemas") { into("schemas") }
     from("font") { into("font") }

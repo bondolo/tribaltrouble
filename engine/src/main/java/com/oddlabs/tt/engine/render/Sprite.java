@@ -21,7 +21,6 @@ public final class Sprite {
   public final @Nullable Texture[][] textures;
   private final int num_triangles;
   private final int num_vertices;
-  private final float @Nullable [] clear_color;
   public final boolean alpha;
   private final boolean alpha_blended;
   public final boolean lighted;
@@ -37,7 +36,6 @@ public final class Sprite {
     this.textures = new Texture[0][0];
     this.num_vertices = num_vertices;
     this.num_triangles = num_triangles;
-    this.clear_color = new float[] {1f, 1f, 1f, 1f};
     this.alpha = true;
     this.alpha_blended = false;
     this.lighted = false;
@@ -55,7 +53,6 @@ public final class Sprite {
       GltfMaterialSpec[] material_specs,
       int num_vertices,
       int num_triangles,
-      float @Nullable [] clear_color,
       boolean lighted,
       boolean modulate_color,
       boolean max_alpha,
@@ -68,7 +65,6 @@ public final class Sprite {
     this.modulate_color = modulate_color;
     this.num_vertices = num_vertices;
     this.num_triangles = num_triangles;
-    this.clear_color = clear_color;
     this.alpha_test_value = computeGltfAlphaTestValue(primary, modulate_color);
 
     TextureFile.Format color_format = this.alpha ? TextureFile.Format.RGBA : TextureFile.Format.RGB;
@@ -89,44 +85,20 @@ public final class Sprite {
     }
   }
 
-  /// Creates a sprite from legacy `.binsprite` texture name pairs.
-  Sprite(
-      String[][] texture_names,
-      int num_vertices,
-      int num_triangles,
-      float @Nullable [] clear_color,
-      boolean alpha,
-      boolean lighted,
-      boolean culled,
-      boolean modulate_color,
-      boolean max_alpha,
-      int mipmap_cutoff) {
+  /// Creates an untextured static mesh sprite for externally supplied textures.
+  Sprite(int num_vertices, int num_triangles, boolean lighted, boolean culled) {
     this.culled = culled;
-    this.alpha = alpha;
+    this.alpha = false;
     this.alpha_blended = false;
     this.lighted = lighted;
-    this.modulate_color = modulate_color;
+    this.modulate_color = false;
     this.num_vertices = num_vertices;
     this.num_triangles = num_triangles;
-    this.clear_color = clear_color;
-    this.alpha_test_value = modulate_color ? 0.0f : LEGACY_ALPHA_TEST_VALUE;
-
-    TextureFile.Format color_format = alpha ? TextureFile.Format.RGBA : TextureFile.Format.RGB;
-    int variantCount = texture_names.length;
-    textures = new Texture[variantCount][TEXTURE_COUNT];
-    variant_culled = new boolean[variantCount];
-    variant_alpha_blended = new boolean[variantCount];
-    variant_alpha_test_values = new float[variantCount];
-    for (int i = 0; i < variantCount; i++) {
-      variant_culled[i] = culled;
-      variant_alpha_blended[i] = false;
-      variant_alpha_test_values[i] = this.alpha_test_value;
-      String albedoName = texture_names[i][0];
-      String teamName = texture_names[i].length > TEXTURE_TEAM ? texture_names[i][TEXTURE_TEAM] : null;
-      @Nullable Texture[] slots =
-          resolveTextureSlots(albedoName, teamName, null, color_format, mipmap_cutoff, max_alpha);
-      System.arraycopy(slots, 0, textures[i], 0, TEXTURE_COUNT);
-    }
+    this.alpha_test_value = LEGACY_ALPHA_TEST_VALUE;
+    this.textures = new Texture[0][TEXTURE_COUNT];
+    this.variant_culled = new boolean[0];
+    this.variant_alpha_blended = new boolean[0];
+    this.variant_alpha_test_values = new float[0];
   }
 
   static float computeGltfAlphaTestValue(GltfMaterialSpec spec, boolean modulateColor) {
@@ -281,9 +253,5 @@ public final class Sprite {
 
   public int getNumVertices() {
     return num_vertices;
-  }
-
-  public float @Nullable [] getClearColor() {
-    return clear_color;
   }
 }

@@ -180,20 +180,10 @@ public final class GltfSceneGraph {
     return found != null ? found : -1;
   }
 
-  /// Finds a node index by exact name or legacy space-delimited suffix (e.g. `"Prop1"` matching `"warrior Prop1"`).
+  /// Finds a node index by exact name, returning `-1` if absent.
   public int findNodeIndex(String name) {
     Integer exact = nodeIndexByExactName.get(name);
-    if (exact != null) {
-      return exact;
-    }
-    for (int i = 0; i < nodes.length; i++) {
-      String candidate = nodes[i].name();
-      if (candidate.endsWith(name)
-          && (candidate.length() == name.length() || candidate.charAt(candidate.length() - name.length() - 1) == ' ')) {
-        return i;
-      }
-    }
-    return -1;
+    return exact != null ? exact : -1;
   }
 
   public boolean hasNode(String name) {

@@ -8,7 +8,6 @@ module com.oddlabs.common {
   requires static org.jspecify;
   requires java.logging;
 
-  exports com.oddlabs.geometry;
   exports com.oddlabs.geometry.gltf to
       com.oddlabs.tools,
       com.oddlabs.tt.engine,

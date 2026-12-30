@@ -50,14 +50,14 @@ public final class LandscapeAssetsLoader {
         Terrain.NATIVE,
         IntStream.rangeClosed(1, 4)
             .mapToObj(i -> String.format("misc/plant_%d", i))
-            .map(rsrc -> sprites.create(rsrc, RenderConfig.NO_MIPMAP_CUTOFF, false, false, true, false, true))
+            .map(rsrc -> sprites.unlitFoliage(rsrc, RenderConfig.NO_MIPMAP_CUTOFF))
             .map(queues::register)
             .toList());
     plantSprites.put(
         Terrain.VIKING,
         IntStream.rangeClosed(1, 4)
             .mapToObj(i -> String.format("misc/viking_plant_%d", i))
-            .map(rsrc -> sprites.create(rsrc, RenderConfig.NO_MIPMAP_CUTOFF, false, false, true, false, true))
+            .map(rsrc -> sprites.unlitFoliage(rsrc, RenderConfig.NO_MIPMAP_CUTOFF))
             .map(queues::register)
             .toList());
     ProgressListener.progress(1f / num_progress);

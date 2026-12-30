@@ -64,7 +64,6 @@ public final class AssetPipelinePlugin implements Plugin<Project> {
         .withType(ConvertGeometryTask.class)
         .configureEach(task -> {
           task.getConverterClasspath().from(extension.getConverterClasspath());
-          task.getXmlFileName().convention("geometry.xml");
           task.getStampFile()
               .convention(
                   project.getLayout().getBuildDirectory().file("stamps/geometry/" + task.getName() + ".sha256"));

@@ -1,9 +1,9 @@
 schema_version = "1.0.0"
 
 id = "tt_io"
-version = "2.1.0"
+version = "2.2.0"
 name = "Tribal Trouble I/O"
-tagline = "Import and Export Tribal Trouble XML, Stylized PBR Maps, and Idiomatic glTF 2.0 Assets"
+tagline = "Import and Export Idiomatic Tribal Trouble glTF 2.0 Assets and Stylized PBR Maps"
 maintainer = "Tribal Trouble Contributors"
 type = "add-on"
 

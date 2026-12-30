@@ -11,53 +11,23 @@ public final class SpriteFileFactory {
     this.geometryBounds = geometryBounds;
   }
 
-  /// Creates a standard lit, culled, alpha-enabled sprite descriptor with no mipmap cutoff or color modulation.
+  /// Creates a standard lit sprite descriptor with no mipmap cutoff or color modulation.
   public SpriteFile standard(String logicalId) {
-    return create(logicalId, RenderConfig.NO_MIPMAP_CUTOFF, true, true, true, false);
+    return standard(logicalId, RenderConfig.NO_MIPMAP_CUTOFF);
+  }
+
+  /// Creates a standard lit sprite descriptor with an explicit mipmap cutoff.
+  public SpriteFile standard(String logicalId, int mipmapCutoff) {
+    return create(logicalId, mipmapCutoff, true, false, false);
+  }
+
+  /// Creates an unlit foliage sprite descriptor preserving peak alpha coverage across mipmaps.
+  public SpriteFile unlitFoliage(String logicalId, int mipmapCutoff) {
+    return create(logicalId, mipmapCutoff, false, false, true);
   }
 
   public SpriteFile create(
-      String logicalId, int mipmapCutoff, boolean lighting, boolean cullface, boolean alpha, boolean modulateColor) {
-    return create(logicalId, mipmapCutoff, lighting, cullface, alpha, modulateColor, false);
-  }
-
-  public SpriteFile create(
-      String logicalId,
-      int mipmapCutoff,
-      boolean lighting,
-      boolean cullface,
-      boolean alpha,
-      boolean modulateColor,
-      boolean maxAlpha) {
-    return create(
-        logicalId,
-        mipmapCutoff,
-        lighting,
-        cullface,
-        alpha,
-        modulateColor,
-        maxAlpha,
-        GeometryFormatPreference.fromSystemProperty());
-  }
-
-  public SpriteFile create(
-      String logicalId,
-      int mipmapCutoff,
-      boolean lighting,
-      boolean cullface,
-      boolean alpha,
-      boolean modulateColor,
-      boolean maxAlpha,
-      GeometryFormatPreference preference) {
-    return new SpriteFile(
-        logicalId,
-        geometryBounds.model(logicalId),
-        mipmapCutoff,
-        lighting,
-        cullface,
-        alpha,
-        modulateColor,
-        maxAlpha,
-        preference);
+      String logicalId, int mipmapCutoff, boolean lighting, boolean modulateColor, boolean maxAlpha) {
+    return new SpriteFile(logicalId, geometryBounds.model(logicalId), mipmapCutoff, lighting, modulateColor, maxAlpha);
   }
 }

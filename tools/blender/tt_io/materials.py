@@ -612,7 +612,7 @@ class ExportTTNormalMaps(bpy.types.Operator):
     bl_label = "Export TT PBR Maps"
     bl_description = (
         "Export Normal (*_normal.png), ORM (*_orm.png), and Emissive (*_emissive.png) maps "
-        "to assets/textures/models/ without modifying geometry.xml"
+        "to assets/textures/models/"
     )
     directory: bpy.props.StringProperty(subtype="DIR_PATH")
     selected_only: bpy.props.BoolProperty(name="Selected Objects Only", default=False)
