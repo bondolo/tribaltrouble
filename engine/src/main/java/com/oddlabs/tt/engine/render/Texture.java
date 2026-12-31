@@ -3,6 +3,7 @@ package com.oddlabs.tt.engine.render;
 import com.oddlabs.procedural.Channel;
 import com.oddlabs.tt.base.resource.NativeResource;
 import com.oddlabs.tt.engine.image.GLImage;
+import com.oddlabs.tt.engine.image.GLIntImage;
 import com.oddlabs.tt.engine.render.state.RenderContext;
 import com.oddlabs.tt.engine.resource.TextureFile;
 import com.oddlabs.tt.engine.util.GLUtils;
@@ -103,6 +104,20 @@ public class Texture extends NativeResource<Texture.NativeTexture> {
 
   public static int globalSize() {
     return NativeTexture.global_size.intValue();
+  }
+
+  /// Creates a `1×1` `RGBA8` texture filled with the given `0..255` channel values.
+  static Texture createSolid1x1(int r, int g, int b, int a) {
+    var image = new GLIntImage(1, 1, GL11.GL_RGBA);
+    int abgr = ((a & 0xFF) << 24) | ((b & 0xFF) << 16) | ((g & 0xFF) << 8) | (r & 0xFF);
+    image.putPixel(0, 0, abgr);
+    return new Texture(
+        new GLImage[] {image},
+        GL11.GL_RGBA8,
+        GL11.GL_NEAREST,
+        GL11.GL_NEAREST,
+        GL12.GL_CLAMP_TO_EDGE,
+        GL12.GL_CLAMP_TO_EDGE);
   }
 
   public Texture(float[] pixels, int width, int height, int internal_format, int min_filter, int mag_filter, int wrap) {

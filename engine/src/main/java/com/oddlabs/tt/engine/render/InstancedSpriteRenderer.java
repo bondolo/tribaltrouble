@@ -23,7 +23,6 @@ import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -39,6 +38,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
   private final List<RenderBatch> sortedBatches = new ArrayList<>();
   private final Texture whiteTexture;
   private final Texture respondTexture;
+  private final Texture blackEmissiveTexture;
 
   private static final int INITIAL_SCRATCH_BONES = 48;
 
@@ -56,6 +56,8 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       Texture texture,
       @Nullable Texture teamTexture,
       @Nullable Texture bumpTexture,
+      @Nullable Texture emissiveTexture,
+      float emissiveStrength,
       boolean culled,
       float alphaTestValue,
       boolean respond,
@@ -64,16 +66,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       boolean depthTest) {}
 
   public InstancedSpriteRenderer() {
-    GLImage whiteImage = new GLIntImage(1, 1, GL11.GL_RGBA);
-    whiteImage.putPixel(0, 0, Color.WHITE_INT);
-    whiteTexture =
-        new Texture(
-            new GLImage[] {whiteImage},
-            GL11.GL_RGBA8,
-            GL11.GL_NEAREST,
-            GL11.GL_NEAREST,
-            GL12.GL_CLAMP_TO_EDGE,
-            GL12.GL_CLAMP_TO_EDGE);
+    whiteTexture = Texture.createSolid1x1(255, 255, 255, 255);
 
     GLImage respondImage = new GLIntImage(1, 1, GL11.GL_RGBA);
     respondImage.putPixel(0, 0, 0x80808080);
@@ -85,6 +78,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
             GL11.GL_NEAREST,
             GL11.GL_REPEAT,
             GL11.GL_REPEAT);
+    blackEmissiveTexture = Texture.createSolid1x1(0, 0, 0, 255);
 
     int initialFloats = 65536;
     boneMatrixBuffer = BufferUtils.createFloatBuffer(initialFloats);
@@ -143,6 +137,8 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         texture,
         teamTexture,
         bumpTexture,
+        null,
+        sprite.getEmissiveStrength(),
         sprite.isCulled(0),
         sprite.getAlphaTestValue(),
         respond,
@@ -156,6 +152,8 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       Texture texture,
       @Nullable Texture teamTexture,
       @Nullable Texture bumpTexture,
+      @Nullable Texture emissiveTexture,
+      float emissiveStrength,
       boolean culled,
       float alphaTestValue,
       boolean respond,
@@ -168,6 +166,8 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
             texture,
             teamTexture,
             bumpTexture,
+            emissiveTexture,
+            emissiveStrength,
             culled,
             alphaTestValue,
             respond,
@@ -220,8 +220,56 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       Matrix4fc modelMatrix,
       Color color,
       Color decalColor) {
+    add(
+        spriteList,
+        animation,
+        animTicks,
+        texture,
+        teamTexture,
+        bumpTexture,
+        null,
+        spriteList.getSprite().getEmissiveStrength(),
+        respond,
+        blend,
+        depthWrite,
+        depthTest,
+        modelMatrix,
+        color,
+        decalColor);
+  }
+
+  void add(
+      SpriteList spriteList,
+      int animation,
+      float animTicks,
+      Texture texture,
+      @Nullable Texture teamTexture,
+      @Nullable Texture bumpTexture,
+      @Nullable Texture emissiveTexture,
+      float emissiveStrength,
+      boolean respond,
+      boolean blend,
+      boolean depthWrite,
+      boolean depthTest,
+      Matrix4fc modelMatrix,
+      Color color,
+      Color decalColor) {
     int boneBaseOffset = getOrEvaluateBoneOffset(spriteList, animation, animTicks);
-    RenderBatch batch = getBatch(spriteList, texture, teamTexture, bumpTexture, respond, blend, depthWrite, depthTest);
+    var sprite = spriteList.getSprite();
+    var batch =
+        getBatch(
+            spriteList,
+            texture,
+            teamTexture,
+            bumpTexture,
+            emissiveTexture,
+            emissiveStrength,
+            sprite.isCulled(0),
+            sprite.getAlphaTestValue(),
+            respond,
+            blend,
+            depthWrite,
+            depthTest);
     batch.addInstance(boneBaseOffset, modelMatrix, color, decalColor);
   }
 
@@ -252,11 +300,12 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         sortedBatches.sort(RenderBatch.COMPARATOR);
 
         for (int i = 0; i < sortedBatches.size(); i++) {
-          sortedBatches.get(i).render(context, shader, whiteTexture, respondTexture);
+          sortedBatches.get(i).render(context, shader, whiteTexture, respondTexture, blackEmissiveTexture);
         }
       }
     } finally {
       // Restore default state to prevent leakage to other renderers (Sky, Landscape, etc.)
+      context.setTexture(3, 0);
       context.setTexture(5, 0, GL31.GL_TEXTURE_BUFFER);
       context.bindVertexArray(0);
       context.setDepthMode(DepthMode.READ_WRITE);
@@ -288,6 +337,7 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
     shader.close();
     whiteTexture.close();
     respondTexture.close();
+    blackEmissiveTexture.close();
     boneMatrixVBO.close();
     GL11.glDeleteTextures(boneMatrixTboHandle);
   }
@@ -556,7 +606,15 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
           }
           int bp1 = k1.bumpTexture != null ? k1.bumpTexture.getHandle() : 0;
           int bp2 = k2.bumpTexture != null ? k2.bumpTexture.getHandle() : 0;
-          return Integer.compare(bp1, bp2);
+          if (bp1 != bp2) {
+            return Integer.compare(bp1, bp2);
+          }
+          int em1 = k1.emissiveTexture != null ? k1.emissiveTexture.getHandle() : 0;
+          int em2 = k2.emissiveTexture != null ? k2.emissiveTexture.getHandle() : 0;
+          if (em1 != em2) {
+            return Integer.compare(em1, em2);
+          }
+          return Float.compare(k1.emissiveStrength, k2.emissiveStrength);
         };
 
     private RenderBatch(BatchKey key) {
@@ -613,12 +671,17 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       return group != null && group.count > 0;
     }
 
-    void render(RenderContext context, InstancedSpriteShader shader, Texture whiteTexture, Texture respondTexture) {
+    void render(
+        RenderContext context,
+        InstancedSpriteShader shader,
+        Texture whiteTexture,
+        Texture respondTexture,
+        Texture blackEmissiveTexture) {
       if (group == null || group.count == 0) return;
 
       SpriteList spriteList = key.spriteList;
       Sprite sprite = spriteList.getSprite();
-      setupTextures(context, shader, sprite, whiteTexture, respondTexture);
+      setupTextures(context, shader, sprite, whiteTexture, respondTexture, blackEmissiveTexture);
 
       group.upload(context);
 
@@ -662,7 +725,8 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
         InstancedSpriteShader shader,
         Sprite sprite,
         Texture whiteTexture,
-        Texture respondTexture) {
+        Texture respondTexture,
+        Texture blackEmissiveTexture) {
       context.setTexture(0, key.texture);
       shader.setUniform(shader.locTexture0, 0);
 
@@ -695,6 +759,9 @@ public final class InstancedSpriteRenderer implements AutoCloseable {
       } else {
         shader.setUniform(shader.locEnableNormalMap, false);
       }
+
+      context.setTexture(3, key.emissiveTexture != null ? key.emissiveTexture : blackEmissiveTexture);
+      shader.setUniform(shader.locEmissiveStrength, key.emissiveStrength);
     }
 
     void clear() {

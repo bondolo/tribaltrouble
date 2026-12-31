@@ -29,7 +29,9 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 
 /// Offscreen OpenGL 4.1 Core integration test verifying static and skeletal `.glb` upload, native TRS scene-graph
 /// socket evaluation, material-driven render state, name-based clip resolution, and instanced rendering.
@@ -239,6 +241,7 @@ final class GltfSpriteLoadingGlTest {
               assertTrue(staticList.getAnimationNames().isEmpty());
               assertFalse(staticList.getSprite().isCulled(0));
               assertEquals(0.0f, staticList.getSprite().getAlphaTestValue(), 1e-6f);
+              assertEquals(1.0f, staticList.getSprite().getEmissiveStrength(0), 1e-6f);
               assertTrue(staticList.hasSocket("socket_chimney"));
               Matrix4f staticSock = new Matrix4f();
               assertTrue(staticList.getSocketTransform("socket_chimney", 0, 0.0f, staticSock));
@@ -253,6 +256,7 @@ final class GltfSpriteLoadingGlTest {
               assertTrue(skelList.getSprite().isCulled(0));
               assertFalse(skelList.getSprite().isAlphaBlended(0));
               assertEquals(0.1f, skelList.getSprite().getAlphaTestValue(0), 1e-6f);
+              assertEquals(2.5f, skelList.getSprite().getEmissiveStrength(0), 1e-6f);
 
               int idleIdx = skelList.resolveAnimationIndex("idle", 0);
               Matrix4f propEnd = new Matrix4f();
@@ -504,9 +508,11 @@ final class GltfSpriteLoadingGlTest {
 
               assertTrue(sprite.isCulled(0));
               assertEquals(0.0f, sprite.getAlphaTestValue(0), 1e-6f);
+              assertEquals(1.0f, sprite.getEmissiveStrength(0), 1e-6f);
 
               assertFalse(sprite.isCulled(1));
               assertEquals(0.3f, sprite.getAlphaTestValue(1), 1e-6f);
+              assertEquals(3.5f, sprite.getEmissiveStrength(1), 1e-6f);
 
               SpriteRenderer sr0 = new SpriteRenderer(rigList, 0, renderer);
               SpriteRenderer sr1 = new SpriteRenderer(rigList, 1, renderer);
@@ -552,5 +558,103 @@ final class GltfSpriteLoadingGlTest {
 
     assertThrows(
         IllegalArgumentException.class, () -> new Sprite(new GltfMaterialSpec[0], 3, 1, true, false, false, 0));
+  }
+
+  @Test
+  void emissiveMapAddsHdrRadianceAndSuppressesOnRespond() {
+    try (OffscreenGlContext gl = OffscreenGlContext.createIfSupported();
+        GLRenderContext context = new GLRenderContext()) {
+      Assumptions.assumeTrue(gl != null, "OpenGL 4.1 Core context unavailable in this environment");
+      ScopedValue.where(RenderContext.CURRENT, context)
+          .call(() -> {
+            context.init();
+            context.applyDefaults(false);
+            OffscreenGlContext.clearGlErrors();
+
+            // XY-plane quad viewed straight down -Z from (0, 0, 5).
+            float[] verts = {-1f, -1f, 0f, 1f, -1f, 0f, 1f, 1f, 0f, -1f, 1f, 0f};
+            float[] norms = {0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f};
+            float[] uvs = {0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f};
+            short[] indices = {0, 1, 2, 0, 2, 3};
+            var bounds = new FixedBounds(-1f, 1f, -1f, 1f, -1f, 1f);
+
+            try (var quad = SpriteList.createStaticMesh(verts, norms, uvs, indices, bounds, true, false);
+                var blackAlbedo = Texture.createSolid1x1(0, 0, 0, 255);
+                var greenEmissive = Texture.createSolid1x1(0, 255, 0, 255);
+                var renderer = new InstancedSpriteRenderer();
+                var fbo = FBO.createSceneFBO(16, 16)) {
+              var uniforms = new GlobalUniforms();
+              var camera = new CameraState();
+              camera.setCamera(0f, 0f, 5f, -(float) Math.PI / 2f, 0f);
+              camera.setView(new Matrix4f().ortho(-2f, 2f, -2f, 2f, -10f, 10f), 16, 16);
+              var zeroLight = SceneLighting.create(45f, 0f, Color.Linear.BLACK, Color.Linear.BLACK);
+
+              // Non-respond pass: black albedo + green emissive * 2.5 => linear HDR green > 2.0
+              fbo.bind();
+              context.setViewport(0, 0, 16, 16);
+              context.clearColor(0f, 0f, 0f, 1f);
+              context.clear(true, true);
+              uniforms.update(context, camera, 0f, 0f, null, zeroLight);
+              renderer.add(
+                  quad,
+                  0,
+                  0f,
+                  blackAlbedo,
+                  null,
+                  null,
+                  greenEmissive,
+                  2.5f,
+                  false,
+                  false,
+                  true,
+                  true,
+                  new Matrix4f(),
+                  Color.Linear.WHITE,
+                  Color.Linear.WHITE);
+              renderer.renderAll(context, camera);
+              var pixel = BufferUtils.createFloatBuffer(4);
+              GL30.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
+              GL11.glReadPixels(8, 8, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, pixel);
+              fbo.unbind();
+              assertTrue(pixel.get(1) > 2.0f, "Expected HDR green emissive > 2.0, got " + pixel.get(1));
+              assertEquals(0.0f, pixel.get(0), 0.05f);
+
+              // Respond pass (u_desaturate = 0.5): emissive must be suppressed (< 1.0)
+              fbo.bind();
+              context.setViewport(0, 0, 16, 16);
+              context.clearColor(0f, 0f, 0f, 1f);
+              context.clear(true, true);
+              uniforms.update(context, camera, 0f, 0f, null, zeroLight);
+              renderer.add(
+                  quad,
+                  0,
+                  0f,
+                  blackAlbedo,
+                  null,
+                  null,
+                  greenEmissive,
+                  2.5f,
+                  true,
+                  true,
+                  false,
+                  true,
+                  new Matrix4f(),
+                  Color.Linear.WHITE,
+                  Color.Linear.WHITE);
+              renderer.renderAll(context, camera);
+              pixel.clear();
+              GL30.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
+              GL11.glReadPixels(8, 8, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, pixel);
+              fbo.unbind();
+              assertTrue(pixel.get(1) < 1.0f, "Expected suppressed green emissive on respond, got " + pixel.get(1));
+
+              assertEquals(GL11.GL_NO_ERROR, GL11.glGetError());
+            } finally {
+              Resources.clearResources();
+              NativeResource.processCleanupTasks();
+            }
+            return null;
+          });
+    }
   }
 }

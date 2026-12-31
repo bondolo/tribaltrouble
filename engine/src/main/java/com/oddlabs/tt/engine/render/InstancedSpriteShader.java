@@ -7,11 +7,14 @@ import com.oddlabs.tt.engine.render.shader.ShaderProgram;
 /// Renders 3D sprites using hardware instancing and skeletal skinning. Supports GPU 4-bone linear blend skinning and a
 /// direct static path for rigid geometry.
 final class InstancedSpriteShader extends ShaderProgram implements FogShader, LitShader {
+  static final float DEFAULT_EMISSIVE_STRENGTH = 1.0f;
 
   private interface Uniforms {
     String TEXTURE_0 = "u_texture0";
     String TEXTURE_1 = "u_texture1";
     String NORMAL_MAP = "u_normalMap";
+    String EMISSIVE_MAP = "u_emissiveMap";
+    String EMISSIVE_STRENGTH = "u_emissiveStrength";
     String BONE_MATRIX_BUFFER = "u_BoneMatrixBuffer";
     String ENABLE_LIGHTING = "u_enableLighting";
     String ENABLE_TEAM_COLOR = "u_enableTeamColor";
@@ -107,6 +110,8 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
           uniform sampler2D u_texture0;
           uniform sampler2D u_texture1;
           uniform sampler2D u_normalMap;
+          uniform sampler2D u_emissiveMap;
+          uniform float u_emissiveStrength;
           uniform bool u_enableTeamColor;
           uniform bool u_enableNormalMap;
           uniform bool u_enableLighting;
@@ -177,6 +182,11 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
                       vec3 mixedColor = mix(finalColor.rgb, fs_in.decalColor.rgb * diffuseLight + specularLight, tex1.rgb);
                       finalColor.rgb = mixedColor;
                   }
+
+                  vec3 emissive = (u_desaturate > 0.0)
+                      ? vec3(0.0)
+                      : texture(u_emissiveMap, fs_in.texCoord0).rgb * u_emissiveStrength;
+                  finalColor.rgb += emissive;
               }
 
               // Write to Mask Buffer (Team Color / Stencil)
@@ -198,6 +208,8 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
   final int locTexture0;
   final int locTexture1;
   final int locNormalMap;
+  final int locEmissiveMap;
+  final int locEmissiveStrength;
   final int locBoneMatrixBuffer;
   final int locEnableLighting;
   final int locEnableTeamColor;
@@ -213,6 +225,8 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
     locTexture0 = getUniformLocation(Uniforms.TEXTURE_0);
     locTexture1 = getUniformLocation(Uniforms.TEXTURE_1);
     locNormalMap = getUniformLocation(Uniforms.NORMAL_MAP);
+    locEmissiveMap = getUniformLocation(Uniforms.EMISSIVE_MAP);
+    locEmissiveStrength = getUniformLocation(Uniforms.EMISSIVE_STRENGTH);
     locBoneMatrixBuffer = getUniformLocation(Uniforms.BONE_MATRIX_BUFFER);
     locEnableLighting = getUniformLocation(Uniforms.ENABLE_LIGHTING);
     locEnableTeamColor = getUniformLocation(Uniforms.ENABLE_TEAM_COLOR);
@@ -221,5 +235,13 @@ final class InstancedSpriteShader extends ShaderProgram implements FogShader, Li
     locReplaceMode = getUniformLocation(Uniforms.REPLACE_MODE);
     locDesaturate = getUniformLocation(Uniforms.DESATURATE);
     locAlphaTestValue = getUniformLocation(Uniforms.ALPHA_TEST_VALUE);
+
+    try (var _ = use()) {
+      setUniform(locTexture0, 0);
+      setUniform(locTexture1, 1);
+      setUniform(locNormalMap, 2);
+      setUniform(locEmissiveMap, 3);
+      setUniform(locEmissiveStrength, DEFAULT_EMISSIVE_STRENGTH);
+    }
   }
 }

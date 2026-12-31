@@ -12,7 +12,8 @@ public final class Sprite {
   public static final int TEXTURE_NORMAL = 0;
   public static final int TEXTURE_TEAM = 1;
   public static final int TEXTURE_BUMP = 2;
-  private static final int TEXTURE_COUNT = 3;
+  public static final int TEXTURE_EMISSIVE = 3;
+  private static final int TEXTURE_COUNT = 4;
   private static final String GENERATOR_STRING = "Generator:";
   private static final String MODEL_TEXTURE_PREFIX = "/textures/models/";
   private static final float LEGACY_ALPHA_TEST_VALUE = 0.1f;
@@ -26,9 +27,11 @@ public final class Sprite {
   private final boolean culled;
   public final boolean modulate_color;
   private final float alpha_test_value;
+  private final float emissive_strength;
   private final boolean[] variant_culled;
   private final boolean[] variant_alpha_blended;
   private final float[] variant_alpha_test_values;
+  private final float[] variant_emissive_strength;
 
   /// Dummy constructor for creating a simple quad sprite.
   Sprite(int num_vertices, int num_triangles, boolean modulate_color) {
@@ -40,13 +43,15 @@ public final class Sprite {
     this.culled = false;
     this.modulate_color = modulate_color;
     this.alpha_test_value = modulate_color ? 0.0f : LEGACY_ALPHA_TEST_VALUE;
+    this.emissive_strength = 1.0f;
     this.variant_culled = new boolean[0];
     this.variant_alpha_blended = new boolean[0];
     this.variant_alpha_test_values = new float[0];
+    this.variant_emissive_strength = new float[0];
   }
 
   /// Creates a sprite driven directly by glTF 2.0 material variant properties (`alphaMode`, `doubleSided`, and texture
-  /// slots mapped onto the 3-slot diffuse/team/normal pipeline).
+  /// slots mapped onto the 4-slot diffuse/team/normal/emissive pipeline).
   Sprite(
       GltfMaterialSpec[] material_specs,
       int num_vertices,
@@ -66,21 +71,30 @@ public final class Sprite {
     this.num_vertices = num_vertices;
     this.num_triangles = num_triangles;
     this.alpha_test_value = computeGltfAlphaTestValue(primary, modulate_color);
+    this.emissive_strength = primary.emissiveStrength();
 
     int variantCount = material_specs.length;
     textures = new Texture[variantCount][TEXTURE_COUNT];
     variant_culled = new boolean[variantCount];
     variant_alpha_blended = new boolean[variantCount];
     variant_alpha_test_values = new float[variantCount];
+    variant_emissive_strength = new float[variantCount];
     for (int i = 0; i < variantCount; i++) {
       var spec = material_specs[i];
       var color_format = colorFormatFor(spec);
       variant_culled[i] = !modulate_color && !spec.doubleSided();
       variant_alpha_blended[i] = spec.alphaMode() == GltfMaterialSpec.AlphaMode.BLEND;
       variant_alpha_test_values[i] = computeGltfAlphaTestValue(spec, modulate_color);
+      variant_emissive_strength[i] = spec.emissiveStrength();
       var slots =
           resolveTextureSlots(
-              spec.albedoTexture(), spec.teamTexture(), spec.normalTexture(), color_format, mipmap_cutoff, max_alpha);
+              spec.albedoTexture(),
+              spec.teamTexture(),
+              spec.normalTexture(),
+              spec.emissiveTexture(),
+              color_format,
+              mipmap_cutoff,
+              max_alpha);
       System.arraycopy(slots, 0, textures[i], 0, TEXTURE_COUNT);
     }
   }
@@ -94,10 +108,12 @@ public final class Sprite {
     this.num_vertices = num_vertices;
     this.num_triangles = num_triangles;
     this.alpha_test_value = LEGACY_ALPHA_TEST_VALUE;
+    this.emissive_strength = 1.0f;
     this.textures = new Texture[0][TEXTURE_COUNT];
     this.variant_culled = new boolean[0];
     this.variant_alpha_blended = new boolean[0];
     this.variant_alpha_test_values = new float[0];
+    this.variant_emissive_strength = new float[0];
   }
 
   static TextureFile.Format colorFormatFor(GltfMaterialSpec spec) {
@@ -136,6 +152,16 @@ public final class Sprite {
         : alpha_test_value;
   }
 
+  public float getEmissiveStrength() {
+    return emissive_strength;
+  }
+
+  public float getEmissiveStrength(int texIndex) {
+    return texIndex >= 0 && texIndex < variant_emissive_strength.length
+        ? variant_emissive_strength[texIndex]
+        : emissive_strength;
+  }
+
   public int getTriangleCount() {
     return num_triangles;
   }
@@ -161,6 +187,7 @@ public final class Sprite {
       String albedoName,
       @Nullable String teamName,
       @Nullable String explicitNormalName,
+      @Nullable String explicitEmissiveName,
       TextureFile.Format colorFormat,
       int mipmapCutoff,
       boolean maxAlpha) {
@@ -205,6 +232,13 @@ public final class Sprite {
               TextureFile.forModel(bumpLocation, TextureFile.Format.RGBA, clampEdges, mipmapCutoff, false, true));
     }
 
+    String emissiveLocation = resolveOptionalMapLocation(explicitEmissiveName, albedoName + "_emissive", null);
+    if (emissiveLocation != null) {
+      slots[TEXTURE_EMISSIVE] =
+          Resources.findResource(
+              TextureFile.forModel(emissiveLocation, TextureFile.Format.RGB, clampEdges, mipmapCutoff, false, false));
+    }
+
     return slots;
   }
 
@@ -244,6 +278,13 @@ public final class Sprite {
     return textures.length > tex_index
         && textures[tex_index].length > TEXTURE_BUMP
         && textures[tex_index][TEXTURE_BUMP] != null;
+  }
+
+  public boolean hasEmissiveMap(int texIndex) {
+    return texIndex >= 0
+        && textures.length > texIndex
+        && textures[texIndex].length > TEXTURE_EMISSIVE
+        && textures[texIndex][TEXTURE_EMISSIVE] != null;
   }
 
   public int getNumTextures() {

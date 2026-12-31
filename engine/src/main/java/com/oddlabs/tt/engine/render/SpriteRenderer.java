@@ -16,6 +16,8 @@ public final class SpriteRenderer {
   private final Texture texture;
   private final @Nullable Texture team_texture;
   private final @Nullable Texture bump_texture;
+  private final @Nullable Texture emissive_texture;
+  private final float emissive_strength;
   private final InstancedSpriteRenderer instancedSpriteRenderer;
   private final Matrix4f tempMatrix = new Matrix4f();
   private final InstancedSpriteRenderer.RenderBatch opaqueBatch;
@@ -30,16 +32,41 @@ public final class SpriteRenderer {
     this.texture = sprite.textures[tex_index][Sprite.TEXTURE_NORMAL];
     this.team_texture = sprite.textures[tex_index][Sprite.TEXTURE_TEAM];
     this.bump_texture = sprite.hasBumpMap(tex_index) ? sprite.textures[tex_index][Sprite.TEXTURE_BUMP] : null;
+    this.emissive_texture =
+        sprite.hasEmissiveMap(tex_index) ? sprite.textures[tex_index][Sprite.TEXTURE_EMISSIVE] : null;
+    this.emissive_strength = sprite.getEmissiveStrength(tex_index);
     boolean modulate = sprite.modulateColor();
     boolean blend = modulate || sprite.isAlphaBlended(tex_index);
     boolean culled = sprite.isCulled(tex_index);
     float alphaTestValue = sprite.getAlphaTestValue(tex_index);
     this.opaqueBatch =
         instancedSpriteRenderer.getBatch(
-            sprite_list, texture, team_texture, bump_texture, culled, alphaTestValue, false, blend, !blend, true);
+            sprite_list,
+            texture,
+            team_texture,
+            bump_texture,
+            emissive_texture,
+            emissive_strength,
+            culled,
+            alphaTestValue,
+            false,
+            blend,
+            !blend,
+            true);
     this.respondBatch =
         instancedSpriteRenderer.getBatch(
-            sprite_list, texture, team_texture, bump_texture, culled, alphaTestValue, true, true, false, true);
+            sprite_list,
+            texture,
+            team_texture,
+            bump_texture,
+            emissive_texture,
+            emissive_strength,
+            culled,
+            alphaTestValue,
+            true,
+            true,
+            false,
+            true);
   }
 
   SpriteRenderer(SpriteList sprite_list, Texture texture, InstancedSpriteRenderer instancedSpriteRenderer) {
@@ -49,6 +76,8 @@ public final class SpriteRenderer {
     this.texture = texture;
     this.team_texture = null;
     this.bump_texture = null;
+    this.emissive_texture = null;
+    this.emissive_strength = sprite_list.getSprite().getEmissiveStrength();
     boolean modulate = sprite_list.getSprite().modulateColor();
     this.opaqueBatch =
         instancedSpriteRenderer.getBatch(
@@ -152,6 +181,8 @@ public final class SpriteRenderer {
         texture,
         team_texture,
         bump_texture,
+        emissive_texture,
+        emissive_strength,
         respond,
         blend,
         depthWrite,
