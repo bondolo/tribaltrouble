@@ -14516,18 +14516,34 @@
     }
   ],
   "extensionsUsed": [
+    "KHR_materials_emissive_strength",
     "KHR_materials_specular"
   ],
   "images": [
     {
       "name": "native_chieftain",
       "uri": "../../textures/models/native_chieftain.png"
+    },
+    {
+      "name": "native_chieftain_emissive",
+      "uri": "../../textures/models/native_chieftain_emissive.png"
     }
   ],
   "materials": [
     {
       "alphaMode": "MASK",
+      "emissiveFactor": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": {
+        "index": 1
+      },
       "extensions": {
+        "KHR_materials_emissive_strength": {
+          "emissiveStrength": 4
+        },
         "KHR_materials_specular": {
           "specularFactor": 0
         }
@@ -15471,6 +15487,10 @@
     {
       "sampler": 0,
       "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
     }
   ]
 }
